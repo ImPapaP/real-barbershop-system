@@ -181,6 +181,7 @@ Firebase console → Hosting → **Add custom domain** → `r3albarbers.com` (ad
 1. Firebase console → Authentication → Settings → **Authorized domains** → add `r3albarbers.com` and `www.r3albarbers.com`.
 2. In `functions/.env` set `SITE_URL=https://r3albarbers.com`, then `firebase deploy --only functions`.
 3. Change the Facebook Book button, the Google Business Profile website and the Instagram bio link to r3albarbers.com.
+4. In `public/index.html`, change the `og:url`, `og:image` and `twitter:image` addresses from `https://impapap.github.io/real-barbershop-system/` to `https://r3albarbers.com/`, so the link preview on Facebook and Messenger keeps working. Then paste the new address into https://developers.facebook.com/tools/debug/ and press **Scrape Again**.
 
 ## How a booking works
 
