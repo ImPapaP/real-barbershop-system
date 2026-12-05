@@ -261,7 +261,7 @@ export async function resizeImage(file, max = 1600, quality = 0.82) {
 // Content below the fold starts hidden only when JS runs and motion is allowed, so nothing is lost without JS.
 export function revealOnScroll(root = document) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
-  const io = revealOnScroll.io || (revealOnScroll.io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); revealOnScroll.io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' }));
+  const io = revealOnScroll.io || (revealOnScroll.io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { const t = e.target; t.classList.add('in'); revealOnScroll.io.unobserve(t); setTimeout(() => t.classList.remove('pre', 'in'), 1300 + (parseFloat(getComputedStyle(t).getPropertyValue('--d')) || 0)); } }), { rootMargin: '0px 0px -8% 0px' }));
   root.querySelectorAll('.reveal:not(.seen)').forEach(el => {
     el.classList.add('seen');
     if (el.getBoundingClientRect().top < innerHeight) { el.classList.add('in'); return; }

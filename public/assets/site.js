@@ -83,14 +83,15 @@ function renderAll() {
   keepFocus(() => { $('#app').innerHTML = page(); });
   watchGoogleReviews();
   paintBanners(happenings(), info().shop);
-  S.painted = true;
+  if (S.loaded) S.painted = true; // the hero's entrance plays on the first real paint, not the loading state
   revealOnScroll();
-  syncHeader();
+  syncHeader(); syncScrollFx(); syncNav();
+  if ((S.loaded || S.slow) && window.rbIntroDone) window.rbIntroDone();
 }
 function renderBooker() { const el = $('#booker'); if (el) morph(el, booker()); syncStickyBar(); maybeApplyPromo(); }
 // A promo picked from Promos & events is applied as soon as there's a service to price it against
 function maybeApplyPromo() { const P = S.promo; if (P.pending && !P.busy && !P.applied && chosen().length) { P.pending = ''; ACT.promoApply(); } }
-function renderMenu() { const el = $('#menu-board'); if (el) el.innerHTML = menuBoard(S.menuTab); document.querySelectorAll('[data-act=menuTab]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === S.menuTab)); }
+function renderMenu() { const el = $('#menu-board'); if (el) { el.innerHTML = menuBoard(S.menuTab); if (!reduced()) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); } } document.querySelectorAll('[data-act=menuTab]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === S.menuTab)); }
 
 function hoursSummary(hrs) {
   const open = hrs.filter(h => !h.closed);
@@ -138,7 +139,7 @@ function page() {
   const gal = gallery(), revs = (I.reviews || []).slice(0, 6);
   return `${demoBar('')}
   ${an.active && an.text ? `<div class="announce">${an.link ? `<a href="${esc(an.link)}" target="_blank" rel="noopener">${esc(an.text)} ${ic('arrow')}</a>` : `<span>${esc(an.text)}</span>`}</div>` : ''}
-  <header class="site-head" id="site-head"><div class="wrap head-in">
+  <header class="site-head" id="site-head"><div class="scroll-prog" aria-hidden="true"><i></i></div><div class="wrap head-in">
     <a class="wordmark" href="#top" data-act="top" aria-label="${esc(shop.name)} home">${brand(shop.wordmark || shop.name)}</a>
     <nav class="site-nav" aria-label="Sections">
       <button class="lnk" data-act="scroll" data-to="services">Services</button>
@@ -161,7 +162,7 @@ function page() {
     <div class="wrap hero-grid${anim}">
       <div class="hero-copy">
         <div class="row hero-chips"><span class="chip open-chip"><b aria-hidden="true" class="${st.open ? 'pulse' : ''}" style="color:${st.open ? 'var(--good)' : 'var(--hero-muted)'}">●</b>${esc(st.text)}</span>${waitChip()}${ratingChip(shop, true)}</div>
-        <h1>${esc(shop.tagline)}</h1>
+        <h1 aria-label="${esc(shop.tagline)}">${String(shop.tagline || '').split(/\s+/).filter(Boolean).map((w, i) => `<span class="hw" aria-hidden="true"><span style="--i:${i}">${esc(w)}</span></span>`).join(' ')}</h1>
         <p class="lede">${esc(shop.about)}</p>
         <div class="hero-cta"><button class="btn btn-accent btn-lg" data-act="scroll" data-to="book">Book an appointment ${ic('arrow')}</button><button class="btn btn-ghost btn-lg" data-act="scroll" data-to="services">See prices</button></div>
         <dl class="facts">
@@ -854,6 +855,20 @@ function pickService(id) {
 
 // ---------- header, sticky bar, lightbox ----------
 function syncHeader() { const h = $('#site-head'); if (h) h.classList.toggle('scrolled', scrollY > 10); }
+// Scroll progress bar under the header and a slow parallax on the hero badge
+function syncScrollFx() {
+  const r = document.documentElement, max = r.scrollHeight - innerHeight;
+  r.style.setProperty('--sp', max > 0 ? Math.min(1, scrollY / max).toFixed(4) : 0);
+  if (!reduced()) r.style.setProperty('--py', Math.min(scrollY, 900).toFixed(0));
+}
+// Highlights the nav link for the section on screen
+const NAV_IDS = ['services', 'promos', 'products', 'gallery', 'book', 'team', 'visit'];
+function syncNav() {
+  let cur = '';
+  for (const id of NAV_IDS) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < innerHeight * 0.35) cur = id; }
+  if (cur === 'book') cur = '';
+  document.querySelectorAll('.site-nav .lnk[data-to]').forEach(b => b.classList.toggle('on', b.dataset.to === cur));
+}
 function syncStickyBar() {
   const bar = $('#mbar'), bk = $('#book'); if (!bar || !bk) return;
   const r = bk.getBoundingClientRect(), inBook = r.top < innerHeight && r.bottom > 0, st = stepState();
@@ -1043,7 +1058,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { S.lb = -1; lightbox(); }
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') ACT.lbStep({ dataset: { d: e.key === 'ArrowRight' ? 1 : -1 } });
 });
-addEventListener('scroll', () => { syncHeader(); syncStickyBar(); }, { passive: true });
+let scrollRaf = 0;
+addEventListener('scroll', () => { syncHeader(); syncStickyBar(); if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; syncScrollFx(); syncNav(); }); }, { passive: true });
 addEventListener('resize', syncStickyBar, { passive: true });
 
 // ---------- start ----------
