@@ -8,7 +8,7 @@ import {
 import { paintBanners } from './banner.js';
 
 const S = {
-  info: null, loaded: false, slow: false, menuTab: 'him', painted: false, drawn: new Set(), menuLit: false, lbShown: -1, counted: false,
+  info: null, loaded: false, slow: false, menuTab: 'him', painted: false, drawn: new Set(), menuLit: false, teamTab: 'senior', bkOpen: 1, bkEnter: 0, lbShown: -1, counted: false,
   slots: {}, slotsDate: '', slotsLoaded: false, unsub: null,
   bk: { group: 'him', tier: '', svc: {}, barber: '', date: '', time: '', name: '', phone: '', email: '', bm: '', bd: '', ref: '', refBusy: false, notes: '', consent: false, remember: true, guest: { on: false, mode: '', name: '', own: false, group: 'him', tier: '', svc: {}, date: '', time: '', barber: '' } },
   touched: {}, tried: false, pay: 'online',
@@ -130,6 +130,7 @@ function watchGoogleReviews() {
 
 function page() {
   const I = info(), shop = I.shop, st = openStatus(I), today = phNow(), an = I.announcement || {};
+  if (!S.loaded && !S.slow) return skeleton();
   if (!S.loaded) return `<div class="center"><div><span class="wordmark">${brand(shop.wordmark || shop.name)}</span><p class="muted">${S.slow ? `We can’t load the booking calendar right now. Call us at <b>${esc(shop.phone)}</b>.` : '<span class="spinner"></span>'}</p></div></div>`;
   const th = hoursFor(I, today.date); // holiday hours count
   const inToday = (I.barbers || []).filter(b => (b.days || []).includes(today.dow));
@@ -187,7 +188,7 @@ function page() {
   ${S.walkin ? `<section id="walkin" class="sec walkin-sec"><div class="wrap">${walkinBox()}</div></section>` : ''}
   <div class="marquee" aria-hidden="true"><div class="track">${[0, 1].map(() => `<span>${svcs().filter(s => s.group !== 'her').slice(0, 7).concat(svcs().filter(s => s.group === 'her').slice(0, 4)).map(s => `${esc(s.name)} ${ic('scissors')}`).join(' ')}</span>`).join('')}</div></div>
 
-  <section id="services" class="sec"><div class="wrap">
+  <section id="services" class="sec alt"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Menu</p><h2 class="sec-title">Services & prices</h2></div>
       <div class="tabs" role="tablist">${groupTabs().map(([k, l]) => `<button role="tab" aria-selected="${S.menuTab === k}" data-act="menuTab" data-v="${k}">${l}</button>`).join('')}</div></div>
     <div id="menu-board" class="reveal">${menuBoard(S.menuTab)}</div>
@@ -209,27 +210,22 @@ function page() {
       : `<div class="gallery placeholder">${Array.from({ length: 8 }, (_, i) => `<div class="g-item g-ph reveal" style="--d:${(i % 4) * 70}ms">${ic('scissors')}<span>${i === 0 ? 'Add photos in Dashboard → Website' : ''}</span></div>`).join('')}</div>`}
   </div></section>` : ''}
 
-  <section id="book" class="sec alt"><div class="wrap">
+  <section id="book" class="sec"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">${policyOf(I).onlineBooking ? 'Book online' : 'Bookings'}</p><h2 class="sec-title">Book an appointment</h2></div>${policyOf(I).onlineBooking ? `<p class="muted small">Pay a ${m(policyOf(I).deposit)} deposit to lock in your slot. It goes toward your bill.</p>` : ''}</div>
     <div id="booker">${booker()}</div>
   </div></section>
 
-  <section id="team" class="sec"><div class="wrap">
+  <section id="team" class="sec alt"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Barbers, stylist and nail techs</p><h2 class="sec-title">Meet the team</h2></div></div>
-    <div class="team">${(I.barbers || []).map((b, i) => `
-      <article class="member reveal" style="--d:${(i % 4) * 80}ms">
-        <button type="button" class="m-photo m-open" data-act="profile" data-id="${esc(b.id)}" aria-label="See ${esc(b.name)}’s profile">${b.photo ? `<img src="${esc(b.photo)}" alt="${esc(b.name)}" loading="lazy">` : `<span class="m-mono" aria-hidden="true">${esc(initials(b.name))}</span>`}${b.chair ? `<small>Chair ${esc(b.chair)}</small>` : ''}</button>
-        <div class="m-body"><h3>${esc(b.name)}</h3><p class="muted small">${esc(b.title || '')}${b.specialty ? ' · ' + esc(b.specialty) : ''}</p>${b.ratingCount ? `<p class="m-rate">${ic('star', 'star')}<b>${Number(b.rating).toFixed(1)}</b><span>${b.ratingCount} rating${b.ratingCount === 1 ? '' : 's'}</span></p>` : ''}
-        <div class="days">${dayPills(b)}</div>
-        <div class="row m-acts">${bookable(b) ? `<button class="btn btn-sm" data-act="bookWith" data-id="${esc(b.id)}">Book with ${esc(b.name)} ${ic('arrow')}</button>` : `<span class="muted small">${b.role === 'nails' ? 'Nail services coming soon' : 'Booking coming soon'}</span>`}<button class="link-btn" data-act="profile" data-id="${esc(b.id)}">Profile</button></div></div>
-      </article>`).join('')}</div>
+    ${teamTabs()}
+    <div class="team" id="team-grid">${teamGrid()}</div>
   </div></section>
 
   ${kinetic(['Skin fades', 'Beard sculpting', 'Hair spa', 'Color'], ['Real barbers', 'Real cuts', 'Real people', 'Walk-ins welcome'])}
-  ${revs.length || shop.googlePlaceId || demo ? `<section id="reviews" class="sec alt"><div class="wrap">
+  ${revs.length || shop.googlePlaceId || demo ? `<section id="reviews" class="sec"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Reviews</p><h2 class="sec-title">What clients say</h2></div><div class="row">${ratingChip(shop)}${shop.googleUrl ? `<a class="btn btn-accent" href="${esc(shop.googleUrl)}" target="_blank" rel="noopener">${ic('star')} Leave a review</a>` : ''}</div></div>
     <div id="g-reviews" class="g-revs">${G.html || ''}</div>
-    <div class="reviews">${revs.map((r, i) => `<figure class="review reveal" style="--d:${(i % 3) * 90}ms"><div class="stars" aria-label="${r.rating} out of 5 stars">${'★'.repeat(r.rating)}<span>${'★'.repeat(5 - r.rating)}</span></div><blockquote>${esc(r.text)}</blockquote><figcaption><b>${esc(r.name)}</b> · ${esc(r.source || '')}</figcaption></figure>`).join('')}</div>
+    ${revs.length ? reviewRail(revs) : ''}
   </div></section>` : ''}
 
   <section id="faq" class="sec alt"><div class="wrap faq-wrap">
@@ -239,31 +235,92 @@ function page() {
 
   <section id="visit" class="sec"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Visit</p><h2 class="sec-title">Find us</h2></div><a class="btn btn-primary" href="${esc(mapUrl)}" target="_blank" rel="noopener">${ic('pin')} Get directions</a></div>
-    <div class="visit reveal">
-      <table class="hours"><tbody>${[1, 2, 3, 4, 5, 6, 0].map(d => { const h = I.hours.find(x => x.d === d); return `<tr class="${d === today.dow ? 'now' : ''}"><td>${DAYS_LONG[d]}</td><td>${h && !h.closed ? `${fmtTime(h.open)} – ${fmtTime(h.close)}` : 'Closed'}</td></tr>`; }).join('')}${(() => { const up = (I.specialHours || []).filter(x => x.date >= today.date && x.date <= addDays(today.date, 45)).sort((a, b) => a.date.localeCompare(b.date)); return up.length ? `<tr class="hol-h"><td colspan="2">Holiday hours</td></tr>${up.map(x => `<tr class="hol"><td>${esc(fmtDate(x.date))}${x.label && x.label !== 'Closed' ? ` <span class="muted small">${esc(x.label)}</span>` : ''}</td><td>${x.closed ? 'Closed' : `${fmtTime(x.open)} – ${fmtTime(x.close)}`}</td></tr>`).join('')}` : ''; })()}</tbody></table>
-      <div class="stack">
-        <div class="vrow">${ic('pin')}<div><p class="eyebrow">Address</p><p class="big">${esc(shop.address)}</p></div></div>
-        <div class="vrow">${ic('phone')}<div><p class="eyebrow">Call or text</p><p class="row"><span class="big">${esc(shop.phone)}</span><button class="btn btn-sm" data-act="copy" data-text="${esc(shop.phone)}">Copy</button></p></div></div>
-        ${shop.instagram ? `<div class="vrow">${ic('camera')}<div><p class="eyebrow">Instagram</p><p><a href="${esc(shop.instagram)}" target="_blank" rel="noopener">@${esc(shop.instagram.replace(/\/+$/, '').split('/').pop())}</a></p></div></div>` : ''}
-        ${shop.facebook ? `<div class="vrow">${ic('arrow')}<div><p class="eyebrow">Facebook</p><p><a href="${esc(shop.facebook)}" target="_blank" rel="noopener">${esc(shop.facebook.replace(/^https?:\/\/(www\.)?/, ''))}</a></p></div></div>` : ''}
-        ${messengerLink(shop) ? `<div class="vrow">${ic('chat')}<div><p class="eyebrow">Messenger</p><p><a href="${esc(messengerLink(shop))}" target="_blank" rel="noopener">Message us</a></p></div></div>` : ''}
+    <div class="visit2 reveal">
+      <div class="v-info">
+        <div class="hours-card">
+          <div class="hc-top"><p class="eyebrow">Opening hours</p><p class="map-open${st.open ? ' on' : ''}"><b aria-hidden="true">●</b>${esc(st.text)}</p></div>
+          <ul class="hours-list">${hourGroups(I.hours).map(g => `<li class="${g.days.includes(today.dow) ? 'now' : ''}"><span>${g.label}</span><b>${g.text}</b></li>`).join('')}</ul>
+          ${(() => { const up = (I.specialHours || []).filter(x => x.date >= today.date && x.date <= addDays(today.date, 45)).sort((a, b) => a.date.localeCompare(b.date)); return up.length ? `<p class="eyebrow hc-hol">Holiday hours</p><div class="hchips">${up.map(x => `<span class="hchip${x.closed ? ' shut' : ''}" title="${esc(x.label || '')}"><b>${esc(fmtDate(x.date))}</b>${x.closed ? 'Closed' : `${fmtTime(x.open)} – ${fmtTime(x.close)}`}</span>`).join('')}</div>` : ''; })()}
+        </div>
+        <ul class="v-list">
+          <li>${ic('pin')}<div><p class="eyebrow">Address</p><p>${esc(shop.address)}</p>${shop.directions ? `<p class="muted small">${esc(shop.directions)}</p>` : ''}</div></li>
+          <li>${ic('phone')}<div><p class="eyebrow">Call or text</p><p class="row"><b>${esc(shop.phone)}</b><button class="btn btn-sm" data-act="copy" data-text="${esc(shop.phone)}">Copy</button></p></div></li>
+          ${frontDesk().length ? `<li>${ic('user')}<div><p class="eyebrow">Front desk</p><p>${frontDesk().map(x => esc(x.name)).join(' and ')} will check you in and take walk-ins.</p></div></li>` : ''}
+          ${shop.instagram || shop.facebook || messengerLink(shop) ? `<li>${ic('chat')}<div><p class="eyebrow">Online</p><p class="v-links">${shop.facebook ? `<a href="${esc(shop.facebook)}" target="_blank" rel="noopener">Facebook</a>` : ''}${shop.instagram ? `<a href="${esc(shop.instagram)}" target="_blank" rel="noopener">Instagram</a>` : ''}${messengerLink(shop) ? `<a href="${esc(messengerLink(shop))}" target="_blank" rel="noopener">Messenger</a>` : ''}</p></div></li>` : ''}
+        </ul>
+      </div>
+      <div class="v-map">
+        <iframe class="map" src="https://www.google.com/maps?q=${encodeURIComponent(shop.name + ', ' + shop.address)}&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map to ${esc(shop.name)}"></iframe>
+        <a class="btn btn-primary v-dir" href="${esc(mapUrl)}" target="_blank" rel="noopener">${ic('pin')} Open in Google Maps</a>
       </div>
     </div>
-    <div class="map-card reveal">
-      <iframe class="map" src="https://www.google.com/maps?q=${encodeURIComponent(shop.name + ', ' + shop.address)}&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map to ${esc(shop.name)}"></iframe>
-      <div class="map-side"><p class="eyebrow">How to find us</p><p class="big">${esc(shop.address)}</p>${shop.directions ? `<p class="muted">${esc(shop.directions)}</p>` : ''}
-        <p class="map-open${st.open ? ' on' : ''}"><b aria-hidden="true">●</b>${esc(st.text)}</p>
-        <a class="btn btn-primary" href="${esc(mapUrl)}" target="_blank" rel="noopener">${ic('pin')} Open in Google Maps</a></div>
-    </div>
-    <h3 class="sec-title reveal" style="font-size:30px;margin:48px 0 16px">Booking policy</h3>
+    <h3 class="sec-title reveal" style="font-size:26px;margin:36px 0 14px">Booking policy</h3>
     ${policyCards()}
   </div></section>
-  <footer class="site-foot"><div class="wrap"><span class="wordmark" style="font-size:18px">${brand(shop.wordmark || shop.name, 'sm')}</span><span>${esc(shop.address)} · ${esc(shop.phone)}</span><span>© ${today.date.slice(0, 4)} ${esc(shop.name)} · <a href="account.html">My visits</a> · <a href="terms.html">Booking Terms</a> · <a href="privacy.html">Privacy Policy</a></span></div></footer>
+  <footer class="site-foot site-foot2">
+    <div class="foot-stripe" aria-hidden="true"></div>
+    <div class="wrap f-grid">
+      <div class="f-brand"><span class="wordmark">${brand(shop.wordmark || shop.name, 'sm')}</span><p>${esc(shop.tagline || '')}</p><button class="btn btn-accent" data-act="scroll" data-to="book">Book now ${ic('arrow')}</button></div>
+      <div><h4>Visit</h4><p>${esc(shop.address)}</p><p><a href="tel:${esc(String(shop.phone || '').replace(/[^\d+]/g, ''))}">${esc(shop.phone)}</a></p><p><a href="${esc(mapUrl)}" target="_blank" rel="noopener">Get directions</a></p></div>
+      <div><h4>Hours</h4>${hourGroups(I.hours).map(g => `<p><span>${g.label}</span> ${g.text}</p>`).join('')}</div>
+      <div><h4>Follow</h4>${shop.facebook ? `<p><a href="${esc(shop.facebook)}" target="_blank" rel="noopener">Facebook</a></p>` : ''}${shop.instagram ? `<p><a href="${esc(shop.instagram)}" target="_blank" rel="noopener">Instagram</a></p>` : ''}${messengerLink(shop) ? `<p><a href="${esc(messengerLink(shop))}" target="_blank" rel="noopener">Messenger</a></p>` : ''}<p><a href="account.html">My visits</a></p></div>
+    </div>
+    <div class="wrap f-bottom"><span>© ${today.date.slice(0, 4)} ${esc(shop.name)}</span><span><a href="terms.html">Booking Terms</a> · <a href="privacy.html">Privacy Policy</a></span></div>
+  </footer>
   <div class="mbar" id="mbar" hidden><div><b id="mbar-t">Book a chair</b><small id="mbar-s">${policyOf(I).onlineBooking ? 'Down payment only for senior barbers' : 'Call or message us to book'}</small></div><button class="btn btn-accent" data-act="mbar">Book now</button></div>
   ${messengerLink(shop) ? `<a class="msgr" href="${esc(messengerLink(shop))}" target="_blank" rel="noopener" aria-label="Message us on Messenger">${ic('chat')}<span>Message us</span></a>` : ''}
   <div id="lightbox" hidden></div><div id="profile" hidden></div>`;
 }
 const products = () => (info().products || []).filter(p => p.name);
+// Loading: shimmer shapes in the page's layout instead of a blank screen
+function skeleton() {
+  const line = (w, h = 14, extra = '') => `<span class="sk" style="width:${w};height:${h}px${extra}"></span>`;
+  return `<div class="skel" aria-busy="true" aria-label="Loading">
+    <header class="site-head"><div class="wrap head-in">${line('150px', 26)}<span class="sk-row">${line('60px')}${line('60px')}${line('60px')}${line('90px', 34, ';border-radius:10px')}</span></div></header>
+    <section class="hero-x sk-hero"><div class="wrap"><div class="sk-stack">${line('260px', 26, ';border-radius:99px')}${line('min(520px,80%)', 60)}${line('min(420px,65%)', 60)}${line('min(480px,75%)', 16)}${line('min(380px,60%)', 16)}<span class="sk-row">${line('190px', 48, ';border-radius:12px')}${line('130px', 48, ';border-radius:12px')}</span></div></div></section>
+    <section class="sec"><div class="wrap">${line('90px', 12)}${line('min(340px,70%)', 38, ';margin:10px 0 24px')}<div class="sk-grid">${Array.from({ length: 4 }, () => `<div class="sk-card">${line('100%', 150, ';border-radius:12px')}${line('70%', 16)}${line('45%', 12)}</div>`).join('')}</div></div></section>
+  </div>`;
+}
+// Reviews: a slow sliding row (pauses on hover or focus); the copy that makes the loop seamless is hidden from screen readers
+function reviewCard(r, hidden) {
+  const src = String(r.source || '').trim();
+  return `<figure class="review"${hidden ? ' aria-hidden="true"' : ''}><div class="rev-top"><span class="rev-av" aria-hidden="true">${esc(initials(r.name || '?'))}</span><div class="rev-who"><b>${esc(r.name)}</b>${src ? `<span class="rev-src src-${esc(src.toLowerCase().replace(/[^a-z]/g, ''))}">${ic('check')}${esc(src)}</span>` : ''}</div><div class="stars" aria-label="${r.rating} out of 5 stars">${'★'.repeat(r.rating)}<span>${'★'.repeat(5 - r.rating)}</span></div></div><blockquote>${esc(r.text)}</blockquote></figure>`;
+}
+function reviewRail(revs) {
+  if (revs.length < 3) return `<div class="reviews">${revs.map(r => reviewCard(r)).join('')}</div>`;
+  return `<div class="rev-rail reveal" style="--n:${revs.length}"><div class="rev-track">${revs.map(r => reviewCard(r)).join('')}${revs.map(r => reviewCard(r, true)).join('')}</div></div>`;
+}
+// Hours in a few lines: runs of days with the same hours ("Daily", "Mon–Fri", "Sat")
+const DAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function hourGroups(hours) {
+  const order = [1, 2, 3, 4, 5, 6, 0], txt = d => { const h = (hours || []).find(x => x.d === d); return h && !h.closed ? `${fmtTime(h.open)} – ${fmtTime(h.close)}` : 'Closed'; };
+  const out = [];
+  for (const d of order) { const t = txt(d), last = out[out.length - 1]; if (last && last.text === t) last.days.push(d); else out.push({ text: t, days: [d] }); }
+  return out.map(g => ({ ...g, label: g.days.length === 7 ? 'Daily' : g.days.length > 2 ? `${DAY_ABBR[g.days[0]]}–${DAY_ABBR[g.days[g.days.length - 1]]}` : g.days.map(d => DAY_ABBR[d]).join(', ') }));
+}
+const frontDesk = () => (info().barbers || []).filter(b => b.role === 'reception' || /reception|front desk/i.test(b.title || '')).filter(b => !b.hidden);
+// Team: split into tabs so the section stays one row tall
+const TEAM_TABS = [['senior', 'Senior barbers'], ['junior', 'Junior barbers'], ['salon', 'Stylists & nails']];
+const teamKind = b => b.role === 'barber' ? (/senior/i.test(b.title || '') || (b.tiers || []).includes('deluxe') ? 'senior' : 'junior') : (b.role === 'stylist' || b.role === 'nails') ? 'salon' : '';
+const teamOf = k => (info().barbers || []).filter(b => teamKind(b) === k);
+function teamTabs() {
+  const tabs = TEAM_TABS.filter(([k]) => teamOf(k).length);
+  if (tabs.length < 2) return '';
+  if (!tabs.some(([k]) => k === S.teamTab)) S.teamTab = tabs[0][0];
+  return `<div class="tabs team-tabs reveal" role="tablist" aria-label="Team">${tabs.map(([k, l]) => `<button role="tab" type="button" aria-selected="${S.teamTab === k}" aria-controls="team-grid" data-act="teamTab" data-v="${k}">${l}<span class="t-n">${teamOf(k).length}</span></button>`).join('')}</div>`;
+}
+function teamGrid() {
+  const all = info().barbers || [], hasTabs = TEAM_TABS.filter(([k]) => teamOf(k).length).length > 1;
+  const list = hasTabs ? teamOf(S.teamTab || 'senior') : all.filter(b => teamKind(b));
+  return list.map((b, i) => `
+      <article class="member reveal" style="--d:${(i % 4) * 80}ms">
+        <button type="button" class="m-photo m-open" data-act="profile" data-id="${esc(b.id)}" aria-label="See ${esc(b.name)}’s profile">${b.photo ? `<img src="${esc(b.photo)}" alt="${esc(b.name)}" loading="lazy">` : `<span class="m-mono" aria-hidden="true"><img src="assets/logo-192.png" alt=""><b>${esc(initials(b.name))}</b></span>`}${b.chair ? `<small>Chair ${esc(b.chair)}</small>` : ''}</button>
+        <div class="m-body"><h3>${esc(b.name)}</h3><p class="muted small">${esc(b.title || '')}${b.specialty ? ' · ' + esc(b.specialty) : ''}</p>${b.ratingCount ? `<p class="m-rate">${ic('star', 'star')}<b>${Number(b.rating).toFixed(1)}</b><span>${b.ratingCount} rating${b.ratingCount === 1 ? '' : 's'}</span></p>` : ''}
+        <div class="days">${dayPills(b)}</div>
+        <div class="row m-acts">${bookable(b) ? `<button class="btn btn-sm" data-act="bookWith" data-id="${esc(b.id)}">Book with ${esc(b.name)} ${ic('arrow')}</button>` : `<span class="muted small">${b.role === 'nails' ? 'Nail services coming soon' : 'Booking coming soon'}</span>`}<button class="link-btn" data-act="profile" data-id="${esc(b.id)}">Profile</button></div></div>
+      </article>`).join('');
+}
+function renderTeam() { const g = $('#team-grid'); if (!g) return; g.innerHTML = teamGrid(); if (!reduced()) { g.classList.remove('swap'); void g.offsetWidth; g.classList.add('swap'); } revealOnScroll(); watchFx(); document.querySelectorAll('.team-tabs [role=tab]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.v === S.teamTab))); }
 // Products to set aside for the visit, with how many: { 'Liquid Pomade': 2 }
 const prodQ = () => (S.bk.prodQ = S.bk.prodQ || {});
 const prodNote = () => Object.entries(prodQ()).filter(([, n]) => n > 0).map(([name, n]) => n > 1 ? `${name} ×${n}` : name).join('; ');
@@ -299,7 +356,7 @@ function galTags() {
 function galleryGrid() {
   const gal = gallery(), shop = info().shop;
   return `<div class="gal-track">${gal.map((g, i) => { const by = barber(g.barberId); const cap = [g.caption || g.style, by ? `by ${by.name}` : ''].filter(Boolean).join(' · ');
-    return `<button type="button" class="g-item reveal" data-act="lightbox" data-i="${i}" style="--d:${(i % 4) * 70}ms" aria-label="Open photo${cap ? ': ' + esc(cap) : ''}"><img src="${esc(g.url)}" alt="${esc(g.caption || g.style || 'Haircut at ' + shop.name)}" loading="lazy">${cap ? `<span class="g-cap">${esc(cap)}</span>` : ''}</button>`; }).join('')}</div>`;
+    return `<button type="button" class="g-item reveal" data-act="lightbox" data-i="${i}" style="--d:${(i % 4) * 70}ms" aria-label="Open photo${cap ? ': ' + esc(cap) : ''}">${g.before ? `<span class="g-ba">${ic('left')}Before / After${ic('right')}</span>` : ''}<img src="${esc(g.url)}" alt="${esc(g.caption || g.style || 'Haircut at ' + shop.name)}" loading="lazy">${cap ? `<span class="g-cap">${esc(cap)}</span>` : ''}</button>`; }).join('')}</div>`;
 }
 function renderGallery() { const w = $('#gal-wrap'); if (w) { w.innerHTML = galleryGrid(); revealOnScroll(); layoutGallery(); syncScrollFx(); } document.querySelectorAll('[data-act=galTag]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.galTag)); }
 // ---------- pop-ups and the phone's back button ----------
@@ -656,28 +713,38 @@ function booker() {
   const gpk = st.when ? guestPick(times) : null, people = gpk && !b.guest.self ? 2 : 1, due = dueFor(gpk);
   const labels = ['Services', staffWord(b.group, true), 'Date & time', 'Details'];
   const done = [st.picked, st.picked && b.date, st.when, st.details];
+  // one step open at a time; the others fold into a one-line summary
+  const open = openStep(st), enter = S.bkEnter; S.bkEnter = 0;
+  const sums = ['', picked.length ? `${picked.map(x => esc(x.name)).join(', ')} · ${from ? 'from ' : ''}${m(total)}` : '', st.picked ? (b.barber ? esc(barber(b.barber)?.name || '') : 'Any available') : '', st.when ? `${fmtDate(b.date)}, ${fmtTime(b.time)}` : '', ''];
+  const can = [false, true, st.picked, st.picked, st.when];
+  const cls = n => n === open ? `step open${enter === n ? ' enter' : ''}` : `step folded${can[n] ? '' : ' locked'}`;
+  const fold = n => n === open ? '' : `${sums[n] ? `<span class="fold-sum">${sums[n]}</span>` : ''}${can[n] ? `<button type="button" class="link-btn fold-go" data-act="bkGo" data-v="${n}" aria-label="${sums[n] ? 'Change' : 'Open'} ${['', 'services', staffWord(b.group), 'date and time', 'details'][n]}">${sums[n] ? 'Change' : 'Open'}</button>` : ''}`;
+  const next = (n, label) => `<div class="step-next"><button type="button" class="btn btn-primary" data-act="bkGo" data-v="${n}">${label} ${ic('arrow')}</button></div>`;
   const chk = (k, on, fallback) => { if (!on) { S.drawn.delete(k); return fallback; } if (S.drawn.has(k)) return ic('check'); S.drawn.add(k); return ic('check', 'chk'); };
   return `<div class="progress" aria-label="Booking progress"><div class="bar-track"><i style="width:${st.n * 25}%"></i></div><ol>${labels.map((l, i) => `<li class="${done[i] ? 'done' : ''}"><span>${chk('p' + i, done[i], i + 1)}</span>${l}</li>`).join('')}</ol></div>
   <div class="booker"><div class="steps">
-    <section class="step" id="st-1"><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n1', st.picked, 1)}</span><h3>Choose services</h3>${picked.length ? `<span class="done">${picked.length} selected · ${dur(mins)}</span>` : ''}</div>
+    <section class="${cls(1)}" id="st-1"><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n1', st.picked, 1)}</span><h3>Choose services</h3>${open === 1 && picked.length ? `<span class="done">${picked.length} selected · ${dur(mins)}</span>` : ''}${fold(1)}</div>
       ${welcomeBack()}
       ${barberFirst()}
       <div class="tabs" role="tablist">${groupTabs().map(([k, l]) => `<button role="tab" type="button" aria-selected="${b.group === k}" data-act="bkGroup" data-v="${k}">${l}</button>`).join('')}</div>
       ${hasTiers(b.group) ? tierPicker() : `<div class="pick">${svcs().filter(s => (s.group || 'him') === b.group).map(s => svcCard(s)).join('')}</div>${optionsBox(svcs().filter(s => S.bk.svc[s.id]))}`}
       ${picked.length ? addOnPicker() : ''}
+      ${st.picked ? next(2, `Continue to ${staffWord(b.group)}`) : ''}
     </section>
-    <section class="step" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3></div>
+    <section class="${cls(2)}" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3>${fold(2)}</div>
       <div class="pick barbers-pick">
         <button type="button" class="pickcard" data-act="bkBarber" data-id="" aria-pressed="${!b.barber}" ${st.picked ? '' : 'disabled'}><span class="av any">${ic('scissors')}</span><b>Any available</b><small>The shop picks your barber</small></button>
         ${bars.map(x => `<button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>${x.noDeposit ? '<small class="nodep">No down payment</small>' : ''}</button>`).join('')}
       </div>
+      ${st.picked ? next(3, `Continue with ${b.barber ? esc(barber(b.barber)?.name || '') : 'any available'}`) : ''}
     </section>
-    <section class="step" id="st-3" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.when ? 'ok' : ''}">${chk('n3', st.when, 3)}</span><h3>Pick a date and time</h3>${st.when ? `<span class="done">${fmtDate(b.date)}, ${fmtTime(b.time)}</span>` : ''}</div>
+    <section class="${cls(3)}" id="st-3" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.when ? 'ok' : ''}">${chk('n3', st.when, 3)}</span><h3>Pick a date and time</h3>${open === 3 && st.when ? `<span class="done">${fmtDate(b.date)}, ${fmtTime(b.time)}</span>` : ''}${fold(3)}</div>
       ${st.picked ? nextFreeCard() : ''}
       ${monthGrid({ dates, selected: b.date, act: 'bkDate', month: S.calM, navAct: 'calNav', disabled: !st.picked })}
       ${st.picked && b.date ? (S.slotsLoaded ? `<div class="times-in">${timeChips(times, b.time, 'bkTime')}</div>${b.time ? addOnWhen(times) : ''}${waitlistBox(times)}` : '<p class="muted small"><span class="spinner"></span> Checking free times…</p>') : `<p class="muted small">${st.picked ? 'Pick a date to see free times.' : hasTiers(b.group) ? 'Pick a haircut first.' : 'Choose a service first.'}</p>`}
+      ${st.when ? next(4, 'Continue to your details') : ''}
     </section>
-    <section class="step" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${chk('n4', st.details, 4)}</span><h3>Your details</h3><span class="req-note"><span class="req">*</span> Required</span></div>
+    <section class="${cls(4)}" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${chk('n4', st.details, 4)}</span><h3>Your details</h3>${open === 4 ? '<span class="req-note"><span class="req">*</span> Required</span>' : fold(4)}</div>
       <div class="fgrid">
         ${fieldIn('Full name', 'bk-name', 'name', 'text', 'name')}
         ${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="16"')}
@@ -827,11 +894,20 @@ function fieldIn(label, id, key, type, ac, ph = '', extra = '') {
     <input id="${id}" type="${type}" data-bind="bk.${key}" data-touch="${key}" data-live value="${esc(S.bk[key])}" autocomplete="${ac}" required aria-required="true" ${err ? `aria-invalid="true" aria-describedby="${id}-err"` : ''} ${ph ? `placeholder="${esc(ph)}"` : ''} ${extra}>
     ${err ? `<p class="field-err" id="${id}-err">${esc(err)}</p>` : ''}</div>`;
 }
+// Which booking step is open: the one asked for, as long as the steps before it are done
+function openStep(st) {
+  let n = S.bkOpen || 1;
+  if (n >= 2 && !st.picked) n = 1;
+  if (n === 4 && !st.when) n = 3;
+  return n;
+}
 function goStep(n) {
-  if (window.innerWidth > 920 && n === 4) return; // the details step is right beside the summary on wide screens
+  if (S.bkOpen !== n) { S.bkOpen = n; S.bkEnter = n; renderBooker(); }
   const el = document.getElementById('st-' + n); if (!el) return;
-  const r = el.getBoundingClientRect();
-  if (r.top < 80 || r.top > innerHeight * 0.55) window.scrollBy({ top: r.top - 90, behavior: reduced() ? 'auto' : 'smooth' });
+  requestAnimationFrame(() => {
+    const r = el.getBoundingClientRect();
+    if (r.top < 80 || r.top > innerHeight * 0.45) window.scrollBy({ top: r.top - 90, behavior: reduced() ? 'auto' : 'smooth' });
+  });
 }
 
 function watchSlots() {
@@ -970,7 +1046,7 @@ function lightbox() {
   el.innerHTML = `<div class="lb" data-act="lbClose" role="dialog" aria-modal="true" aria-label="Photo ${i + 1} of ${g.length}">
     <button type="button" class="pop-back lb-back" data-act="lbClose">${BACK_IC}<span>Back</span></button><button class="lb-btn lb-x" data-act="lbClose" aria-label="Close">${ic('close')}</button>
     ${g.length > 1 ? `<button class="lb-btn lb-prev" data-act="lbStep" data-d="-1" aria-label="Previous photo">${ic('left')}</button><button class="lb-btn lb-next" data-act="lbStep" data-d="1" aria-label="Next photo">${ic('right')}</button>` : ''}
-    <figure><img src="${esc(g[i].url)}" alt="${esc(g[i].caption || g[i].style || 'Gallery photo')}">${g[i].caption || g[i].style ? `<figcaption>${esc(g[i].caption || g[i].style)}</figcaption>` : ''}<span class="lb-n">${i + 1} / ${g.length}</span>
+    <figure>${g[i].before ? `<div class="ba" style="--p:50%"><img src="${esc(g[i].url)}" alt="After: ${esc(g[i].caption || g[i].style || 'haircut')}"><div class="ba-before"><img src="${esc(g[i].before)}" alt="Before"></div><span class="ba-line" aria-hidden="true"><i>${ic('left')}${ic('right')}</i></span><span class="ba-tag l">Before</span><span class="ba-tag r">After</span><input type="range" class="ba-range" min="0" max="100" value="50" aria-label="Slide to compare before and after"></div>` : `<img src="${esc(g[i].url)}" alt="${esc(g[i].caption || g[i].style || 'Gallery photo')}">`}${g[i].caption || g[i].style ? `<figcaption>${esc(g[i].caption || g[i].style)}</figcaption>` : ''}<span class="lb-n">${i + 1} / ${g.length}</span>
     ${barber(g[i].barberId) ? `<button type="button" class="btn btn-accent lb-book" data-act="lookBook" data-i="${i}">Book this look with ${esc(barber(g[i].barberId).name)}</button>` : ''}</figure></div>`;
   el.hidden = false; document.body.style.overflow = 'hidden'; S.lbShown = i;
   el.querySelector('.lb-x').focus();
@@ -992,6 +1068,7 @@ const ACT = {
   mbar() { ACT.scroll({ dataset: { to: 'book' } }); },
   async copy(el) { try { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); } catch (_) { toast(el.dataset.text); } },
   menuTab(el) { S.menuTab = el.dataset.v; renderMenu(); },
+  teamTab(el) { S.teamTab = el.dataset.v; renderTeam(); },
   galTag(el) { S.galTag = el.dataset.v; renderGallery(); },
   prodQty(el) {
     const n = el.dataset.name, q = prodQ(), was = q[n] || 0, now = Math.max(0, Math.min(MAX_PROD, was + (+el.dataset.d)));
@@ -1088,6 +1165,7 @@ const ACT = {
   bkSvc(el) { const id = el.dataset.id; if (S.bk.svc[id]) { S.bk.svc[id] = false; S.bk.time = ''; } else pickService(id); renderBooker(); },
   bkBarber(el) { S.bk.barber = el.dataset.id; S.bk.time = ''; S.err = ''; const b = barber(S.bk.barber); if (b && S.bk.date && !(b.days || []).includes(dowOf(S.bk.date))) S.bk.date = firstDate(); watchSlots(); renderBooker(); goStep(3); },
   bkDate(el) { S.bk.date = el.dataset.v; S.bk.time = ''; S.err = ''; S.wl.done = ''; S.wl.err = ''; watchSlots(); renderBooker(); },
+  bkGo(el) { goStep(+el.dataset.v); },
   bkTime(el) { S.bk.time = el.dataset.v; S.bk.guest.mode = ''; S.bk.guest.time = ''; S.err = ''; renderBooker(); goStep(4); },
   wlOpen() { S.wl.open = true; S.wl.err = ''; renderBooker(); },
   wlClose() { S.wl.open = false; renderBooker(); },
@@ -1107,14 +1185,14 @@ const ACT = {
     if (S.bk.group !== g) { S.bk.group = g; S.bk.svc = {}; }
     if (!canServe(b, chosen())) S.bk.svc = {};
     if ((b.tiers || []).length === 1 && S.bk.tier !== b.tiers[0]) { S.bk.tier = b.tiers[0]; S.bk.svc = {}; }
-    S.bk.barber = b.id; S.bk.time = ''; S.bk.date = firstDate(); watchSlots(); renderBooker();
+    S.bk.barber = b.id; S.bk.time = ''; S.bk.date = firstDate(); S.bkOpen = 1; watchSlots(); renderBooker();
     ACT.scroll({ dataset: { to: 'book' } });
   },
   async pay() {
     const b = S.bk, when = { date: b.date, time: b.time };
     const errs = detailErrors();
     if (Object.keys(errs).length) {
-      S.tried = true; S.err = ''; renderBooker();
+      S.tried = true; S.err = ''; S.bkOpen = 4; renderBooker();
       const first = { name: 'bk-name', phone: 'bk-phone', email: 'bk-email', gname: 'bk-gname', consent: 'bk-consent' }[Object.keys(errs)[0]];
       const el = first && document.getElementById(first) || document.querySelector('.guest-box');
       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) setTimeout(() => el.focus({ preventScroll: true }), 350); }
@@ -1145,6 +1223,7 @@ const ACT = {
 let tt;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 2600); }
 function setPath(path, val) { const k = path.split('.'); let o = S; for (let i = 0; i < k.length - 1; i++) o = o[k[i]]; o[k[k.length - 1]] = val; }
+document.addEventListener('input', e => { const r = e.target instanceof Element && e.target.closest('.ba-range'); if (r) r.parentElement.style.setProperty('--p', r.value + '%'); });
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { if (el.tagName === 'A') e.preventDefault(); f(el, e); } });
 document.addEventListener('focusout', e => { const k = e.target && e.target.dataset && e.target.dataset.touch; if (k && !S.touched[k]) { S.touched[k] = true; renderBooker(); } });
 document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.bind) return; setPath(el.dataset.bind, el.type === 'checkbox' ? el.checked : el.value); S.err = ''; if (el.hasAttribute('data-live')) { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderBooker); } });
