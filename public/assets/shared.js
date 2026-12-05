@@ -632,3 +632,38 @@ if (typeof window !== 'undefined' && !window.__rbTheme && document.documentEleme
   }, true);
   try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (getTheme() === 'system') applyTheme('system'); }); } catch (_) {}
 }
+
+// Booking confirmed: scissors snip over the check mark, then barber-pole confetti bursts from there. Plays once.
+export function celebrate(anchor) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const b = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 3, width: 0, height: 0 };
+  const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+  const snip = document.createElement('div');
+  snip.className = 'snip'; snip.setAttribute('aria-hidden', 'true');
+  snip.style.left = `${cx}px`; snip.style.top = `${cy - 70}px`;
+  snip.innerHTML = '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><g class="b1"><path d="M30 32 60 14"/><path d="M30 32 22 38"/><circle cx="15" cy="43" r="8"/></g><g class="b2"><path d="M30 32 60 50"/><path d="M30 32 22 26"/><circle cx="15" cy="21" r="8"/></g><circle cx="30" cy="32" r="2.6" fill="currentColor" stroke="none"/></svg>';
+  document.body.appendChild(snip);
+  const cv = document.createElement('canvas'), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.className = 'confetti'; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; cv.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(cv);
+  const x = cv.getContext('2d'); x.scale(dpr, dpr);
+  const COLORS = ['#e5544a', '#1b5cff', '#ffffff', '#0b0b0c', '#e5544a', '#1b5cff'];
+  const parts = Array.from({ length: 150 }, () => { const a = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.1, v = 7 + Math.random() * 9;
+    return { x: cx, y: cy - 60, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.35, w: 6 + Math.random() * 6, h: 3 + Math.random() * 9, c: COLORS[Math.random() * COLORS.length | 0], strip: Math.random() < 0.3 }; });
+  let t0 = 0;
+  const frame = now => {
+    if (!t0) t0 = now; const t = now - t0;
+    x.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of parts) {
+      p.vy += 0.28; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.globalAlpha = Math.max(0, 1 - t / 3200);
+      x.fillStyle = p.c; if (p.c === '#ffffff') { x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 1; }
+      if (p.strip) { x.fillRect(-p.w, -1.5, p.w * 2, 3); if (p.c === '#ffffff') x.strokeRect(-p.w, -1.5, p.w * 2, 3); }
+      else { x.scale(1, Math.cos(p.r * 2)); x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); if (p.c === '#ffffff') x.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h); }
+      x.restore();
+    }
+    if (t < 3400) requestAnimationFrame(frame); else cv.remove();
+  };
+  setTimeout(() => requestAnimationFrame(frame), 650);
+  setTimeout(() => snip.remove(), 1600);
+}
