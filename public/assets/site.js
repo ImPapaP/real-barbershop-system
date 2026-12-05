@@ -164,7 +164,7 @@ function page() {
     <div class="wrap hero-grid${anim}">
       <div class="hero-copy">
         <div class="row hero-chips"><span class="chip open-chip"><b aria-hidden="true" class="${st.open ? 'pulse' : ''}" style="color:${st.open ? 'var(--good)' : 'var(--hero-muted)'}">●</b>${esc(st.text)}</span>${waitChip()}${ratingChip(shop, true)}</div>
-        <div class="h1-row"><h1 aria-label="${esc(shop.tagline)}">${String(shop.tagline || '').split(/\s+/).filter(Boolean).map((w, i) => `<span class="hw" aria-hidden="true"><span style="--i:${i}">${esc(w)}</span></span>`).join(' ')}</h1><span class="hero-pole" aria-hidden="true"><b class="pc"></b><i></i><b class="pb"></b></span></div>
+        <div class="h1-row"><h1 aria-label="${esc(shop.tagline)}">${String(shop.tagline || '').split(/\s+/).filter(Boolean).map((w, i) => `<span class="hw" aria-hidden="true"><span style="--i:${i}">${esc(w)}</span></span>`).join(' ')}</h1></div>
         <p class="lede">${esc(shop.about)}</p>
         <div class="hero-cta"><button class="btn btn-accent btn-lg" data-act="scroll" data-to="book">Book an appointment ${ic('arrow')}</button><button class="btn btn-ghost btn-lg" data-act="scroll" data-to="services">See prices</button></div>
         <dl class="facts">
