@@ -419,7 +419,9 @@ export const lateRateOf = b => (b && b.lateFine != null && b.lateFine !== '') ? 
 export const shiftStartOf = (b, pol, date) => (b && date && b.shifts && b.shifts[dowOf(date)] && b.shifts[dowOf(date)][0]) || (b && b.shiftStart) || (pol && pol.clockStart) || CLOCK_START;
 // Who can do what in the dashboard (admins/{uid}.role). A missing role means owner (accounts made before roles).
 export const ACCESS = { owner: 'Owner (everything)', desk: 'Receptionist (bookings, checkout, clients)', staff: 'Own schedule and pay only' };
-export const roleOf = a => (a && ACCESS[a.role]) ? a.role : 'owner';
+// No role saved = owner (accounts made before roles existed), same as firestore.rules. Anything unrecognised gets the
+// least access, never the most.
+export const roleOf = a => { const r = a && a.role; if (r === undefined) return 'owner'; return Object.hasOwn(ACCESS, r) ? r : 'staff'; };
 
 // ---------- client coupons (given in Edit client, used at checkout) ----------
 // { id, kind: 'amount' | 'percent' | 'service', value, svcId, note, expires: 'YYYY-MM-DD' | '', at, used, usedAt, saleId }

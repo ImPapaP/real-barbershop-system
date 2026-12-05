@@ -1,3 +1,4 @@
+import { roleOf } from '../src/core.js';
 // Run with: npm test   (inside functions/). Uses only Node's built-in test runner.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -362,4 +363,13 @@ test('Google reviews: only what the website shows, with Google’s attribution',
   assert.equal(v.reviews[0].author, 'Juan Dela Cruz'); assert.equal(v.reviews[0].photo, 'https://lh3.googleusercontent.com/a'); assert.equal(v.reviews[0].translated, false);
   assert.equal(v.reviews[1].translated, true); assert.equal(v.reviews[1].original, 'Napakahusay'); assert.equal(v.reviews[1].author, 'Google user');
   assert.deepEqual(googleReviewsView({}).reviews, []);
+});
+
+test('roleOf: no role means owner, an unknown role gets the least access', () => {
+  assert.equal(roleOf({}), 'owner');
+  assert.equal(roleOf({ role: 'desk' }), 'desk');
+  assert.equal(roleOf({ role: 'staff' }), 'staff');
+  assert.equal(roleOf({ role: 'toString' }), 'staff');
+  assert.equal(roleOf({ role: 'Owner' }), 'staff');
+  assert.equal(roleOf({ role: null }), 'staff');
 });

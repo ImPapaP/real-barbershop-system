@@ -247,6 +247,23 @@ The dashboard and website work with a keyboard and screen readers: a **Skip to p
 - `python tests/e2e/run.py`: the website and dashboard in a real browser, in demo mode: online booking and its alert, checkout (cash and split), coupons, payslips adding up, the owner's code, offline checkout, the no-show model and accuracy panel, the evaluation questionnaire and its results, keyboard use, contrast and labels. First time: `pip install playwright && python -m playwright install chromium`.
 - GitHub runs all three on every push (`.github/workflows/tests.yml`).
 
+## Security
+
+What protects the site, and what to do after a deploy.
+
+- **Who can read and change records:** `firestore.rules` and `storage.rules` (see the section below). Website photos can only be uploaded or deleted by the owner, or an account the owner PIN has unlocked, and only as JPG, PNG, WebP or GIF (no SVG, which can carry scripts).
+- **Abuse limits.** The public endpoints count calls per network: bookings (15 an hour), login codes (10 sends and 30 checks an hour), promo code checks (30 an hour, so codes can't be guessed), waitlist (10 an hour), payment and reference photos (20 an hour), the walk-in queue (40 an hour, roomy because walk-ins share the shop's Wi-Fi). Login codes, two-step codes and the owner PIN count wrong tries in a transaction, so a burst of guesses sent at the same moment still counts one by one.
+- **My visits log-in** gives the same answer whether or not a number has visited, so it can't be used to check who is a client. Numbers with no visit get no text.
+- **The owner's mobile** is kept in `private/contact` (owner only). It used to sit in `public/info`, which anyone can read; it moves the next time the owner saves **Shop setup → Shop details**.
+- **Staff accounts** (barbers) can't send trim reminders, pull official receipt numbers or sync Facebook photos; those need the front desk or the owner.
+- **Browser protections** (in `firebase.json`, Firebase Hosting only, not the GitHub Pages preview): a Content-Security-Policy that only allows scripts from this site and Google's Firebase files, no framing by other sites, HTTPS only, no MIME sniffing, and camera and microphone off. Booking, receipt, My visits and time clock links carry a private token, so those pages never send their address to other sites.
+
+After deploying (`firebase deploy --only hosting,firestore,storage,functions`):
+
+1. **Clean up the abuse counters automatically.** Google Cloud console → Firestore → **Time-to-live** → Create policy: collection group `rateLimits`, timestamp field `exp`. (Free; without it the small counter records just pile up.)
+2. **Optional, stronger: App Check.** It makes sure calls come from your own website, not a script. It needs a reCAPTCHA key (Firebase console → App Check) and a few lines added to `public/assets/firebase-backend.js`. Turn on enforcement only after the website has been sending App Check tokens for a day, or bookings will fail.
+3. **Owner:** open **Shop setup → Shop details** once and tap **Save**, so the owner's mobile moves to the private record.
+
 ## Staff sign-ins, owner PIN and activity log
 
 - **Who sees what.** Give each person a sign-in in **Staff → Edit → Sign-in**:
@@ -254,7 +271,7 @@ The dashboard and website work with a keyboard and screen readers: a **Skip to p
   - **Receptionist:** Schedule, walk-ins, bookings, Checkout, Clients and the cash count. No income pages, pay, inventory or settings.
   - **Own schedule and pay only (barbers and stylists):** **My day** (their clients today and the next 7 days, and their time in) and **My pay** (days in, commission, tips, late deductions, what's owed and past payouts). Nothing about anyone else.
   The Firestore rules enforce this, so it's not just hidden buttons.
-- **Owner PIN** (Shop setup → Owner PIN). The receptionist needs it to void a sale, mark a down payment refunded, delete a client or a visit, or open owner pages. Typing it opens owner powers on that sign-in until someone taps **Lock** in the banner, signs out or reloads the page (with a 12-hour safety limit). The PIN is checked on the server and stored hashed. 5 wrong tries lock it for 15 minutes. On a shared phone or tablet signed in as the owner, tick **Lock owner pages on this device** so income, pay and settings ask for the PIN there too.
+- **Owner PIN** (Shop setup → Owner PIN). The receptionist needs it to void a sale, mark a down payment refunded, delete a client or a visit, or open owner pages. Typing it opens owner powers on that sign-in until someone taps **Lock** in the banner, signs out or reloads the page (with a 12-hour safety limit). The PIN is checked on the server and stored hashed. 5 wrong tries lock it for 15 minutes, and each lockout after that is twice as long (30 minutes, 1 hour, … up to 24 hours) until someone enters the right PIN, so it can't be guessed by trying every number. On a shared phone or tablet signed in as the owner, tick **Lock owner pages on this device** so income, pay and settings ask for the PIN there too.
 - **Activity log** (owner only). Records who did what and when, for example "Airyl · Receptionist · Voided a ₱299 sale for a walk-in (11:20 AM, Mac, Cash)". It covers:
   - sales, voids and refunds
   - no-shows, cancelled and deleted visits, deleted clients

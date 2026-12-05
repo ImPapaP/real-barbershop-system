@@ -105,9 +105,42 @@ async function sendTo(kind, person, info, link, { email = true } = {}) {
   if (email && person.email) out.email = await sendEmail(mailCfg, person.email, emailContent(kind, person, info, link));
   return out;
 }
-async function isAdmin(req) {
-  if (!req.auth) return false; const s = await db.doc(`admins/${req.auth.uid}`).get(); if (!s.exists) return false;
-  return roleOf(s.data()) !== 'owner' || await twoOk(req); // the owner's account counts only after its two-step code
+// Owner (after the two-step code), receptionist, or any account the owner PIN has unlocked. Not plain staff accounts.
+async function isFront(req) {
+  const a = await adminOf(req); if (!a) return false;
+  const r = roleOf(a);
+  if (r === 'desk') return true;
+  if (r === 'owner' && await twoOk(req)) return true; // the owner's account counts only after its two-step code
+  const e = await db.doc(`elevations/${a.uid}`).get();
+  return e.exists && (e.data().until || 0) > Date.now();
+}
+
+// ---------- abuse limits for the public endpoints ----------
+// The caller's network address. Google adds the address it saw at the END of X-Forwarded-For; anything before it
+// came from the caller and can be made up, so only the last entry is trusted.
+function callerIp(req) {
+  const r = req.rawRequest || {}, h = (r.headers && r.headers['x-forwarded-for']) || '';
+  const list = String(Array.isArray(h) ? h.join(',') : h).split(',').map(x => x.trim()).filter(Boolean);
+  return list[list.length - 1] || r.ip || 'unknown';
+}
+// At most `max` calls of one kind per network per `windowMin` minutes, so nobody can tie up the calendar, run up the
+// SMS bill or guess codes. Limits are generous because many phones share one address (mobile data, the shop's Wi-Fi).
+// rateLimits/ is server-only (no rule allows it). Turn on a TTL policy on its `exp` field to clean it up automatically.
+async function limit(req, kind, max, windowMin) {
+  const win = Math.floor(Date.now() / (windowMin * 60e3));
+  const ref = db.doc(`rateLimits/${sha(`${kind}|${callerIp(req)}|${win}`).slice(0, 40)}`);
+  const ok = await db.runTransaction(async t => {
+    const s = await t.get(ref), n = s.exists ? s.data().n || 0 : 0;
+    if (n >= max) return false;
+    t.set(ref, { n: n + 1, kind, exp: new Date((win + 2) * windowMin * 60e3) });
+    return true;
+  });
+  if (!ok) throw new HttpsError('resource-exhausted', 'Too many tries from this network. Please wait a while and try again, or call the shop.');
+}
+// The owner's mobile is kept in private/contact (owner-only), not on the public website record.
+async function ownerPhoneOf(info) {
+  const s = await db.doc('private/contact').get();
+  return normalizePhone((s.exists && s.data().ownerPhone) || (info && info.shop && info.shop.ownerPhone) || '');
 }
 
 // Loyalty: completed visits for the client behind a booking (matched by customer id, then phone).
@@ -129,6 +162,7 @@ async function bookingFromToken(data) {
 
 // =============== website: create a booking ===============
 export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async req => {
+  await limit(req, 'book', 15, 60);
   const info = await loadInfo();
   const now = Date.now();
   const v = validateRequest(info, req.data, now);
@@ -361,6 +395,7 @@ export const getBooking = onCall(async req => {
 
 // =============== promo codes ===============
 export const checkPromo = onCall(async req => {
+  await limit(req, 'promo', 30, 60); // stops guessing promo codes
   const info = await loadInfo(), code = cleanCode(req.data && req.data.code);
   if (!code) throw new HttpsError('invalid-argument', 'Type a promo code.');
   const ids = [...(Array.isArray(req.data.serviceIds) ? req.data.serviceIds : []), ...(Array.isArray(req.data.guestServiceIds) ? req.data.guestServiceIds : [])].slice(0, 20);
@@ -373,6 +408,7 @@ export const checkPromo = onCall(async req => {
 
 // =============== pay by GCash: the customer uploads a screenshot, the shop checks it ===============
 export const submitProof = onCall({ secrets: NOTIFY_SECRETS }, async req => {
+  await limit(req, 'upload', 20, 60);
   const { id, a } = await bookingFromToken(req.data);
   const info = await loadInfo(), now = Date.now();
   if (a.payMethod !== 'gcash') throw new HttpsError('failed-precondition', 'This booking is paid online.');
@@ -400,11 +436,13 @@ async function knownNumber(phone) {
 export const requestCode = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   const phone = normalizePhone(req.data && req.data.phone);
   if (!phone) throw new HttpsError('invalid-argument', 'Enter your 11-digit mobile number, like 0917 123 4567.');
+  await limit(req, 'otp-send', 10, 60);
   const ref = db.doc(`otp/${phone}`), cur = await ref.get(), now = Date.now(), o = cur.exists ? cur.data() : {};
   if (o.sentAt && now - o.sentAt < 60e3) throw new HttpsError('resource-exhausted', 'We just sent a code. Wait a minute before asking for another.');
   const day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10), sentToday = o.day === day ? o.count || 0 : 0;
   if (sentToday >= 5) throw new HttpsError('resource-exhausted', 'Too many codes today. Try again tomorrow, or call the shop.');
-  if (!(await knownNumber(phone))) throw new HttpsError('not-found', 'We don’t have any visits for this number yet. Book first, then you can log in.');
+  // Same answer either way, so this page can't be used to find out who is a client of the shop. No visits = no text (texts cost money).
+  if (!(await knownNumber(phone))) return { ok: true };
   const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0'), info = await loadInfo();
   await ref.set({ hash: sha(code + phone), exp: now + 10 * 60e3, tries: 0, sentAt: now, day, count: sentToday + 1 });
   await sendSms({ apiKey: SEMAPHORE_API_KEY.value(), sender: SMS_SENDER_NAME.value() }, phone, `${(info.shop && info.shop.name) || 'REAL Barbers'}: Your login code is ${code}. It expires in 10 minutes. Don't share it with anyone.`);
@@ -413,11 +451,20 @@ export const requestCode = onCall({ secrets: NOTIFY_SECRETS }, async req => {
 export const verifyCode = onCall(async req => {
   const phone = normalizePhone(req.data && req.data.phone), code = String(req.data && req.data.code || '').replace(/\D/g, '');
   if (!phone || code.length !== 6) throw new HttpsError('invalid-argument', 'Enter the 6-digit code from the text.');
-  const ref = db.doc(`otp/${phone}`), snap = await ref.get(), o = snap.exists ? snap.data() : null, now = Date.now();
-  if (!o || !o.hash || o.exp < now) throw new HttpsError('deadline-exceeded', 'That code has expired. Ask for a new one.');
-  if ((o.tries || 0) >= 5) throw new HttpsError('resource-exhausted', 'Too many wrong tries. Ask for a new code.');
-  if (sha(code + phone) !== o.hash) { await ref.update({ tries: (o.tries || 0) + 1 }); throw new HttpsError('permission-denied', 'That code isn’t right. Check the text and try again.'); }
-  await ref.update({ hash: FieldValue.delete(), exp: 0 });
+  await limit(req, 'otp-check', 30, 60);
+  const ref = db.doc(`otp/${phone}`), now = Date.now();
+  // In a transaction, so many guesses sent at the same moment still count one by one against the 5 tries.
+  const verdict = await db.runTransaction(async tx => {
+    const snap = await tx.get(ref), o = snap.exists ? snap.data() : null;
+    if (!o || !o.hash || o.exp < now) return 'expired';
+    if ((o.tries || 0) >= 5) return 'locked';
+    if (!crypto.timingSafeEqual(Buffer.from(sha(code + phone), 'hex'), Buffer.from(o.hash, 'hex'))) { tx.update(ref, { tries: (o.tries || 0) + 1 }); return 'wrong'; }
+    tx.update(ref, { hash: FieldValue.delete(), exp: 0 });
+    return 'ok';
+  });
+  if (verdict === 'expired') throw new HttpsError('deadline-exceeded', 'That code has expired. Ask for a new one.');
+  if (verdict === 'locked') throw new HttpsError('resource-exhausted', 'Too many wrong tries. Ask for a new code.');
+  if (verdict === 'wrong') throw new HttpsError('permission-denied', 'That code isn’t right. Check the text and try again.');
   const session = newToken();
   await db.doc(`clientSessions/${sha(session)}`).set({ phone, exp: now + 30 * 864e5, at: now });
   return { session };
@@ -446,6 +493,7 @@ export const logoutClient = onCall(async req => {
 // =============== reference photo ===============
 // The client shows the cut they want: one photo per booking, seen only by the shop (refs/ is admin-only).
 export const addRefPhoto = onCall(async req => {
+  await limit(req, 'upload', 20, 60);
   const { id, a } = await bookingFromToken(req.data);
   if (!['pending_payment', 'booked', 'waiting'].includes(a.status)) throw new HttpsError('failed-precondition', 'You can only add a photo before your visit.');
   const img = req.data && req.data.image, note = String(req.data && req.data.note || '').trim().slice(0, 200);
@@ -466,6 +514,7 @@ export const removeRefPhoto = onCall(async req => {
 // =============== on the day ===============
 // Walk-in QR: someone standing in the shop joins today's queue. No deposit; the front desk calls them in order.
 export const joinQueue = onCall(async req => {
+  await limit(req, 'queue', 40, 60); // walk-ins on the shop's Wi-Fi share one address, so this one is roomy
   const info = await loadInfo(), now = Date.now(), t = phNow(now);
   const h = hoursFor(info, t.date); // holiday hours count too
   const toM = s => { const [a, b] = String(s).split(':').map(Number); return a * 60 + b; };
@@ -513,6 +562,7 @@ export const rateVisit = onCall(async req => {
 
 // =============== waitlist ===============
 export const joinWaitlist = onCall(async req => {
+  await limit(req, 'waitlist', 10, 60);
   const info = await loadInfo(), pol = policyOf(info), d = req.data || {};
   const name = String(d.name || '').trim().slice(0, 80), phone = normalizePhone(d.phone), email = String(d.email || '').trim().toLowerCase().slice(0, 120);
   const date = String(d.date || ''), win = ['any', 'morning', 'afternoon', 'evening'].includes(d.window) ? d.window : 'any';
@@ -580,7 +630,7 @@ export const sendRebookReminders = onSchedule({ schedule: 'every day 10:00', tim
   logger.info(`Trim reminders sent: ${n}`);
 });
 export const sendTrimReminder = onCall({ secrets: NOTIFY_SECRETS }, async req => {
-  if (!(await isAdmin(req))) throw new HttpsError('permission-denied', 'Only admins can send reminders.');
+  if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Only the front desk or the owner can send reminders.');
   const id = String(req.data && req.data.customerId || '');
   const ref = db.doc(`customers/${id}`), snap = id ? await ref.get() : null;
   if (!snap || !snap.exists) throw new HttpsError('not-found', 'Client not found.');
@@ -808,13 +858,13 @@ export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: 'Asia/
 // =============== official receipt numbers ===============
 // One number per sale, in order, with no gaps or repeats even from two phones at once (private/receipts.next).
 export const nextReceiptNo = onCall(async req => {
-  if (!(await isAdmin(req))) throw new HttpsError('permission-denied', 'Only the shop can do this.');
+  if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Only the shop can do this.');
   const ref = db.doc('private/receipts');
   const no = await db.runTransaction(async tx => { const s = await tx.get(ref), n = Math.max(1, (s.exists && s.data().next) || 1); tx.set(ref, { next: n + 1, at: Date.now() }, { merge: true }); return n; });
   return { no };
 });
 export const syncFacebookNow = onCall(async req => {
-  if (!(await isAdmin(req))) throw new HttpsError('permission-denied', 'Only the shop can do this.');
+  if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Only the shop can do this.');
   return pullFacebookPhotos();
 });
 
@@ -846,7 +896,7 @@ export const staffLogin = onCall(async req => {
     await logActivity(me, 'login', `Removed ${b.name}'s sign-in`);
     return { ok: true };
   }
-  const email = String(d.email || '').trim().toLowerCase(), role = ACCESS[d.role] ? d.role : 'staff', pass = String(d.password || '');
+  const email = String(d.email || '').trim().toLowerCase(), role = Object.hasOwn(ACCESS, String(d.role)) ? String(d.role) : 'staff', pass = String(d.password || '');
   if (!validEmail(email)) throw new HttpsError('invalid-argument', 'Enter a valid email.');
   if ((!cur || pass) && pass.length < 8) throw new HttpsError('invalid-argument', 'The password needs at least 8 characters.');
   let uid = cur && cur.uid;
@@ -871,19 +921,29 @@ export const setPin = onCall(async req => {
 });
 export const pinUnlock = onCall(async req => {
   const me = await adminOf(req); if (!me) throw new HttpsError('permission-denied', 'Sign in first.');
-  const ref = db.doc('private/pin'), s = await ref.get();
-  if (!s.exists) throw new HttpsError('failed-precondition', 'No owner PIN yet. The owner sets it in Shop setup → Owner PIN.');
-  const p = s.data(), now = Date.now();
-  if ((p.lockUntil || 0) > now) throw new HttpsError('resource-exhausted', `Too many wrong tries. Try again in ${Math.ceil((p.lockUntil - now) / 60000)} min.`);
-  const ok = crypto.timingSafeEqual(Buffer.from(pinHash(String(req.data && req.data.pin || ''), p.salt), 'hex'), Buffer.from(p.hash, 'hex'));
-  if (!ok) {
-    const fails = (p.fails || 0) + 1;
-    await ref.update({ fails: fails >= 5 ? 0 : fails, lockUntil: fails >= 5 ? now + 15 * 60e3 : 0 });
-    await logActivity(me, 'pin', 'Wrong owner PIN' + (fails >= 5 ? ' (5 tries: locked 15 minutes)' : ''));
-    throw new HttpsError('permission-denied', fails >= 5 ? 'Too many wrong tries. Locked for 15 minutes.' : 'Wrong PIN.');
+  const ref = db.doc('private/pin'), now = Date.now(), pin = String(req.data && req.data.pin || '');
+  // A 4-digit PIN only has 10,000 choices, so: tries are counted in a transaction (guesses sent all at once still count
+  // one by one), and every lockout is twice as long as the last (15 min, 30 min, 1 h ... up to 24 h) until the right PIN.
+  const r = await db.runTransaction(async tx => {
+    const s = await tx.get(ref);
+    if (!s.exists) return { kind: 'none' };
+    const p = s.data();
+    if ((p.lockUntil || 0) > now) return { kind: 'locked', mins: Math.ceil((p.lockUntil - now) / 60000) };
+    if (crypto.timingSafeEqual(Buffer.from(pinHash(pin, p.salt), 'hex'), Buffer.from(p.hash, 'hex'))) { tx.update(ref, { fails: 0, strikes: 0 }); return { kind: 'ok' }; }
+    const fails = (p.fails || 0) + 1, strikes = p.strikes || 0;
+    if (fails < 5) { tx.update(ref, { fails }); return { kind: 'wrong' }; }
+    const mins = Math.min(15 * 2 ** strikes, 24 * 60);
+    tx.update(ref, { fails: 0, strikes: strikes + 1, lockUntil: now + mins * 60e3 });
+    return { kind: 'lockout', mins };
+  });
+  const span = m => m >= 60 ? `${Math.round(m / 60)} hour${m >= 120 ? 's' : ''}` : `${m} minutes`;
+  if (r.kind === 'none') throw new HttpsError('failed-precondition', 'No owner PIN yet. The owner sets it in Shop setup → Owner PIN.');
+  if (r.kind === 'locked') throw new HttpsError('resource-exhausted', `Too many wrong tries. Try again in ${r.mins} min.`);
+  if (r.kind === 'wrong' || r.kind === 'lockout') {
+    await logActivity(me, 'pin', 'Wrong owner PIN' + (r.kind === 'lockout' ? ` (5 tries: locked ${span(r.mins)})` : ''));
+    throw new HttpsError('permission-denied', r.kind === 'lockout' ? `Too many wrong tries. Locked for ${span(r.mins)}.` : 'Wrong PIN.');
   }
   const until = now + 12 * 3600e3, why = String(req.data && req.data.why || '').slice(0, 80);
-  await ref.update({ fails: 0 });
   await db.doc(`elevations/${me.uid}`).set({ until, at: now });
   await logActivity(me, 'pin', `Owner PIN entered${why ? ': ' + why : ''}`);
   return { until };
@@ -918,7 +978,7 @@ export const googleReviews = onCall({ secrets: [GOOGLE_MAPS_API_KEY] }, async re
 // Anyone with the link can answer once per visit; at most 10 per network per day so the results can't be flooded.
 export const submitEvaluation = onCall(async req => {
   const c = cleanEvaluation(req.data); if (!c.ok) throw new HttpsError('invalid-argument', c.why);
-  const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), ip = (req.rawRequest && (req.rawRequest.headers['x-forwarded-for'] || req.rawRequest.ip || '')).toString().split(',')[0].trim();
+  const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), ip = callerIp(req);
   const lim = db.doc(`evalLimits/${sha(ip + day).slice(0, 32)}`);
   await db.runTransaction(async t => { const s = await t.get(lim), n = s.exists ? s.data().n || 0 : 0; if (n >= 10) throw new HttpsError('resource-exhausted', 'Too many answers from this network today. Try again tomorrow.'); t.set(lim, { n: n + 1, day }); });
   await db.collection('evaluations').add({ ...c.rec, at: Date.now() });
@@ -943,7 +1003,7 @@ export const twoFaStatus = onCall(async req => {
   if (at && t.ok === at) return { ok: true };
   const dev = String(req.data && req.data.device || '');
   if (dev && (t.devices || []).some(d => d.h === sha(dev) && d.exp > now)) { await ref.set({ ok: at, okAt: now }, { merge: true }); return { ok: true, device: true }; }
-  const info = await loadInfo(), phone = normalizePhone((info.shop || {}).ownerPhone || '');
+  const info = await loadInfo(), phone = await ownerPhoneOf(info);
   return { ok: false, email: maskEmail(req.auth.token.email || me.email || ''), phone: phone ? maskPhone(phone) : '' };
 });
 export const twoFaSend = onCall({ secrets: NOTIFY_SECRETS }, async req => {
@@ -955,7 +1015,7 @@ export const twoFaSend = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   const info = await loadInfo(), shopName = (info.shop && info.shop.name) || 'REAL Barbers', code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
   let sent = false, to = '';
   if (via === 'sms') {
-    const phone = normalizePhone((info.shop || {}).ownerPhone || '');
+    const phone = await ownerPhoneOf(info);
     if (!phone) throw new HttpsError('failed-precondition', 'No owner mobile number yet. Use email, then add it in Shop setup → Shop details.');
     sent = await sendSms({ apiKey: SEMAPHORE_API_KEY.value(), sender: SMS_SENDER_NAME.value() }, phone, `${shopName} dashboard code: ${code}. It expires in 10 minutes. Don't share it with anyone.`); to = maskPhone(phone);
   } else {
@@ -973,10 +1033,18 @@ export const twoFaVerify = onCall(async req => {
   const { me, owner } = await ownerNeedsTwo(req); if (!owner) return { ok: true };
   const code = String(req.data && req.data.code || '').replace(/\D/g, ''), ref = twoRef(me.uid), snap = await ref.get(), o = snap.exists ? snap.data() : {}, now = Date.now();
   if (code.length !== 6) throw new HttpsError('invalid-argument', 'Enter the 6-digit code.');
-  if (!o.hash || o.exp < now) throw new HttpsError('deadline-exceeded', 'That code has expired. Ask for a new one.');
-  if ((o.tries || 0) >= 5) throw new HttpsError('resource-exhausted', 'Too many wrong tries. Ask for a new code.');
-  if (!crypto.timingSafeEqual(Buffer.from(sha(code + me.uid), 'hex'), Buffer.from(o.hash, 'hex'))) {
-    await ref.update({ tries: (o.tries || 0) + 1 });
+  // counted in a transaction, so guesses sent all at once still count one by one against the 5 tries
+  const verdict = await db.runTransaction(async tx => {
+    const t = (await tx.get(ref)).data() || {};
+    if (!t.hash || t.exp < now) return 'expired';
+    if ((t.tries || 0) >= 5) return 'locked';
+    if (!crypto.timingSafeEqual(Buffer.from(sha(code + me.uid), 'hex'), Buffer.from(t.hash, 'hex'))) { tx.update(ref, { tries: (t.tries || 0) + 1 }); return 'wrong'; }
+    tx.update(ref, { hash: FieldValue.delete(), exp: 0, tries: 0 }); // one use only
+    return 'ok';
+  });
+  if (verdict === 'expired') throw new HttpsError('deadline-exceeded', 'That code has expired. Ask for a new one.');
+  if (verdict === 'locked') throw new HttpsError('resource-exhausted', 'Too many wrong tries. Ask for a new code.');
+  if (verdict === 'wrong') {
     await logActivity(me, 'login', 'Wrong two-step code');
     throw new HttpsError('permission-denied', 'That code isn’t right. Check it and try again.');
   }
@@ -1028,7 +1096,7 @@ export const clockPunch = onCall(async req => {
 // =============== end-of-day summary ===============
 export const sendDaySummary = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   const me = await adminOf(req); if (!me || roleOf(me) === 'staff') throw new HttpsError('permission-denied', 'Only the shop can do this.');
-  const info = await loadInfo(), to = normalizePhone((info.shop || {}).ownerPhone || '');
+  const info = await loadInfo(), to = await ownerPhoneOf(info);
   if (!to) throw new HttpsError('failed-precondition', 'Add the owner’s mobile number in Shop setup → End-of-day summary.');
   const text = String(req.data && req.data.text || '').slice(0, 900);
   if (!text) throw new HttpsError('invalid-argument', 'Nothing to send.');

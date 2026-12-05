@@ -57,9 +57,17 @@ service cloud.firestore {
     match /meters/{id} { allow read, write: if false; } // daily counters kept by Cloud Functions (Google reviews)
     match /activity/{id} {
       allow read: if boss();
-      allow create: if isAdmin() && request.resource.data.by == request.auth.uid;
+      // entries carry the writer's own sign-in and access level, so nobody can log something in the owner's name
+      allow create: if isAdmin() && request.resource.data.by == request.auth.uid
+        && request.resource.data.get('role', '') == role()
+        && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 300;
       allow update, delete: if false;
     }
+    // Server-only records (no rule here means no access from browsers): login codes (otp/), client logins
+    // (clientSessions/) and the per-network abuse counters (rateLimits/).
+    match /otp/{id} { allow read, write: if false; }
+    match /clientSessions/{id} { allow read, write: if false; }
+    match /rateLimits/{id} { allow read, write: if false; }
 
     // Receptionist and owner
     match /appointments/{id} { allow read: if front() || own('barberId'); allow write: if front(); }
@@ -82,6 +90,6 @@ service cloud.firestore {
     match /payouts/{id} { allow read: if boss() || own('barberId'); allow write: if boss(); }
     match /payslips/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
     match /advances/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
-    match /private/{id} { allow read, write: if boss(); }
+    match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, owner's mobile (private/contact) ...
   }
 }

@@ -1,15 +1,25 @@
 rules_version = '2';
-// Website photos live under site/. Anyone can view them; only admins (see firestore.rules) can upload or delete.
+// Website photos live under site/. Anyone can view them. Only the owner, or an account the owner PIN has unlocked,
+// can upload or delete them (the same people who can edit the website in the dashboard; see firestore.rules).
+// Only ordinary photos are accepted: JPG, PNG, WebP or GIF under 5 MB. SVG is refused because it can carry scripts.
 service firebase.storage {
   match /b/{bucket}/o {
+    function admin() {
+      return request.auth != null && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+    }
+    function websiteEditor() {
+      return admin() && (
+        firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.get('role', 'owner') == 'owner'
+        || (firestore.exists(/databases/(default)/documents/elevations/$(request.auth.uid))
+            && firestore.get(/databases/(default)/documents/elevations/$(request.auth.uid)).data.until > request.time.toMillis())
+      );
+    }
     match /site/{file=**} {
       allow read: if true;
-      allow create, update: if request.auth != null
-        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+      allow create, update: if websiteEditor()
         && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
-      allow delete: if request.auth != null
-        && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid));
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+      allow delete: if websiteEditor();
     }
   }
 }
