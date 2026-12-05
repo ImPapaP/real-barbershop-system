@@ -1965,8 +1965,7 @@ html.intro-on,html.intro-on body{overflow:hidden}
 @keyframes snipCut{from{transform:rotate(0)}to{transform:rotate(var(--a))}}
 @keyframes snipLife{0%{opacity:0;transform:scale(.4) rotate(-30deg)}18%{opacity:1;transform:scale(1) rotate(-12deg)}70%{opacity:1;transform:scale(1) rotate(-12deg) translateX(10px)}100%{opacity:0;transform:scale(1.4) rotate(-12deg) translate(60px,-30px)}}
 
-/* smooth page changes between the website, booking page and My visits */
-@view-transition{navigation:auto}
+/* smooth page changes between the website, booking page and My visits (each customer page opts in with its own @view-transition rule; the dashboard doesn't) */
 ::view-transition-old(root){animation:vtOut .26s cubic-bezier(.4,0,1,1) both}
 ::view-transition-new(root){animation:vtIn .5s cubic-bezier(.2,.7,.2,1) both}
 @keyframes vtOut{to{opacity:0;transform:translateY(-14px) scale(.99)}}
