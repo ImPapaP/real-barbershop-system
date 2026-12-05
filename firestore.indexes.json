@@ -71,5 +71,12 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "rateLimits",
+      "fieldPath": "exp",
+      "ttl": true,
+      "indexes": []
+    }
+  ]
 }

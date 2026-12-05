@@ -90,6 +90,6 @@ service cloud.firestore {
     match /payouts/{id} { allow read: if boss() || own('barberId'); allow write: if boss(); }
     match /payslips/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
     match /advances/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
-    match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, owner's mobile (private/contact) ...
+    match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, receipt numbers ...
   }
 }

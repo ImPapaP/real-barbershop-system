@@ -18,11 +18,6 @@ import { logAct } from './access.js';
 // Download everything now (a JSON file that holds every record, and an Excel file of clients, sales and bookings).
 // The server also saves a copy every Sunday at 3 AM (see weeklyBackup); the last one shows here.
 export const BACKUP_COLS = ['staff', 'appointments', 'sales', 'expenses', 'customers', 'inventory', 'payouts', 'waitlist', 'attendance', 'promos', 'closings', 'leaves', 'timeclock', 'activity', 'payslips', 'advances'];
-// The owner's mobile lives in private/contact (owner-only). Older setups kept it in public/info; that copy is used until the next save.
-export function ownerPhoneNow() {
-  if (S.ownerPhone === undefined) { S.ownerPhone = null; db.doc('private/contact').get().then(d => { S.ownerPhone = d.exists ? d.data().ownerPhone || '' : ''; schedule(); }).catch(() => { S.ownerPhone = ''; }); }
-  return S.ownerPhone || (info().shop || {}).ownerPhone || '';
-}
 export function backupPanel() {
   if (S.backupInfo === undefined) { S.backupInfo = null; db.doc('private/backup').get().then(d => { S.backupInfo = d.exists ? d.data() : false; schedule(); }).catch(() => { S.backupInfo = false; }); }
   const b = S.backupInfo;
@@ -45,7 +40,7 @@ export function vSetup() {
         ${field('Headline on the website', `<input id="sh-tag" name="tagline" value="${esc(sh.tagline)}">`, 'sh-tag')}
         ${field('Short description', `<textarea id="sh-about" name="about" rows="2">${esc(sh.about)}</textarea>`, 'sh-about')}
         ${field('Address', `<input id="sh-addr" name="address" value="${esc(sh.address)}">`, 'sh-addr')}
-        ${field('Owner’s mobile (gets the end-of-day summary by text; not shown on the website)', `<input id="sh-owner" name="ownerPhone" type="tel" inputmode="tel" value="${esc(ownerPhoneNow())}" placeholder="0917 123 4567">`, 'sh-owner')}
+        ${field('Owner’s mobile (gets the end-of-day summary by text; not shown on the website)', `<input id="sh-owner" name="ownerPhone" type="tel" inputmode="tel" value="${esc(sh.ownerPhone || '')}" placeholder="0917 123 4567">`, 'sh-owner')}
         <div class="fgrid">${field('Phone', `<input id="sh-phone" name="phone" value="${esc(sh.phone)}">`, 'sh-phone')}${field('Facebook page', `<input id="sh-fb" name="facebook" value="${esc(sh.facebook || '')}">`, 'sh-fb')}</div>
         <div class="fgrid">${field('Instagram', `<input id="sh-ig" name="instagram" value="${esc(sh.instagram || '')}" placeholder="https://www.instagram.com/...">`, 'sh-ig')}${field('Messenger link (optional)', `<input id="sh-msg" name="messenger" value="${esc(sh.messenger || '')}" placeholder="Made from your Facebook page if empty">`, 'sh-msg')}</div>
         ${field('How to find us (shown under the map)', `<textarea id="sh-dir" name="directions" rows="2" maxlength="240" placeholder="e.g. Ground floor, beside the escalator. Jeepneys to Antipolo Cathedral stop in front.">${esc(sh.directions || '')}</textarea>`, 'sh-dir')}

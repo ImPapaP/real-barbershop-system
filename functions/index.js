@@ -24,7 +24,7 @@
 //   setPin / pinUnlock / pinLock  owner PIN: unlock owner-only actions on a receptionist or staff account until Lock or sign-out
 //   clockPunch         staff phone, after scanning the shop's time-clock QR -> time in / time out
 //   sendDaySummary     dashboard -> text the end-of-day summary to the owner
-import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
+import { onCall as onCallRaw, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { onDocumentWritten, onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
@@ -59,6 +59,16 @@ const SMS_SENDER_NAME = defineString('SMS_SENDER_NAME', { default: '', descripti
 const PAYMENT_METHODS = defineString('PAYMENT_METHODS', { default: 'gcash,paymaya,card,qrph', description: 'Comma-separated PayMongo payment methods enabled on your account' });
 const NOTIFY_SECRETS = [SEMAPHORE_API_KEY, GMAIL_APP_PASSWORD];
 const GOOGLE_MAPS_API_KEY = defineSecret('GOOGLE_MAPS_API_KEY'); // Places API (New) only, for live Google reviews
+// App Check for the website's server calls: 'off' (default) or 'enforce'. Set APP_CHECK=enforce in functions/.env only
+// after the website has had its App Check site key for a day (README → Security); then calls that don't come from
+// the website (scripts, bots) are refused. Firestore and Storage are switched over in the Firebase console instead.
+const APP_CHECK = defineString('APP_CHECK', { default: 'off', description: "App Check on server calls: 'off' or 'enforce'" });
+const appCheckGate = handler => req => {
+  if (APP_CHECK.value() === 'enforce' && !req.app) throw new HttpsError('unauthenticated', 'Please reload the page and try again.');
+  return handler(req);
+};
+// Every callable below goes through the App Check gate.
+const onCall = (opts, handler) => typeof opts === 'function' ? onCallRaw(appCheckGate(opts)) : onCallRaw(opts, appCheckGate(handler));
 
 const site = () => SITE_URL.value().replace(/\/+$/, '');
 const bookingLink = (id, token) => `${site()}/booking.html?id=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}`;
@@ -137,11 +147,8 @@ async function limit(req, kind, max, windowMin) {
   });
   if (!ok) throw new HttpsError('resource-exhausted', 'Too many tries from this network. Please wait a while and try again, or call the shop.');
 }
-// The owner's mobile is kept in private/contact (owner-only), not on the public website record.
-async function ownerPhoneOf(info) {
-  const s = await db.doc('private/contact').get();
-  return normalizePhone((s.exists && s.data().ownerPhone) || (info && info.shop && info.shop.ownerPhone) || '');
-}
+// The owner's mobile is part of the shop details (public/info).
+async function ownerPhoneOf(info) { return normalizePhone((info && info.shop && info.shop.ownerPhone) || ''); }
 
 // Loyalty: completed visits for the client behind a booking (matched by customer id, then phone).
 async function loyaltyOf(a, info) {

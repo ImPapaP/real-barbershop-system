@@ -254,15 +254,18 @@ What protects the site, and what to do after a deploy.
 - **Who can read and change records:** `firestore.rules` and `storage.rules` (see the section below). Website photos can only be uploaded or deleted by the owner, or an account the owner PIN has unlocked, and only as JPG, PNG, WebP or GIF (no SVG, which can carry scripts).
 - **Abuse limits.** The public endpoints count calls per network: bookings (15 an hour), login codes (10 sends and 30 checks an hour), promo code checks (30 an hour, so codes can't be guessed), waitlist (10 an hour), payment and reference photos (20 an hour), the walk-in queue (40 an hour, roomy because walk-ins share the shop's Wi-Fi). Login codes, two-step codes and the owner PIN count wrong tries in a transaction, so a burst of guesses sent at the same moment still counts one by one.
 - **My visits log-in** gives the same answer whether or not a number has visited, so it can't be used to check who is a client. Numbers with no visit get no text.
-- **The owner's mobile** is kept in `private/contact` (owner only). It used to sit in `public/info`, which anyone can read; it moves the next time the owner saves **Shop setup → Shop details**.
 - **Staff accounts** (barbers) can't send trim reminders, pull official receipt numbers or sync Facebook photos; those need the front desk or the owner.
 - **Browser protections** (in `firebase.json`, Firebase Hosting only, not the GitHub Pages preview): a Content-Security-Policy that only allows scripts from this site and Google's Firebase files, no framing by other sites, HTTPS only, no MIME sniffing, and camera and microphone off. Booking, receipt, My visits and time clock links carry a private token, so those pages never send their address to other sites.
 
 After deploying (`firebase deploy --only hosting,firestore,storage,functions`):
 
-1. **Clean up the abuse counters automatically.** Google Cloud console → Firestore → **Time-to-live** → Create policy: collection group `rateLimits`, timestamp field `exp`. (Free; without it the small counter records just pile up.)
-2. **Optional, stronger: App Check.** It makes sure calls come from your own website, not a script. It needs a reCAPTCHA key (Firebase console → App Check) and a few lines added to `public/assets/firebase-backend.js`. Turn on enforcement only after the website has been sending App Check tokens for a day, or bookings will fail.
-3. **Owner:** open **Shop setup → Shop details** once and tap **Save**, so the owner's mobile moves to the private record.
+1. **Abuse counters clean themselves up.** `firestore.indexes.json` sets a time-to-live on `rateLimits.exp`, so the deploy above turns it on. Nothing to click. (Check: Google Cloud console → Firestore → Time-to-live shows `rateLimits`.)
+2. **App Check (recommended).** It makes sure calls come from your own website, not a script or bot.
+   1. Firebase console → **App Check** → your web app → **reCAPTCHA Enterprise** → create a key for your domain(s) (`<project>.web.app`, `r3albarbers.com`). Free up to 10,000 checks a month.
+   2. Paste the site key into `APP_CHECK_SITE_KEY` in `public/assets/firebase-config.js` and `firebase deploy --only hosting`.
+   3. Wait a day, then look at Firebase console → App Check → **Metrics**: almost every request should be "Verified".
+   4. Then switch it on: in the console, **Enforce** for Cloud Firestore and Cloud Storage; for the server, set `APP_CHECK=enforce` in `functions/.env` and `firebase deploy --only functions`.
+   If something goes wrong, set `APP_CHECK=off` / press **Unenforce** and it's back to before.
 
 ## Staff sign-ins, owner PIN and activity log
 
