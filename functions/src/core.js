@@ -20,7 +20,8 @@ export const DEFAULT_POLICY = {
   rebookDays: 28,        // days after a visit to send a "time for a trim" text (0 = off)
   receiptTexts: true,    // text the client a short receipt after checkout (the full one goes by email)
   lastBooking: '19:00',  // latest start time for online bookings ('' = until the service would end at closing)
-  clockStart: '09:00'    // staff time in by this; 9:01 is late (see lateFine)
+  clockStart: '09:00',   // staff time in by this; 9:01 is late (see lateFine)
+  googleDailyMax: 30     // live Google reviews: website visits a day that may ask Google (free allowance is 1,000 a month)
 };
 
 export const pad = n => String(n).padStart(2, '0');
@@ -447,4 +448,20 @@ export function cleanEvaluation(d) {
   if (n < 10 || n > 40) return { ok: false, why: 'Please answer every statement.' };
   const txt = (v, max) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
   return { ok: true, rec: { group: d.group, answers, name: txt(d.name, 60), comment: txt(d.comment, 800), consent: true } };
+}
+
+// Google reviews (Places API New) → only what the website shows, with everything Google requires for attribution:
+// the author's name, photo and profile link, a link to each review on Google Maps, and whether Google translated it.
+export function googleReviewsView(j) {
+  j = j || {};
+  const txt = x => (x && typeof x.text === 'string' ? x.text : '');
+  return {
+    ok: true, rating: Number(j.rating) || null, count: Number(j.userRatingCount) || 0, mapsUri: String(j.googleMapsUri || ''),
+    reviews: (Array.isArray(j.reviews) ? j.reviews : []).slice(0, 5).map(r => {
+      const a = r.authorAttribution || {}, t = r.text || {}, o = r.originalText || {};
+      return { rating: Math.max(0, Math.min(5, Number(r.rating) || 0)), text: txt(t) || txt(o), original: txt(o),
+        translated: !!(t.languageCode && o.languageCode && t.languageCode !== o.languageCode), when: String(r.relativePublishTimeDescription || ''),
+        author: String(a.displayName || 'Google user'), authorUri: String(a.uri || ''), photo: String(a.photoUri || ''), uri: String(r.googleMapsUri || '') };
+    })
+  };
 }

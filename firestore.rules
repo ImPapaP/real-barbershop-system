@@ -54,6 +54,7 @@ service cloud.firestore {
       allow create, update: if false; // Cloud Function submitEvaluation (checks answers, limits per network)
     }
     match /evalLimits/{id} { allow read, write: if false; }
+    match /meters/{id} { allow read, write: if false; } // daily counters kept by Cloud Functions (Google reviews)
     match /activity/{id} {
       allow read: if boss();
       allow create: if isAdmin() && request.resource.data.by == request.auth.uid;

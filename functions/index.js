@@ -39,7 +39,7 @@ import {
   validateRequest, policyOf, slotId, isActiveSlot, desiredSlots, slotStateFor, apptMins, startMs,
   verifyPaymongoSignature, rebookLink, newToken, tokenMatches, bookingCode, smsText, emailContent, eligibleBarbers,
   servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches,
-  maskEmail, maskPhone, cleanEvaluation, promoCheck, cleanCode, validProofImage, cleanBday, receiptView, receiptSms, receiptEmail, queueItems, accountView, depositFor, cleanOptions, withOption, hasDeposit, lateLimit, refundOnCancel,
+  maskEmail, maskPhone, cleanEvaluation, googleReviewsView, promoCheck, cleanCode, validProofImage, cleanBday, receiptView, receiptSms, receiptEmail, queueItems, accountView, depositFor, cleanOptions, withOption, hasDeposit, lateLimit, refundOnCancel,
   lateFine, lateRateOf, shiftStartOf, roleOf, ACCESS, loyaltyFor, hoursFor
 } from './src/core.js';
 import { createCheckout, expireCheckout, sendSms, sendEmail } from './src/providers.js';
@@ -58,6 +58,7 @@ const SHOP_EMAIL = defineString('SHOP_EMAIL', { description: 'Gmail address that
 const SMS_SENDER_NAME = defineString('SMS_SENDER_NAME', { default: '', description: 'Approved Semaphore sender name (leave blank to use your default)' });
 const PAYMENT_METHODS = defineString('PAYMENT_METHODS', { default: 'gcash,paymaya,card,qrph', description: 'Comma-separated PayMongo payment methods enabled on your account' });
 const NOTIFY_SECRETS = [SEMAPHORE_API_KEY, GMAIL_APP_PASSWORD];
+const GOOGLE_MAPS_API_KEY = defineSecret('GOOGLE_MAPS_API_KEY'); // Places API (New) only, for live Google reviews
 
 const site = () => SITE_URL.value().replace(/\/+$/, '');
 const bookingLink = (id, token) => `${site()}/booking.html?id=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}`;
@@ -892,6 +893,25 @@ export const pinLock = onCall(async req => {
   if (!req.auth) return { ok: true };
   await db.doc(`elevations/${req.auth.uid}`).delete().catch(() => {});
   return { ok: true };
+});
+
+// =============== Google reviews on the website ===============
+// Google's terms don't allow storing reviews, so each website visit asks Google live, through here so the key stays secret.
+// A daily limit (Shop setup → Google reviews, default 30 a day ≈ 900 a month) keeps it inside Google's free 1,000 a month;
+// after that the website shows its own reviews and a "See our reviews on Google" button until the next day.
+export const googleReviews = onCall({ secrets: [GOOGLE_MAPS_API_KEY] }, async req => {
+  const info = await loadInfo(), place = String((info.shop || {}).googlePlaceId || '').trim(), key = GOOGLE_MAPS_API_KEY.value();
+  if (!place || !key) return { ok: false, reason: 'not-set-up' };
+  if (!/^[A-Za-z0-9_-]{10,300}$/.test(place)) return { ok: false, reason: 'bad-place-id' };
+  const day = phNow().date, max = Math.max(0, parseInt(policyOf(info).googleDailyMax, 10) || 0), meter = db.doc(`meters/googleReviews_${day}`);
+  const allowed = await db.runTransaction(async t => { const s = await t.get(meter), n = s.exists ? s.data().n || 0 : 0; if (n >= max) return false; t.set(meter, { n: n + 1, day }); return true; });
+  if (!allowed) return { ok: false, reason: 'daily-limit' };
+  let j;
+  try {
+    const r = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(place)}`, { headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'rating,userRatingCount,googleMapsUri,reviews' }, signal: AbortSignal.timeout(8000) });
+    j = await r.json(); if (!r.ok) { logger.warn('Google reviews', r.status, j && j.error && j.error.message); return { ok: false, reason: 'google-error' }; }
+  } catch (e) { logger.warn('Google reviews', e.message); return { ok: false, reason: 'google-error' }; }
+  return googleReviewsView(j);
 });
 
 // =============== system evaluation (ISO/IEC 25010 questionnaire, evaluate.html) ===============

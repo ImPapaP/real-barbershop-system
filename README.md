@@ -116,6 +116,7 @@ firebase functions:secrets:set PAYMONGO_SECRET_KEY      # sk_test_... for now
 firebase functions:secrets:set SEMAPHORE_API_KEY
 firebase functions:secrets:set GMAIL_APP_PASSWORD
 firebase functions:secrets:set PAYMONGO_WEBHOOK_SECRET  # type: none for now, set it in step 9
+firebase functions:secrets:set GOOGLE_MAPS_API_KEY      # for live Google reviews; type: none to skip
 cd ..
 firebase deploy
 ```
@@ -316,6 +317,15 @@ For measuring the system's quality (for example, a capstone evaluation), there's
 - **Results (owner):** weighted mean and standard deviation per characteristic and per statement, the overall mean, the usual interpretation (4.21–5.00 Strongly agree / Excellent, 3.41–4.20 Agree / Very good, 2.61–3.40 Neutral / Good, 1.81–2.60 Disagree / Fair, 1.00–1.80 Strongly disagree / Poor), a filter by group, and the latest comments. **CSV** exports the summary table; **Raw answers CSV** exports every answer sheet for your own statistics.
 - The demo includes sample answers, clearly marked. **Remove sample answers** deletes them; never report them as results.
 - Note: ISO/IEC 25010 was revised in 2023 (9 characteristics). This questionnaire follows the 2011 version, which most evaluation instruments still use; check which one your adviser wants.
+
+## Live Google reviews
+
+The homepage shows the shop's Google rating and up to 5 Google reviews, straight from Google Maps, above the shop's own reviews.
+- **Set up once:** in Google Cloud (the same project as Firebase), turn on **Places API (New)**, create an API key, and restrict it to Places API (New). Save it with `firebase functions:secrets:set GOOGLE_MAPS_API_KEY`. Find the shop's **Place ID** with Google's Place ID Finder and paste it in **Shop setup → Star rating → Live Google reviews**, then tap **Test Google reviews**.
+- **How it works:** Google's terms don't allow saving reviews, so each visit asks Google live, through the server so the key stays secret, and only when the visitor scrolls near the reviews.
+- **Cost:** Google gives 1,000 of these a month free (Place Details Enterprise + Atmosphere). The website stops asking after **30 visits a day** (about 900 a month; change it in the same place). After that it shows the shop's own reviews and a link to Google until the next day. Also set a budget alert in Google Cloud.
+- **What Google requires** (and the website does): the author's name, photo and profile link as Google gives them, a link to each review on Google Maps, the Google Maps credit, a note that reviews are sorted by Google, and a note when Google translated a review. That means Google reviews show the full name Google gives; the first name + last initial rule applies only to the reviews you add yourself.
+- The demo has no Google key, so it shows a note where the reviews will be.
 
 ## Client coupons
 

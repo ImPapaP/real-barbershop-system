@@ -352,3 +352,14 @@ test('loyalty: visit 6 gets 20% off, visit 12 is a free Regular Haircut', async 
   assert.equal(loyaltyFor(info, 11).nextFree, true); assert.equal(loyaltyFor(info, 4).nextFree, false);
   assert.equal(loyaltyPlan({ loyaltyEvery: 0 }), null);
 });
+
+test('Google reviews: only what the website shows, with Google’s attribution', async () => {
+  const { googleReviewsView } = await import('../src/core.js');
+  const v = googleReviewsView({ rating: 4.9, userRatingCount: 52, googleMapsUri: 'https://maps.google.com/?cid=1', reviews: [
+    { rating: 5, text: { text: 'Great cut', languageCode: 'en' }, originalText: { text: 'Great cut', languageCode: 'en' }, relativePublishTimeDescription: '2 weeks ago', authorAttribution: { displayName: 'Juan Dela Cruz', uri: 'https://maps.google.com/contrib/1', photoUri: 'https://lh3.googleusercontent.com/a' }, googleMapsUri: 'https://maps.google.com/r/1' },
+    { rating: 4, text: { text: 'Very good', languageCode: 'en' }, originalText: { text: 'Napakahusay', languageCode: 'tl' }, authorAttribution: {} } ] });
+  assert.equal(v.ok, true); assert.equal(v.rating, 4.9); assert.equal(v.count, 52); assert.equal(v.reviews.length, 2);
+  assert.equal(v.reviews[0].author, 'Juan Dela Cruz'); assert.equal(v.reviews[0].photo, 'https://lh3.googleusercontent.com/a'); assert.equal(v.reviews[0].translated, false);
+  assert.equal(v.reviews[1].translated, true); assert.equal(v.reviews[1].original, 'Napakahusay'); assert.equal(v.reviews[1].author, 'Google user');
+  assert.deepEqual(googleReviewsView({}).reviews, []);
+});
