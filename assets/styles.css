@@ -1986,3 +1986,35 @@ html.intro-on,html.intro-on body{overflow:hidden}
   ::view-transition-old(root),::view-transition-new(root){animation:none}
   .snip,.confetti{display:none}
 }
+
+/* =========================================================
+   v5: compact — narrower page, tighter sections, products on a clean studio backdrop
+   ========================================================= */
+.wrap{max-width:1060px}
+.sec{padding-block:clamp(40px,5vw,64px)}
+.sec-head{margin-bottom:clamp(18px,2.4vw,26px)}
+.sec-head:has(>p){flex-direction:column;align-items:flex-start;gap:8px}
+.sec-head>p{max-width:56ch!important;margin:0}
+.sec-title{font-size:clamp(30px,4.2vw,46px)}
+.gal-sticky{padding-block:clamp(40px,5vw,64px);gap:20px}
+.gal-pin.pinned .gal-sticky{padding-block:72px 32px}
+.gal-pin.pinned .gal-track .g-item{height:min(50vh,420px)}
+.gal-track .g-item{width:clamp(220px,24vw,320px)}
+.kinetic{padding-block:clamp(12px,2.2vw,26px)}
+.k-row{font-size:clamp(36px,6.5vw,88px)}
+.team{gap:14px}
+.reviews,.happen-grid,.policy{gap:12px}
+.board{gap:16px 32px}
+.board2{gap:22px}
+.visit{gap:24px}
+/* products: cards fill the row, square photos on the same studio backdrop as the shots */
+.prod-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px}
+.prod-grid:has(>.prod:nth-child(3):last-child){grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.prod-ph{aspect-ratio:1/1;background:radial-gradient(120% 90% at 50% 40%,#f6f4f0,#d6d3cd)}
+.prod-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 52%}
+.prod-ph:has(img){border-bottom:1px solid rgba(0,0,0,.06)}
+.prod-b{padding:12px 14px 14px;gap:6px}
+.prod-b p{font-size:13.5px}
+@media (min-width:900px){.prod-grid:has(>.prod:nth-child(5)){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:640px){.sec{padding-block:36px}.kinetic{padding-block:8px}}
+@media (max-width:520px){.prod-grid,.prod-grid:has(>.prod:nth-child(3):last-child){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
