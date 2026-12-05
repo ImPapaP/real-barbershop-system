@@ -1864,3 +1864,123 @@ html.intro-on,html.intro-on body{overflow:hidden}
   .hero-mark{translate:none}
   .intro-in::before{animation:none}
 }
+
+/* =========================================================
+   v4: more motion — hero spotlight + pole + counters, kinetic type, line-by-line menu,
+   pinned gallery strip, tilting team cards, booking checks + confetti, page transitions
+   ========================================================= */
+@property --mx{syntax:'<length-percentage>';inherits:true;initial-value:72%}
+@property --my{syntax:'<length-percentage>';inherits:true;initial-value:38%}
+/* spotlight on the brick wall: follows the mouse, drifts on its own on phones */
+.hero-spot{position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(460px circle at var(--mx) var(--my),rgba(140,170,255,.20),rgba(255,255,255,.07) 38%,transparent 68%);
+  animation:spotDrift 12s ease-in-out infinite alternate}
+.spot-on .hero-spot{animation:none;transition:--mx .25s ease-out,--my .25s ease-out}
+@keyframes spotDrift{0%{--mx:72%;--my:30%}33%{--mx:40%;--my:62%}66%{--mx:86%;--my:70%}100%{--mx:58%;--my:22%}}
+
+/* barber pole beside the headline */
+.h1-row{display:flex;align-items:stretch;gap:clamp(18px,3vw,40px)}
+.hero-anim .hero-copy>.h1-row{animation:none}
+.hero-pole{position:relative;flex:none;width:28px;margin:30px 0 4px;max-height:330px;align-self:stretch;animation:poleIn 1s var(--ease) .55s both}
+.hero-pole::before,.hero-pole::after{content:"";position:absolute;left:-6px;right:-6px;height:16px;border-radius:9px;z-index:2;background:linear-gradient(90deg,#4a4e57,#f4f6fa 32%,#a7adb8 58%,#30333a);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.hero-pole::before{top:0}
+.hero-pole::after{bottom:0}
+.hero-pole i{position:absolute;inset:12px 0;border-radius:3px;overflow:hidden;background:#fff;box-shadow:0 0 28px rgba(77,132,255,.35),0 0 60px rgba(229,84,74,.18)}
+.hero-pole i::before{content:"";position:absolute;left:0;right:0;top:-90px;bottom:0;background:repeating-linear-gradient(135deg,#e5544a 0 10px,#fff 10px 15px,#2f6bff 15px 25px,#fff 25px 30px);animation:poleSpin 1.4s linear infinite}
+.hero-pole i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.38),rgba(255,255,255,.55) 28%,rgba(255,255,255,0) 52%,rgba(0,0,0,.42))}
+@keyframes poleSpin{to{transform:translateY(42.43px)}}
+@keyframes poleIn{from{opacity:0;transform:translateY(-30px) scaleY(.6)}to{opacity:1;transform:none}}
+@media (max-width:640px){.hero-pole{width:20px;margin-top:22px}.hero-pole::before,.hero-pole::after{height:12px;left:-4px;right:-4px}.hero-pole i{inset:9px 0}}
+
+/* kinetic type between sections: moves sideways with the scroll */
+.kinetic{overflow:hidden;padding-block:clamp(26px,4vw,48px);display:grid;gap:4px;pointer-events:none;user-select:none}
+.k-row{display:flex;align-items:center;width:max-content;white-space:nowrap;will-change:transform;
+  transform:translate3d(calc(-25% + (var(--kp,.5) - .5) * var(--dir) * 34%),0,0);
+  font:400 clamp(44px,8.5vw,116px)/1.02 var(--f-slab);text-transform:uppercase;letter-spacing:.01em;color:var(--ink)}
+.k-row span{padding-inline:.18em}
+.k-row .o{color:transparent;-webkit-text-stroke:1.5px var(--ink)}
+.k-row .k-sep{width:.42em;height:.42em;flex:none;color:var(--red);opacity:.85;stroke-width:2}
+.k-row:nth-child(2) .k-sep{color:var(--blue)}
+
+/* price list: each line slides in, the dots draw across, then the price lands */
+.mb-pre li,.mb-pre .bundle{opacity:0;transform:translateY(14px)}
+.mb-pre .leader{transform:translateY(-4px) scaleX(0);transform-origin:left}
+.mb-pre .mi-price{opacity:0;transform:translateX(-10px)}
+.mb-pre.lit li,.mb-pre.lit .bundle{opacity:1;transform:none;transition:opacity .6s var(--ease) calc(var(--i) * 75ms),transform .6s var(--ease) calc(var(--i) * 75ms)}
+.mb-pre.lit .leader{transform:translateY(-4px);transition:transform .75s cubic-bezier(.65,0,.35,1) calc(var(--i) * 75ms + 220ms)}
+.mb-pre.lit .mi-price{opacity:1;transform:none;transition:opacity .45s var(--ease) calc(var(--i) * 75ms + 700ms),transform .45s var(--ease) calc(var(--i) * 75ms + 700ms)}
+#menu-board.swap>*{animation:none}
+#menu-board.swap li,#menu-board.swap .bundle{animation:swapIn .5s var(--ease) both;animation-delay:calc(var(--i) * 40ms)}
+#menu-board.swap .leader{transform-origin:left;animation:leaderIn .6s cubic-bezier(.65,0,.35,1) both;animation-delay:calc(var(--i) * 40ms + 150ms)}
+@keyframes leaderIn{from{transform:translateY(-4px) scaleX(0)}to{transform:translateY(-4px) scaleX(1)}}
+
+/* gallery: a sideways strip; pinned and scroll-driven on wide screens, swipe on phones */
+.gal-sec{padding-block:0}
+.gal-sticky{padding-block:clamp(64px,8vw,104px);display:flex;flex-direction:column;gap:26px}
+.gal-track{display:flex;gap:16px;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:4px max(16px,calc((100vw - 1140px) / 2 + 16px)) 8px}
+.gal-track::-webkit-scrollbar{display:none}
+.gal-track .g-item{flex:none;width:clamp(230px,26vw,360px);aspect-ratio:4/5;margin:0;scroll-snap-align:start}
+.gal-track .g-item img{width:100%;height:100%;object-fit:cover}
+.gal-track .g-item:nth-child(even){translate:0 22px}
+.gal-foot{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-top:14px}
+.gal-foot .gal-more{margin:0}
+.gal-prog{flex:1;min-width:120px;max-width:340px;height:3px;border-radius:3px;background:rgba(255,255,255,.14);overflow:hidden}
+.gal-prog i{display:block;height:100%;transform-origin:left;transform:scaleX(.04);background:linear-gradient(90deg,#e5544a,#fff 50%,#4d84ff)}
+.gal-pin.pinned .gal-sticky{position:sticky;top:0;min-height:100vh;height:100vh;justify-content:center;padding-block:76px 40px;overflow:hidden}
+.gal-pin.pinned .gal-track{overflow:visible;scroll-snap-type:none;will-change:transform}
+.gal-pin.pinned .gal-track .g-item{width:auto;height:min(54vh,470px)}
+@media (max-width:899px){.gal-track .g-item:nth-child(even){translate:none}}
+
+/* team: grayscale until you look, 3D tilt with glare */
+.member{position:relative;transform-style:preserve-3d;transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--ty,0px))}
+.member:hover{--ty:-6px;transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(var(--ty,0px))}
+.member.tilting{transition:transform .12s linear,box-shadow .4s var(--ease),border-color .3s}
+.member::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;opacity:0;transition:opacity .35s;background:radial-gradient(circle at var(--gx,50%) var(--gy,0%),rgba(255,255,255,.38),rgba(255,255,255,0) 48%);mix-blend-mode:soft-light}
+.member:hover::after{opacity:1}
+.m-photo img{filter:grayscale(1) contrast(1.06) brightness(.95);transition:filter .7s var(--ease),transform .7s var(--ease)}
+.member:hover .m-photo img,.member.in-color .m-photo img,.member:focus-within .m-photo img{filter:none}
+
+/* lightbox grows out of the photo you tapped */
+#lightbox .lb.lb-zoom{animation:fadein .35s}
+#lightbox .lb.lb-zoom figure{animation:none}
+#lightbox .lb.lb-zoom :is(figcaption,.lb-n,.lb-book,.lb-btn,.lb-back){animation:fadein .4s .3s both}
+#lightbox .lb.lb-out{background:rgba(3,4,8,0);transition:background .38s}
+#lightbox .lb.lb-out :is(figcaption,.lb-n,.lb-book,.lb-btn,.lb-back){opacity:0;transition:opacity .15s}
+
+/* booking: steps wake up as they unlock; checks draw themselves */
+.step{transition:opacity .5s var(--ease),transform .5s var(--ease),filter .5s,border-color .3s,box-shadow .4s}
+.step[aria-disabled="true"]{transform:translateY(10px) scale(.985);filter:grayscale(1)}
+.step:not([aria-disabled="true"]):focus-within{border-color:var(--line-2);box-shadow:0 14px 34px -18px rgba(11,13,18,.25)}
+.ic.chk path{stroke-dasharray:16;stroke-dashoffset:16;animation:draw .45s .08s var(--ease) forwards}
+.step-h .n:has(.chk),.progress li span:has(.chk){animation:chkPop .5s var(--ease)}
+@keyframes chkPop{0%{transform:scale(.6)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
+
+/* confetti + scissors on "You're booked!" */
+.confetti{position:fixed;inset:0;width:100vw;height:100vh;z-index:300;pointer-events:none}
+.snip{position:fixed;z-index:301;width:84px;height:84px;margin:-42px 0 0 -42px;color:var(--ink);pointer-events:none;animation:snipLife 1.6s var(--ease) both}
+.snip svg{width:100%;height:100%;overflow:visible}
+.snip .b1,.snip .b2{transform-origin:30px 32px;animation:snipCut .3s ease-in-out 3 alternate .1s}
+.snip .b1{--a:16deg}
+.snip .b2{--a:-16deg}
+@keyframes snipCut{from{transform:rotate(0)}to{transform:rotate(var(--a))}}
+@keyframes snipLife{0%{opacity:0;transform:scale(.4) rotate(-30deg)}18%{opacity:1;transform:scale(1) rotate(-12deg)}70%{opacity:1;transform:scale(1) rotate(-12deg) translateX(10px)}100%{opacity:0;transform:scale(1.4) rotate(-12deg) translate(60px,-30px)}}
+
+/* smooth page changes between the website, booking page and My visits */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:vtOut .26s cubic-bezier(.4,0,1,1) both}
+::view-transition-new(root){animation:vtIn .5s cubic-bezier(.2,.7,.2,1) both}
+@keyframes vtOut{to{opacity:0;transform:translateY(-14px) scale(.99)}}
+@keyframes vtIn{from{opacity:0;transform:translateY(18px)}}
+
+@media (hover:none){.member:hover{--ty:0px}}
+@media (prefers-reduced-motion:reduce){
+  .hero-spot,.hero-pole i::before{animation:none}
+  .k-row{transform:translate3d(-20%,0,0)}
+  .mb-pre li,.mb-pre .bundle,.mb-pre .mi-price{opacity:1;transform:none}
+  .mb-pre .leader{transform:translateY(-4px)}
+  .member,.member:hover{transform:none}
+  .m-photo img{filter:none}
+  .step[aria-disabled="true"]{transform:none;filter:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+  .snip,.confetti{display:none}
+}

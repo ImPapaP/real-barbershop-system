@@ -8,7 +8,7 @@ import {
 import { paintBanners } from './banner.js';
 
 const S = {
-  info: null, loaded: false, slow: false, menuTab: 'him', painted: false,
+  info: null, loaded: false, slow: false, menuTab: 'him', painted: false, drawn: new Set(), menuLit: false, lbShown: -1, counted: false,
   slots: {}, slotsDate: '', slotsLoaded: false, unsub: null,
   bk: { group: 'him', tier: '', svc: {}, barber: '', date: '', time: '', name: '', phone: '', email: '', bm: '', bd: '', ref: '', refBusy: false, notes: '', consent: false, remember: true, guest: { on: false, mode: '', name: '', own: false, group: 'him', tier: '', svc: {}, date: '', time: '', barber: '' } },
   touched: {}, tried: false, pay: 'online',
@@ -85,6 +85,7 @@ function renderAll() {
   paintBanners(happenings(), info().shop);
   if (S.loaded) S.painted = true; // the hero's entrance plays on the first real paint, not the loading state
   revealOnScroll();
+  layoutGallery(); watchFx(); countUp();
   syncHeader(); syncScrollFx(); syncNav();
   if ((S.loaded || S.slow) && window.rbIntroDone) window.rbIntroDone();
 }
@@ -100,7 +101,7 @@ function hoursSummary(hrs) {
 }
 function ratingChip(sh, light) {
   if (sh.googleRating === '' || sh.googleRating == null) return '';
-  const inner = `${ic('star', 'star')}<b>${Number(sh.googleRating).toFixed(1)}</b><span>${sh.googleCount ? `${sh.googleCount} ${esc(sh.ratingSource || 'Google')} reviews` : `on ${esc(sh.ratingSource || 'Google')}`}</span>`;
+  const inner = `${ic('star', 'star')}<b data-count="${Number(sh.googleRating) || 0}" data-dec="1">${Number(sh.googleRating).toFixed(1)}</b><span>${sh.googleCount ? `${sh.googleCount} ${esc(sh.ratingSource || 'Google')} reviews` : `on ${esc(sh.ratingSource || 'Google')}`}</span>`;
   return sh.googleUrl ? `<a class="rating${light ? ' light' : ''}" href="${esc(sh.googleUrl)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="rating${light ? ' light' : ''}">${inner}</span>`;
 }
 
@@ -158,15 +159,16 @@ function page() {
   <section class="hero-x${shop.heroPhoto ? ' has-photo' : ''}" id="top">
     ${shop.heroPhoto ? `<div class="hero-photo" style="background-image:url('${esc(shop.heroPhoto)}')" role="img" aria-label="Inside ${esc(shop.name)}"></div>` : ''}
     <div class="brick" aria-hidden="true"></div>
+    <div class="hero-spot" aria-hidden="true"></div>
     <img class="hero-mark" src="${LOGO_LG}" alt="" aria-hidden="true" width="640" height="640">
     <div class="wrap hero-grid${anim}">
       <div class="hero-copy">
         <div class="row hero-chips"><span class="chip open-chip"><b aria-hidden="true" class="${st.open ? 'pulse' : ''}" style="color:${st.open ? 'var(--good)' : 'var(--hero-muted)'}">●</b>${esc(st.text)}</span>${waitChip()}${ratingChip(shop, true)}</div>
-        <h1 aria-label="${esc(shop.tagline)}">${String(shop.tagline || '').split(/\s+/).filter(Boolean).map((w, i) => `<span class="hw" aria-hidden="true"><span style="--i:${i}">${esc(w)}</span></span>`).join(' ')}</h1>
+        <div class="h1-row"><h1 aria-label="${esc(shop.tagline)}">${String(shop.tagline || '').split(/\s+/).filter(Boolean).map((w, i) => `<span class="hw" aria-hidden="true"><span style="--i:${i}">${esc(w)}</span></span>`).join(' ')}</h1><span class="hero-pole" aria-hidden="true"><i></i></span></div>
         <p class="lede">${esc(shop.about)}</p>
         <div class="hero-cta"><button class="btn btn-accent btn-lg" data-act="scroll" data-to="book">Book an appointment ${ic('arrow')}</button><button class="btn btn-ghost btn-lg" data-act="scroll" data-to="services">See prices</button></div>
         <dl class="facts">
-          ${cut ? `<div><dt>${esc(cut.name)}</dt><dd>${m(cut.price)}</dd></div>` : ''}
+          ${cut ? `<div><dt>${esc(cut.name)}</dt><dd data-count="${Number(cut.price) || 0}" data-money>${m(cut.price)}</dd></div>` : ''}
           <div><dt>Hours</dt><dd>${esc(hoursSummary(I.hours))}</dd></div>
           ${policyOf(I).onlineBooking ? `<div><dt>Down payment</dt><dd>${m(policyOf(I).deposit)} · senior barbers only</dd></div>` : '<div><dt>Walk-ins</dt><dd>Welcome</dd></div>'}
         </dl>
@@ -175,7 +177,7 @@ function page() {
       <aside class="hero-card" aria-label="Today at the shop">
         <p class="eyebrow">Today, ${DAYS_LONG[today.dow]}</p>
         <p class="today-hours">${th && !th.closed ? `${fmtTime(th.open)} – ${fmtTime(th.close)}` : 'Closed today'}${th && th.label ? ` <span class="muted small">· ${esc(th.label)}</span>` : ''}</p>
-        ${th && !th.closed && inToday.length ? `<div class="faces">${inToday.slice(0, 6).map(b => b.photo ? `<img src="${esc(b.photo)}" alt="${esc(b.name)}" title="${esc(b.name)}">` : `<span title="${esc(b.name)}">${esc(initials(b.name))}</span>`).join('')}<small>${inToday.length} in today</small></div>` : ''}
+        ${th && !th.closed && inToday.length ? `<div class="faces">${inToday.slice(0, 6).map(b => b.photo ? `<img src="${esc(b.photo)}" alt="${esc(b.name)}" title="${esc(b.name)}">` : `<span title="${esc(b.name)}">${esc(initials(b.name))}</span>`).join('')}<small><b data-count="${inToday.length}">${inToday.length}</b> in today</small></div>` : ''}
         <p class="row small">${ic('pin')}${esc(shop.address)}</p>
         <p class="row small">${ic('phone')}<b>${esc(shop.phone)}</b><button class="btn btn-sm btn-ghost" data-act="copy" data-text="${esc(shop.phone)}">Copy</button></p>
       </aside>
@@ -191,6 +193,7 @@ function page() {
     <div id="menu-board" class="reveal">${menuBoard(S.menuTab)}</div>
   </div></section>
 
+  ${kinetic(['Clean fades', 'Sharp lines', 'Fresh cuts', 'Hot towel'], ['Best looks realized', 'Antipolo', 'Since day one', 'Book your chair'])}
   <section id="promos" class="sec"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">What’s on</p><h2 class="sec-title">Events &amp; promos</h2></div>${shop.facebook ? `<a class="btn btn-ghost" href="${esc(shop.facebook)}" target="_blank" rel="noopener">Follow for news ${ic('arrow')}</a>` : ''}</div>
     ${happenings().length ? `<div class="happen-grid">${happenings().map(h => happenCard(h)).join('')}</div>`
@@ -200,9 +203,9 @@ function page() {
     <div class="sec-head reveal"><div><p class="eyebrow">Take it home</p><h2 class="sec-title">Our products</h2></div><p class="muted" style="max-width:40ch">The same products we use in the chair. Buy at the shop, or add one to your booking and we’ll set it aside.</p></div>
     <div class="prod-grid">${products().map(productCard).join('')}</div>
   </div></section>` : ''}
-  ${galAll().length || demo ? `<section id="gallery" class="sec dark-sec"><div class="wrap">
+  ${galAll().length || demo ? `<section id="gallery" class="sec dark-sec${galAll().length ? ' gal-sec' : ''}">${galAll().length ? '<div class="gal-pin"><div class="gal-sticky">' : ''}<div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Style gallery</p><h2 class="sec-title">Fresh from the chair</h2></div><div class="row">${shop.instagram ? `<a class="btn btn-ghost" href="${esc(shop.instagram)}" target="_blank" rel="noopener">${ic('camera')} Instagram</a>` : ''}${shop.facebook ? `<a class="btn btn-ghost" href="${esc(shop.facebook)}" target="_blank" rel="noopener">More on Facebook ${ic('arrow')}</a>` : ''}</div></div>
-    ${galAll().length ? `${galTags()}<div id="gal-wrap">${galleryGrid()}</div>${shop.facebook ? `<p class="gal-more"><a href="${esc(shop.facebook)}" target="_blank" rel="noopener">See more on our Facebook page ${ic('arrow')}</a></p>` : ''}`
+    ${galAll().length ? `${galTags()}</div><div id="gal-wrap">${galleryGrid()}</div><div class="wrap gal-foot"><div class="gal-prog" aria-hidden="true"><i></i></div>${shop.facebook ? `<p class="gal-more"><a href="${esc(shop.facebook)}" target="_blank" rel="noopener">See more on our Facebook page ${ic('arrow')}</a></p>` : ''}</div></div></div>`
       : `<div class="gallery placeholder">${Array.from({ length: 8 }, (_, i) => `<div class="g-item g-ph reveal" style="--d:${(i % 4) * 70}ms">${ic('scissors')}<span>${i === 0 ? 'Add photos in Dashboard → Website' : ''}</span></div>`).join('')}</div>`}
   </div></section>` : ''}
 
@@ -222,6 +225,7 @@ function page() {
       </article>`).join('')}</div>
   </div></section>
 
+  ${kinetic(['Skin fades', 'Beard sculpting', 'Hair spa', 'Color'], ['Real barbers', 'Real cuts', 'Real people', 'Walk-ins welcome'])}
   ${revs.length || shop.googlePlaceId || demo ? `<section id="reviews" class="sec alt"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Reviews</p><h2 class="sec-title">What clients say</h2></div><div class="row">${ratingChip(shop)}${shop.googleUrl ? `<a class="btn btn-accent" href="${esc(shop.googleUrl)}" target="_blank" rel="noopener">${ic('star')} Leave a review</a>` : ''}</div></div>
     <div id="g-reviews" class="g-revs">${G.html || ''}</div>
@@ -294,10 +298,10 @@ function galTags() {
 }
 function galleryGrid() {
   const gal = gallery(), shop = info().shop;
-  return `<div class="gallery">${gal.map((g, i) => { const by = barber(g.barberId); const cap = [g.caption || g.style, by ? `by ${by.name}` : ''].filter(Boolean).join(' · ');
+  return `<div class="gal-track">${gal.map((g, i) => { const by = barber(g.barberId); const cap = [g.caption || g.style, by ? `by ${by.name}` : ''].filter(Boolean).join(' · ');
     return `<button type="button" class="g-item reveal" data-act="lightbox" data-i="${i}" style="--d:${(i % 4) * 70}ms" aria-label="Open photo${cap ? ': ' + esc(cap) : ''}"><img src="${esc(g.url)}" alt="${esc(g.caption || g.style || 'Haircut at ' + shop.name)}" loading="lazy">${cap ? `<span class="g-cap">${esc(cap)}</span>` : ''}</button>`; }).join('')}</div>`;
 }
-function renderGallery() { const w = $('#gal-wrap'); if (w) { w.innerHTML = galleryGrid(); revealOnScroll(); } document.querySelectorAll('[data-act=galTag]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.galTag)); }
+function renderGallery() { const w = $('#gal-wrap'); if (w) { w.innerHTML = galleryGrid(); revealOnScroll(); layoutGallery(); syncScrollFx(); } document.querySelectorAll('[data-act=galTag]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.galTag)); }
 // ---------- pop-ups and the phone's back button ----------
 // Opening a profile or a photo adds a step to the browser history, so the phone's back button closes it
 // instead of leaving the site.
@@ -426,15 +430,16 @@ function menuBoard(group) {
     if (items.every(s => s.kind === 'extra')) return `<p class="tier-note">${ic('check')} Add to any Deluxe or Regular haircut</p>`;
     return '';
   };
-  const item = s => `<li><div class="mi"><span class="mi-name">${esc(s.name)}</span><span class="leader" aria-hidden="true"></span><span class="mi-price">${esc(priceLabel(s, cur()))}</span></div>${perks(s)}
+  let n = 0;
+  const item = s => `<li style="--i:${n++}"><div class="mi"><span class="mi-name">${esc(s.name)}</span><span class="leader" aria-hidden="true"></span><span class="mi-price">${esc(priceLabel(s, cur()))}</span></div>${perks(s)}
     <div class="mi-row"><p class="mi-meta">${s.mins ? `<span class="mi-time">${ic('clock')}${dur(s.mins)}</span>` : ''}${s.desc ? (s.mins ? ' · ' : '') + esc(s.desc) : ''}${optLine(s)}</p><button class="mi-book" data-act="bookSvc" data-id="${esc(s.id)}">Book ${ic('arrow')}</button></div></li>`;
   const group_ = c => `<div class="mgroup"><h3>${esc(c)}</h3>${note(c)}<ul>${inCat(c).map(item).join('')}</ul></div>`;
   const bundle = s => { const m = /^([A-Z]{1,4}\d+)\s*·\s*(.+)$/.exec(s.name) || [, '', s.name];
-    return `<article class="bundle"><div>${m[1] ? `<p class="b-code">${esc(m[1])}</p>` : ''}<h4>${esc(m[2])}</h4><p class="mi-meta"><span class="mi-time">${ic('clock')}${dur(s.mins)}</span>${s.desc ? ' · ' + esc(s.desc) : ''}${optLine(s)}</p></div>
+    return `<article class="bundle" style="--i:${n++}"><div>${m[1] ? `<p class="b-code">${esc(m[1])}</p>` : ''}<h4>${esc(m[2])}</h4><p class="mi-meta"><span class="mi-time">${ic('clock')}${dur(s.mins)}</span>${s.desc ? ' · ' + esc(s.desc) : ''}${optLine(s)}</p></div>
       <div class="b-foot"><b class="mi-price">${esc(priceLabel(s, cur()))}</b><button class="btn btn-sm" data-act="bookSvc" data-id="${esc(s.id)}">Book</button></div></article>`; };
   const by = r => cats.filter(c => role(c) === r);
   const tiers = by('tier'), bundles = by('bundle'), extras = by('extra'), rest = by('rest');
-  return `<div class="board2 tab-in">
+  return `<div class="board2 tab-in${S.menuLit ? '' : ' mb-pre'}">
     ${tiers.length ? `<div class="m-tiers${tiers.length === 1 ? ' one' : ''}">${tiers.map(c => `<section class="tier-box">${group_(c)}</section>`).join('')}</div>` : ''}
     ${bundles.map(c => `<section class="m-bundles"><div class="mb-h"><h3>${esc(c)}</h3>${note(c)}</div><div class="bundle-grid">${inCat(c).map(bundle).join('')}</div></section>`).join('')}
     ${extras.map(c => `<section class="m-extras">${group_(c)}</section>`).join('')}
@@ -651,27 +656,28 @@ function booker() {
   const gpk = st.when ? guestPick(times) : null, people = gpk && !b.guest.self ? 2 : 1, due = dueFor(gpk);
   const labels = ['Services', staffWord(b.group, true), 'Date & time', 'Details'];
   const done = [st.picked, st.picked && b.date, st.when, st.details];
-  return `<div class="progress" aria-label="Booking progress"><div class="bar-track"><i style="width:${st.n * 25}%"></i></div><ol>${labels.map((l, i) => `<li class="${done[i] ? 'done' : ''}"><span>${done[i] ? ic('check') : i + 1}</span>${l}</li>`).join('')}</ol></div>
+  const chk = (k, on, fallback) => { if (!on) { S.drawn.delete(k); return fallback; } if (S.drawn.has(k)) return ic('check'); S.drawn.add(k); return ic('check', 'chk'); };
+  return `<div class="progress" aria-label="Booking progress"><div class="bar-track"><i style="width:${st.n * 25}%"></i></div><ol>${labels.map((l, i) => `<li class="${done[i] ? 'done' : ''}"><span>${chk('p' + i, done[i], i + 1)}</span>${l}</li>`).join('')}</ol></div>
   <div class="booker"><div class="steps">
-    <section class="step" id="st-1"><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${st.picked ? ic('check') : 1}</span><h3>Choose services</h3>${picked.length ? `<span class="done">${picked.length} selected · ${dur(mins)}</span>` : ''}</div>
+    <section class="step" id="st-1"><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n1', st.picked, 1)}</span><h3>Choose services</h3>${picked.length ? `<span class="done">${picked.length} selected · ${dur(mins)}</span>` : ''}</div>
       ${welcomeBack()}
       ${barberFirst()}
       <div class="tabs" role="tablist">${groupTabs().map(([k, l]) => `<button role="tab" type="button" aria-selected="${b.group === k}" data-act="bkGroup" data-v="${k}">${l}</button>`).join('')}</div>
       ${hasTiers(b.group) ? tierPicker() : `<div class="pick">${svcs().filter(s => (s.group || 'him') === b.group).map(s => svcCard(s)).join('')}</div>${optionsBox(svcs().filter(s => S.bk.svc[s.id]))}`}
       ${picked.length ? addOnPicker() : ''}
     </section>
-    <section class="step" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${st.picked ? ic('check') : 2}</span><h3>Choose your ${staffWord(b.group)}</h3></div>
+    <section class="step" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3></div>
       <div class="pick barbers-pick">
         <button type="button" class="pickcard" data-act="bkBarber" data-id="" aria-pressed="${!b.barber}" ${st.picked ? '' : 'disabled'}><span class="av any">${ic('scissors')}</span><b>Any available</b><small>The shop picks your barber</small></button>
         ${bars.map(x => `<button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>${x.noDeposit ? '<small class="nodep">No down payment</small>' : ''}</button>`).join('')}
       </div>
     </section>
-    <section class="step" id="st-3" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.when ? 'ok' : ''}">${st.when ? ic('check') : 3}</span><h3>Pick a date and time</h3>${st.when ? `<span class="done">${fmtDate(b.date)}, ${fmtTime(b.time)}</span>` : ''}</div>
+    <section class="step" id="st-3" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.when ? 'ok' : ''}">${chk('n3', st.when, 3)}</span><h3>Pick a date and time</h3>${st.when ? `<span class="done">${fmtDate(b.date)}, ${fmtTime(b.time)}</span>` : ''}</div>
       ${st.picked ? nextFreeCard() : ''}
       ${monthGrid({ dates, selected: b.date, act: 'bkDate', month: S.calM, navAct: 'calNav', disabled: !st.picked })}
       ${st.picked && b.date ? (S.slotsLoaded ? `<div class="times-in">${timeChips(times, b.time, 'bkTime')}</div>${b.time ? addOnWhen(times) : ''}${waitlistBox(times)}` : '<p class="muted small"><span class="spinner"></span> Checking free times…</p>') : `<p class="muted small">${st.picked ? 'Pick a date to see free times.' : hasTiers(b.group) ? 'Pick a haircut first.' : 'Choose a service first.'}</p>`}
     </section>
-    <section class="step" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${st.details ? ic('check') : 4}</span><h3>Your details</h3><span class="req-note"><span class="req">*</span> Required</span></div>
+    <section class="step" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${chk('n4', st.details, 4)}</span><h3>Your details</h3><span class="req-note"><span class="req">*</span> Required</span></div>
       <div class="fgrid">
         ${fieldIn('Full name', 'bk-name', 'name', 'text', 'name')}
         ${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="16"')}
@@ -859,8 +865,78 @@ function syncHeader() { const h = $('#site-head'); if (h) h.classList.toggle('sc
 function syncScrollFx() {
   const r = document.documentElement, max = r.scrollHeight - innerHeight;
   r.style.setProperty('--sp', max > 0 ? Math.min(1, scrollY / max).toFixed(4) : 0);
-  if (!reduced()) r.style.setProperty('--py', Math.min(scrollY, 900).toFixed(0));
+  if (reduced()) return;
+  r.style.setProperty('--py', Math.min(scrollY, 900).toFixed(0));
+  document.querySelectorAll('.kinetic').forEach(k => { const b = k.getBoundingClientRect(); if (b.bottom < -200 || b.top > innerHeight + 200) return; k.style.setProperty('--kp', ((innerHeight - b.top) / (innerHeight + b.height)).toFixed(4)); });
+  const pin = $('.gal-pin'), tr = $('.gal-track'), bar = $('.gal-prog i');
+  if (pin && tr) {
+    let p;
+    if (GAL.pinned) { const b = pin.getBoundingClientRect(), span = pin.offsetHeight - innerHeight; p = span > 0 ? Math.min(1, Math.max(0, -b.top / span)) : 0; tr.style.transform = `translate3d(${(-p * GAL.dist).toFixed(1)}px,0,0)`; }
+    else { tr.style.transform = ''; const max = tr.scrollWidth - tr.clientWidth; p = max > 0 ? tr.scrollLeft / max : 0; }
+    if (bar) bar.style.transform = `scaleX(${Math.max(0.04, p).toFixed(4)})`;
+  }
 }
+// Gallery: on wide screens the section holds still while the photos slide sideways; on phones it's a swipe strip
+const GAL = { pinned: false, dist: 0 };
+function layoutGallery() {
+  const pin = $('.gal-pin'), tr = $('.gal-track'); if (!pin || !tr) { GAL.pinned = false; return; }
+  GAL.pinned = matchMedia('(min-width: 900px) and (hover: hover)').matches && !reduced();
+  pin.classList.toggle('pinned', GAL.pinned);
+  if (!GAL.pinned) { pin.style.height = ''; tr.onscroll = syncScrollFx; return; }
+  tr.onscroll = null;
+  GAL.dist = Math.max(0, tr.scrollWidth - innerWidth);
+  pin.style.height = `${Math.round(innerHeight + GAL.dist)}px`;
+}
+// Hero numbers count up once, after the opening screen
+function countUp() {
+  if (S.counted || !S.loaded) return;
+  if (document.documentElement.classList.contains('intro-on')) { if (!S.countWait) { S.countWait = true; document.addEventListener('rb:introend', () => setTimeout(countUp, 350), { once: true }); } return; }
+  S.counted = true; if (reduced()) return;
+  const t0 = performance.now(), D = 1500, ease = t => 1 - Math.pow(2, -10 * t);
+  const tick = now => {
+    const k = Math.min(1, (now - t0) / D), e = k === 1 ? 1 : ease(k);
+    document.querySelectorAll('.hero-x [data-count]').forEach(el => { const v = +el.dataset.count * e; el.textContent = el.hasAttribute('data-money') ? m(Math.round(v)) : v.toFixed(+(el.dataset.dec || 0)); });
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+// Price list lines in, barber photos turn to color on phones
+let fxIO = null, colorIO = null;
+function watchFx() {
+  if (!('IntersectionObserver' in window)) { S.menuLit = true; return; }
+  const board = $('#menu-board .mb-pre');
+  if (board) {
+    if (reduced()) { board.classList.remove('mb-pre'); S.menuLit = true; }
+    else { fxIO = fxIO || new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('lit'); fxIO.unobserve(e.target); S.menuLit = true; } }), { rootMargin: '0px 0px -18% 0px' }); fxIO.observe(board); }
+  }
+  if (matchMedia('(hover: none)').matches) {
+    colorIO = colorIO || new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('in-color', e.isIntersecting)), { rootMargin: '-30% 0px -30% 0px' });
+    document.querySelectorAll('.member').forEach(el => colorIO.observe(el));
+  }
+}
+// Kinetic text: big outlined words that slide sideways with the scroll
+function kinetic(a, b) {
+  const row = (words, dir) => `<div class="k-row" style="--dir:${dir}">${Array.from({ length: 4 }, () => words.map((w, i) => `<span class="${i % 2 ? '' : 'o'}">${esc(w)}</span>${ic('scissors', 'k-sep')}`).join('')).join('')}</div>`;
+  return `<div class="kinetic" aria-hidden="true">${row(a, -1)}${row(b, 1)}</div>`;
+}
+// Spotlight that follows the mouse on the hero, and a 3D tilt with glare on the team cards
+let tiltEl = null;
+const untilt = el => { el.classList.remove('tilting'); ['--rx', '--ry'].forEach(v => el.style.removeProperty(v)); };
+document.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || reduced()) return;
+  const t = e.target instanceof Element ? e.target : null, hero = t && t.closest('.hero-x'), root = document.documentElement;
+  if (hero) { const b = hero.getBoundingClientRect(); root.style.setProperty('--mx', `${(e.clientX - b.left).toFixed(0)}px`); root.style.setProperty('--my', `${(e.clientY - b.top).toFixed(0)}px`); root.classList.add('spot-on'); }
+  else root.classList.remove('spot-on');
+  const card = t && t.closest('.member');
+  if (card !== tiltEl) { if (tiltEl) untilt(tiltEl); tiltEl = card; }
+  if (card) {
+    const b = card.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    card.classList.add('tilting');
+    card.style.setProperty('--rx', `${((0.5 - y) * 9).toFixed(2)}deg`); card.style.setProperty('--ry', `${((x - 0.5) * 11).toFixed(2)}deg`);
+    card.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`); card.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
+  }
+}, { passive: true });
+document.addEventListener('pointerleave', () => { document.documentElement.classList.remove('spot-on'); if (tiltEl) { untilt(tiltEl); tiltEl = null; } });
 // Highlights the nav link for the section on screen
 const NAV_IDS = ['services', 'promos', 'products', 'gallery', 'book', 'team', 'visit'];
 function syncNav() {
@@ -877,15 +953,35 @@ function syncStickyBar() {
 }
 function lightbox() {
   const el = $('#lightbox'), g = gallery(), i = S.lb;
-  if (i < 0 || !g[i]) { el.hidden = true; el.innerHTML = ''; document.body.style.overflow = ''; popClosed('lb'); return; }
+  if ((i < 0 || !g[i]) && !el.hidden && S.lbShown >= 0 && !reduced() && !lightbox.closing) {
+    const img = el.querySelector('.lb img'), th = document.querySelector(`.g-item[data-i="${S.lbShown}"] img`), to = th && th.getBoundingClientRect();
+    if (img && to && to.width && to.bottom > 0 && to.top < innerHeight) {
+      lightbox.closing = true; const from = img.getBoundingClientRect();
+      el.querySelector('.lb').classList.add('lb-out');
+      img.style.transformOrigin = '0 0';
+      img.animate([{ transform: 'none' }, { transform: `translate(${to.left - from.left}px,${to.top - from.top}px) scale(${to.width / from.width},${to.height / from.height})` }], { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
+        .finished.catch(() => {}).then(() => { lightbox.closing = false; S.lbShown = -1; lightbox(); });
+      popClosed('lb'); return;
+    }
+  }
+  if (lightbox.closing) return;
+  if (i < 0 || !g[i]) { S.lbShown = -1; el.hidden = true; el.innerHTML = ''; document.body.style.overflow = ''; popClosed('lb'); return; }
   popOpened('lb');
   el.innerHTML = `<div class="lb" data-act="lbClose" role="dialog" aria-modal="true" aria-label="Photo ${i + 1} of ${g.length}">
     <button type="button" class="pop-back lb-back" data-act="lbClose">${BACK_IC}<span>Back</span></button><button class="lb-btn lb-x" data-act="lbClose" aria-label="Close">${ic('close')}</button>
     ${g.length > 1 ? `<button class="lb-btn lb-prev" data-act="lbStep" data-d="-1" aria-label="Previous photo">${ic('left')}</button><button class="lb-btn lb-next" data-act="lbStep" data-d="1" aria-label="Next photo">${ic('right')}</button>` : ''}
     <figure><img src="${esc(g[i].url)}" alt="${esc(g[i].caption || g[i].style || 'Gallery photo')}">${g[i].caption || g[i].style ? `<figcaption>${esc(g[i].caption || g[i].style)}</figcaption>` : ''}<span class="lb-n">${i + 1} / ${g.length}</span>
     ${barber(g[i].barberId) ? `<button type="button" class="btn btn-accent lb-book" data-act="lookBook" data-i="${i}">Book this look with ${esc(barber(g[i].barberId).name)}</button>` : ''}</figure></div>`;
-  el.hidden = false; document.body.style.overflow = 'hidden';
+  el.hidden = false; document.body.style.overflow = 'hidden'; S.lbShown = i;
   el.querySelector('.lb-x').focus();
+  const from = S.lbFrom; S.lbFrom = null;
+  if (from && from.width && !reduced()) {
+    el.querySelector('.lb').classList.add('lb-zoom');
+    const img = el.querySelector('.lb img');
+    const run = () => { const to = img.getBoundingClientRect(); if (!to.width) return; img.style.transformOrigin = '0 0';
+      img.animate([{ transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width},${from.height / to.height})`, borderRadius: '12px' }, { transform: 'none', borderRadius: '10px' }], { duration: 560, easing: 'cubic-bezier(.2,.75,.2,1)' }); };
+    img.complete && img.naturalWidth ? run() : img.addEventListener('load', run, { once: true });
+  }
 }
 
 // ---------- actions ----------
@@ -938,7 +1034,7 @@ const ACT = {
     q.busy = false; schedule();
   },
   bookSvc(el) { pickService(el.dataset.id); renderBooker(); ACT.scroll({ dataset: { to: 'book' } }); },
-  lightbox(el) { S.lb = +el.dataset.i; lightbox(); },
+  lightbox(el) { const im = el.querySelector('img'); S.lbFrom = im ? im.getBoundingClientRect() : null; S.lb = +el.dataset.i; lightbox(); },
   lbClose(el, e) { if (e && el.classList.contains('lb') && e.target !== el) return; S.lb = -1; lightbox(); },
   lbStep(el) { const n = gallery().length; S.lb = (S.lb + (+el.dataset.d) + n) % n; lightbox(); },
   bkGroup(el) { if (S.bk.group === el.dataset.v) return; S.bk.group = el.dataset.v; S.bk.tier = ''; S.bk.svc = {}; S.bk.barber = ''; S.bk.time = ''; S.bk.guest = { on: false, mode: '', name: '', own: false, group: 'him', tier: '', svc: {}, date: '', time: '', barber: '' }; renderBooker(); },
@@ -1060,7 +1156,7 @@ document.addEventListener('keydown', e => {
 });
 let scrollRaf = 0;
 addEventListener('scroll', () => { syncHeader(); syncStickyBar(); if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; syncScrollFx(); syncNav(); }); }, { passive: true });
-addEventListener('resize', syncStickyBar, { passive: true });
+addEventListener('resize', () => { syncStickyBar(); layoutGallery(); syncScrollFx(); }, { passive: true });
 
 // ---------- start ----------
 renderAll();
