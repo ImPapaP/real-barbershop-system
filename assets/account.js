@@ -25,7 +25,7 @@ function login() {
   const code = S.step === 'code';
   return `<section class="acct-login acct-card">
     <p class="eyebrow">My visits</p><h1>${code ? 'Enter your code' : 'Log in with your number'}</h1>
-    <p class="muted">${code ? `We texted a 6-digit code to <b>${esc(S.phone)}</b>. It expires in 10 minutes.` : 'See your bookings, receipts and loyalty card, and book the same again in one tap. Use the number you book with.'}</p>
+    <p class="muted">${code ? `If <b>${esc(S.phone)}</b> has a booking or visit with us, we texted it a 6-digit code. It expires in 10 minutes. No text after a minute? Use the number you booked with.` : 'See your bookings, receipts and loyalty card, and book the same again in one tap. Use the number you book with.'}</p>
     <form id="login-form" class="stack" novalidate>
       ${code ? `<div class="field"><label for="ac-code">Code</label><input id="ac-code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${esc(S.code)}" placeholder="••••••" required></div>
         ${S.demoCode ? `<p class="demo-code">Demo: no text is sent. Your code is <b>${esc(S.demoCode)}</b>.</p>` : ''}`

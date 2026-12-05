@@ -47,6 +47,8 @@ function seed() {
   STARTER_STAFF.forEach(({ id, ...b }) => { const L = LOGINS[id], a = L ? { login: { uid: L[0], email: `${id}@demo.realbarbers`, role: L[1] } } : {}; m.set('staff/' + id, { ...b, since: day(-65), ...a }); });
   m.set('private/pin', { pin: '1234' }); // demo only: the real PIN is stored hashed by the server
   m.set('private/clock', { key: 'demo-clock' });
+  m.set('private/contact', { ownerPhone: '0917 555 0100' }); // demo number; the owner's real mobile is kept private
+  { const i = m.get('public/info'); if (i) m.set('public/info', { ...i, shop: { ...i.shop, ownerPhoneSet: true } }); }
   // a few sample activity-log entries (the real log fills itself as people use the dashboard)
   [[-1, '09:12', 'u_airyl', 'Airyl', 'desk', 'sale', 'Rang up ₱399 for Carlo Mendoza · Reymart · GCash'], [-1, '11:40', 'u_airyl', 'Airyl', 'desk', 'pin', 'Owner PIN entered: void a sale'], [-1, '11:41', 'u_airyl', 'Airyl', 'desk', 'void', 'Voided a ₱299 sale for a walk-in (11:20 AM, Mac, Cash)'],
     [-1, '15:05', 'demo', 'Alex', 'owner', 'money', 'Added expense: Supplies – blades and talc ₱850 (Cash)'], [-1, '20:32', 'u_airyl', 'Airyl', 'desk', 'close', 'Cash count: counted ₱8,650, expected ₱8,700 (short ₱50)'],
@@ -408,12 +410,12 @@ const FUNCS = {
     const t = store.get('twofa/' + u.uid) || {}, now = Date.now();
     if (u.at && t.ok === u.at) return { ok: true };
     if (d.device && (t.devices || []).some(x => x.h === d.device && x.exp > now)) { store.set('twofa/' + u.uid, { ...t, ok: u.at }); save(); return { ok: true, device: true }; }
-    const ph = String((info().shop || {}).ownerPhone || '').replace(/\D/g, '');
+    const ph = String((store.get('private/contact') || {}).ownerPhone || (info().shop || {}).ownerPhone || '').replace(/\D/g, '');
     return { ok: false, email: u.email.replace(/^(..)[^@]*/, '$1••••'), phone: ph.length >= 7 ? `${ph.slice(0, 4)} ••• ${ph.slice(-4)}` : '' };
   },
   twoFaSend(d, u) {
     const me = adminDoc(u); if (!me || roleOf(me) !== 'owner') fail('failed-precondition', 'Only the owner’s account uses a code.');
-    if (d.via === 'sms' && !String((info().shop || {}).ownerPhone || '').trim()) fail('failed-precondition', 'No owner mobile number yet. Use email, then add it in Shop setup → Shop details.');
+    if (d.via === 'sms' && !String((store.get('private/contact') || {}).ownerPhone || (info().shop || {}).ownerPhone || '').trim()) fail('failed-precondition', 'No owner mobile number yet. Use email, then add it in Shop setup → Shop details.');
     const code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'), t = store.get('twofa/' + u.uid) || {};
     store.set('twofa/' + u.uid, { ...t, code, exp: Date.now() + 10 * 60e3, tries: 0 }); save();
     return { ok: true, to: d.via === 'sms' ? 'the owner’s mobile' : u.email.replace(/^(..)[^@]*/, '$1••••'), demoCode: code };
@@ -446,7 +448,7 @@ const FUNCS = {
   },
   sendDaySummary(d, u) {
     const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the shop can do this.');
-    const to = String((info().shop || {}).ownerPhone || '').replace(/\D/g, ''); if (!to) fail('failed-precondition', 'Add the owner’s mobile number in Shop setup → End-of-day summary.');
+    const to = String((store.get('private/contact') || {}).ownerPhone || (info().shop || {}).ownerPhone || '').replace(/\D/g, ''); if (!to) fail('failed-precondition', 'Add the owner’s mobile number in Shop setup → End-of-day summary.');
     actLog(u, 'close', 'Texted the day summary to the owner'); changed(); return { sms: 'demo', to };
   },
   nextReceiptNo() { const r = store.get('private/receipts') || {}, n = Math.max(1, r.next || 1); store.set('private/receipts', { ...r, next: n + 1 }); changed(); return { no: n }; },
