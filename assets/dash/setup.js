@@ -223,6 +223,11 @@ export function vWebsite() {
         <div class="fgrid">${field('Rating (out of 5)', `<input id="gr-r" name="rating" type="number" min="0" max="5" step="0.1" value="${esc(sh.googleRating ?? '')}">`, 'gr-r')}${field('Number of reviews', `<input id="gr-n" name="count" type="number" min="0" value="${esc(sh.googleCount ?? '')}">`, 'gr-n')}</div>
         ${field('Link to the reviews', `<input id="gr-u" name="url" value="${esc(sh.googleUrl || '')}" placeholder="For example the Google Maps share link">`, 'gr-u')}
         <p class="muted small">Shown in the homepage header. Update it now and then; leave the rating blank to hide it.</p>
+        <fieldset class="field"><legend>Live Google reviews</legend>
+          ${field('Google Place ID of the shop', `<input id="gr-pid" name="placeId" value="${esc(sh.googlePlaceId || '')}" placeholder="Starts with ChIJ…" maxlength="300" spellcheck="false">`, 'gr-pid')}
+          ${field('Website visits a day that may load Google reviews', `<input id="gr-max" name="dailyMax" type="number" min="0" max="1000" value="${esc(pol().googleDailyMax ?? 30)}">`, 'gr-max')}
+          <p class="muted small" style="margin:0">With a Place ID (find it with Google’s Place ID Finder) and the shop’s Google Maps key, the website shows the newest Google rating and up to 5 reviews, straight from Google. Google allows 1,000 free a month; 30 a day stays inside it. After the daily limit, visitors see the reviews above and a link to Google.</p>
+          <div class="row"><button type="button" class="btn btn-sm" data-act="testGoogle">Test Google reviews</button><span class="muted small" id="gr-test" role="status"></span></div></fieldset>
         <div class="modal-f"><button class="btn btn-primary" type="submit">Save</button></div>
       </form></section>
   </div>
@@ -397,5 +402,13 @@ Object.assign(ACT, {
   async specialDel(el) { // remove a holiday date
     const list = (info().specialHours || []).filter(x => x.date !== el.dataset.id);
     if (await saveInfo({ specialHours: list })) { logAct('price', `Removed the special hours on ${el.dataset.id}`); toast('Removed'); }
+  },
+});
+Object.assign(ACT, {
+  async testGoogle() { // one live call, the same one the website makes
+    const out = document.getElementById('gr-test'); if (out) out.textContent = 'Asking Google…';
+    let r; try { r = await call('googleReviews', {}); } catch (e) { r = { ok: false, reason: e.message }; }
+    const why = { 'not-set-up': 'Not set up yet: save the Place ID, and add the Google Maps key on the server (see README).', demo: 'The demo has no Google key. It works on the real system.', 'daily-limit': 'Today’s limit is used up. It resets tomorrow.', 'bad-place-id': 'That Place ID doesn’t look right.', 'google-error': 'Google said no. Check the Place ID and that the key allows Places API (New).' };
+    if (out) out.textContent = r.ok ? `Works: ${r.rating ?? '—'} stars from ${r.count} reviews, ${r.reviews.length} shown.` : (why[r.reason] || r.reason || 'Didn’t work.');
   },
 });

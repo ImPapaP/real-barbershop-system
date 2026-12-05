@@ -199,7 +199,7 @@ Object.assign(FORM, {
   },
   async rating(f) {
     const fd = new FormData(f), r = String(fd.get('rating') || '').trim();
-    if (await saveInfo({ shop: { ...info().shop, googleRating: r === '' ? '' : Math.min(5, Math.max(0, num(r))), googleCount: parseInt(fd.get('count'), 10) || 0, googleUrl: String(fd.get('url') || '').trim(), ratingSource: String(fd.get('source') || 'Google') } })) toast('Rating saved');
+    if (await saveInfo({ shop: { ...info().shop, googleRating: r === '' ? '' : Math.min(5, Math.max(0, num(r))), googleCount: parseInt(fd.get('count'), 10) || 0, googleUrl: String(fd.get('url') || '').trim(), ratingSource: String(fd.get('source') || 'Google'), googlePlaceId: String(fd.get('placeId') || '').trim() }, policy: { ...pol(), googleDailyMax: Math.max(0, Math.min(1000, parseInt(fd.get('dailyMax'), 10) || 0)) } })) toast('Saved');
   },
   async review(f) {
     const fd = new FormData(f), name = String(fd.get('name') || '').trim(), text = String(fd.get('text') || '').trim();

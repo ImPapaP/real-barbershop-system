@@ -1720,3 +1720,18 @@ html:has(.ev-submit){scroll-padding-block:84px 96px} /* keyboard focus never lan
 .pf-shifts{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px;font-size:13.5px;max-width:280px}
 .pf-shifts li{display:flex;justify-content:space-between;gap:12px}
 .pf-shifts li span:last-child{color:var(--ink-2)}
+/* live Google reviews (homepage) */
+.g-revs:empty{display:none}
+.g-revs{margin-bottom:22px}
+.g-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px;margin-bottom:12px}
+.g-head p{margin:0;max-width:52ch}
+.g-score{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.g-score > b{font:800 28px/1 var(--f-display)}
+.g-author{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.g-author img,.g-ava{width:36px;height:36px;border-radius:50%;flex:none;background:var(--surface-2)}
+.g-author div{display:flex;flex-direction:column;min-width:0}
+.g-author a{color:inherit}
+.g-review figcaption a{font-size:13px}
+.g-empty{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;border:1px dashed var(--line);border-radius:14px;padding:14px 16px}
+.g-empty p{margin:0;max-width:60ch}
+.g-more{margin:0 0 10px}

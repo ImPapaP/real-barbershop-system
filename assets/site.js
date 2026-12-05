@@ -81,6 +81,7 @@ function keepFocus(fn) {
 }
 function renderAll() {
   keepFocus(() => { $('#app').innerHTML = page(); });
+  watchGoogleReviews();
   paintBanners(happenings(), info().shop);
   S.painted = true;
   revealOnScroll();
@@ -100,6 +101,29 @@ function ratingChip(sh, light) {
   if (sh.googleRating === '' || sh.googleRating == null) return '';
   const inner = `${ic('star', 'star')}<b>${Number(sh.googleRating).toFixed(1)}</b><span>${sh.googleCount ? `${sh.googleCount} ${esc(sh.ratingSource || 'Google')} reviews` : `on ${esc(sh.ratingSource || 'Google')}`}</span>`;
   return sh.googleUrl ? `<a class="rating${light ? ' light' : ''}" href="${esc(sh.googleUrl)}" target="_blank" rel="noopener">${inner}</a>` : `<span class="rating${light ? ' light' : ''}">${inner}</span>`;
+}
+
+// ---------- live Google reviews ----------
+// Asked from Google once per page visit, when the reviews come into view (Google doesn't allow storing them, and each
+// request counts against the shop's free monthly allowance). Shown with the author's name, photo and link and a link to
+// Google Maps, as Google requires. If it isn't set up or today's limit is used, the shop's own reviews still show.
+const G = { state: '', html: '' };
+const gStars = n => `<span class="stars" role="img" aria-label="${n} out of 5 stars">${'★'.repeat(Math.round(n))}<span>${'★'.repeat(5 - Math.round(n))}</span></span>`;
+function googleHtml(r) {
+  const sh = info().shop, mapsLink = r && r.mapsUri ? r.mapsUri : sh.googleUrl;
+  if (!r || !r.ok) return r && r.reason === 'demo' ? `<div class="g-empty"><p><b>Google reviews show here</b> on the real website, straight from Google Maps (the demo has no Google key).</p>${mapsLink ? `<a class="btn btn-ghost btn-sm" href="${esc(mapsLink)}" target="_blank" rel="noopener">See our reviews on Google</a>` : ''}</div>`
+    : mapsLink ? `<p class="g-more"><a href="${esc(mapsLink)}" target="_blank" rel="noopener">See our reviews on Google Maps</a></p>` : '';
+  return `<div class="g-head"><div class="g-score">${r.rating ? `<b>${r.rating.toFixed(1)}</b>${gStars(r.rating)}` : ''}<span>${r.count} reviews on <a href="${esc(r.mapsUri || mapsLink)}" target="_blank" rel="noopener"><b>Google Maps</b></a></span></div>
+      <p class="muted small">The most relevant reviews, as sorted by Google. Google doesn’t check reviews but removes fake ones it finds.</p></div>
+    <div class="reviews">${r.reviews.map(v => `<figure class="review g-review"><div class="g-author">${v.photo ? `<img src="${esc(v.photo)}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer">` : '<span class="g-ava" aria-hidden="true"></span>'}<div><b>${v.authorUri ? `<a href="${esc(v.authorUri)}" target="_blank" rel="noopener">${esc(v.author)}</a>` : esc(v.author)}</b><span class="muted small">${esc(v.when)}</span></div></div>
+      ${gStars(v.rating)}<blockquote>${esc(v.text)}</blockquote>${v.translated ? `<p class="muted small">Translated by Google. <span class="g-orig">Original: “${esc(v.original)}”</span></p>` : ''}
+      ${v.uri ? `<figcaption><a href="${esc(v.uri)}" target="_blank" rel="noopener">View on Google Maps</a></figcaption>` : ''}</figure>`).join('')}</div>`;
+}
+function watchGoogleReviews() {
+  const box = $('#g-reviews'); if (!box || G.state) return;
+  const go = async () => { if (G.state) return; G.state = 'loading'; let r; try { r = await call('googleReviews', {}); } catch (_) { r = { ok: false, reason: 'error' }; } G.state = 'done'; G.html = googleHtml(r); const b = $('#g-reviews'); if (b) b.innerHTML = G.html; };
+  if (!('IntersectionObserver' in window)) { go(); return; }
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '600px 0px' }); io.observe(box.closest('section') || box); // the empty box itself is hidden, so watch its section
 }
 
 function page() {
@@ -197,8 +221,9 @@ function page() {
       </article>`).join('')}</div>
   </div></section>
 
-  ${revs.length ? `<section id="reviews" class="sec alt"><div class="wrap">
+  ${revs.length || shop.googlePlaceId || demo ? `<section id="reviews" class="sec alt"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Reviews</p><h2 class="sec-title">What clients say</h2></div><div class="row">${ratingChip(shop)}${shop.googleUrl ? `<a class="btn btn-accent" href="${esc(shop.googleUrl)}" target="_blank" rel="noopener">${ic('star')} Leave a review</a>` : ''}</div></div>
+    <div id="g-reviews" class="g-revs">${G.html || ''}</div>
     <div class="reviews">${revs.map((r, i) => `<figure class="review reveal" style="--d:${(i % 3) * 90}ms"><div class="stars" aria-label="${r.rating} out of 5 stars">${'★'.repeat(r.rating)}<span>${'★'.repeat(5 - r.rating)}</span></div><blockquote>${esc(r.text)}</blockquote><figcaption><b>${esc(r.name)}</b> · ${esc(r.source || '')}</figcaption></figure>`).join('')}</div>
   </div></section>` : ''}
 

@@ -393,6 +393,7 @@ const FUNCS = {
     const until = now + 12 * 3600e3; store.set('private/pin', { ...p, fails: 0 }); store.set('elevations/' + u.uid, { until, at: now });
     actLog(u, 'pin', `Owner PIN entered${d.why ? ': ' + String(d.why).slice(0, 80) : ''}`); changed(); return { until };
   },
+  googleReviews() { return { ok: false, reason: 'demo' }; }, // the demo has no Google key; real reviews appear once it's set up
   submitEvaluation(d) {
     const groups = ['owner', 'staff', 'client', 'it']; if (!groups.includes(d.group)) fail('invalid-argument', 'Pick who you are first.');
     if (d.consent !== true) fail('invalid-argument', 'Please tick the agreement box to send your answers.');
