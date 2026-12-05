@@ -161,11 +161,9 @@ export function closeDayModal(d = today()) {
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Staff</th><th>Time</th><th class="r">Clients</th><th class="r">Sales</th><th class="r">Tips</th><th class="r">No-shows</th></tr></thead><tbody>
       ${D.barbers.length ? D.barbers.map(r => `<tr><td><b>${esc(r.b.name)}</b></td><td class="small">${r.tc ? esc(clockLine(r.tc)) : '<span class="muted">No time in</span>'}</td><td class="r">${r.clients}</td><td class="r">${money(r.sales)}</td><td class="r">${r.tips ? money(r.tips) : ''}</td><td class="r">${r.noshow || ''}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">Nobody yet.</td></tr>'}</tbody></table></div>
     <details class="sms-prev"><summary>Text for the owner</summary><pre>${esc(daySummaryText(D))}</pre></details>
-    <p class="muted small">${hasOwnerPhone(sh) ? (S.ownerPhone || sh.ownerPhone ? `Sends to ${esc(S.ownerPhone || sh.ownerPhone)}.` : 'Sends to the owner’s mobile.') : 'Add the owner’s mobile number in Shop setup → Shop details to text this.'}</p>
-    <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="copyDay" data-d="${d}">Copy</button><button type="button" class="btn btn-primary" data-act="textDay" data-d="${d}" ${hasOwnerPhone(sh) ? '' : 'disabled'}>Text to owner</button></div></div>`, true);
+    <p class="muted small">${sh.ownerPhone ? `Sends to ${esc(sh.ownerPhone)}.` : 'Add the owner’s mobile number in Shop setup → Shop details to text this.'}</p>
+    <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="copyDay" data-d="${d}">Copy</button><button type="button" class="btn btn-primary" data-act="textDay" data-d="${d}" ${sh.ownerPhone ? '' : 'disabled'}>Text to owner</button></div></div>`, true);
 }
-
-const hasOwnerPhone = sh => !!(sh && (sh.ownerPhoneSet || sh.ownerPhone)) || !!S.ownerPhone;
 
 // ================= OWNER PIN & SIGN-INS (Shop setup, Staff → Edit) =================
 export function pinPanel() {
@@ -179,7 +177,7 @@ export function pinPanel() {
 export function twoStepPanel() {
   if (myRole() !== 'owner') return '';
   return `<section class="panel"><div class="panel-h"><h2>Two-step sign-in</h2>${chip({ kind: 'good', icon: '✓', label: 'On for the owner' })}</div>
-    <p class="muted small" style="max-width:72ch">On a new phone or computer, the owner’s account asks for a 6-digit code sent by email${hasOwnerPhone(info().shop) ? ' or by text to the owner’s mobile' : ' (add the owner’s mobile in Shop details to also get it by text)'}. A device marked “remember” skips the code for 30 days. If a phone is lost or the password leaks, change the password and sign out every remembered device.</p>
+    <p class="muted small" style="max-width:72ch">On a new phone or computer, the owner’s account asks for a 6-digit code sent by email${info().shop && info().shop.ownerPhone ? ' or by text to the owner’s mobile' : ' (add the owner’s mobile in Shop details to also get it by text)'}. A device marked “remember” skips the code for 30 days. If a phone is lost or the password leaks, change the password and sign out every remembered device.</p>
     <div class="row"><button type="button" class="btn btn-sm" data-act="twoFaForget">Sign out every remembered device</button></div></section>`;
 }
 Object.assign(ACT, {

@@ -6,9 +6,18 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
-import { firebaseConfig, FUNCTIONS_REGION } from './firebase-config.js';
+import * as CFG from './firebase-config.js';
+const { firebaseConfig, FUNCTIONS_REGION } = CFG;
 
 const app = initializeApp(firebaseConfig);
+// App Check: with a site key in firebase-config.js, every call to Firestore, Storage and the server carries a token
+// that proves it came from this website. Loaded only when switched on, and before anything else talks to Firebase.
+if (CFG.APP_CHECK_SITE_KEY) {
+  try {
+    const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js');
+    initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(CFG.APP_CHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  } catch (e) { console.error('App Check did not start', e); }
+}
 // Pages that ask for it (the dashboard sets window.rbOffline) keep a copy of the data on the device, so they open and
 // keep working without internet; changes made offline are sent when the connection is back.
 const fs = (() => {

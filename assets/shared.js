@@ -127,7 +127,7 @@ export const STARTER = {
     address: 'C&B Circle Mall, cor. L. Sumulong Memorial Circle, Antipolo, Rizal 1870',
     phone: '0906 567 4507', email: 'r3albarbers@gmail.com', facebook: 'https://www.facebook.com/R3ALBarbers', googleUrl: 'https://share.google/erBDaygzMDDSmdahv',
     directions: 'Ground floor of C&B Circle Mall, in front of Unciano Colleges. Free parking at the side of the building and in the basement.', instagram: 'https://www.instagram.com/real__barbers',
-    gcashNumber: '0966 368 7856', gcashName: 'AL******A C.', ownerPhone: '', legalName: 'R3AL BARBERS', dpoName: 'Alexandra Cabang', dpoEmail: 'r3albarbers@gmail.com',
+    gcashNumber: '0966 368 7856', gcashName: 'AL******A C.', ownerPhone: '0906 567 4507', legalName: 'R3AL BARBERS', dpoName: 'Alexandra Cabang', dpoEmail: 'r3albarbers@gmail.com',
     currency: '₱', loyaltyEvery: 12, loyaltyMidAt: 6, loyaltyMidPct: 20, loyaltyFreeService: 'h9', heroPhoto: '', googleRating: 5.0, googleCount: 45, ratingSource: 'Setmore'
   },
   announcement: { active: false, text: '', link: '' },
