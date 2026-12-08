@@ -592,3 +592,23 @@ tools/stamp_assets.py     adds ?v=<hash> to scripts and styles so visitors alway
 - **Logo**: the shop badge is in `public/assets/` (`logo.png` large, `logo-192.png` for headers, `favicon-64.png`, `apple-touch-icon.png`, and `logo-brick.jpg` for link previews). Replace those files to change it.
 - **Exports**: Income & expenses → **Download Excel** gives a workbook with Summary, Day by day, Sales and Expenses sheets (real dates, peso formatting, filters and totals). **CSV** is the plain version for other apps. Both cover the period you have selected.
 - **Firebase SDK version**: the pages load Firebase 10.14.1 from Google's CDN. To update, change the version in `public/assets/fb.js`.
+
+
+## Search in the dashboard menu
+
+The box at the top of the side menu (or press `/` or Ctrl+K / ⌘K anywhere; on a phone, the magnifier in the top bar) finds:
+pages, sections inside a page (type "PhilHealth", "13th", "opening hours", "vale"…), clients by name or phone, staff,
+services, products, suppliers, upcoming bookings, and quick actions (new walk-in, + expense, cash advance…).
+Only what the signed-in person may open is listed. Arrow keys move, Enter opens, Esc closes. A section result scrolls
+to that panel and outlines it for a moment. Code: `public/assets/dash/search.js`.
+
+## Owner-set payroll amounts
+
+- **Payslip → Change amounts** (drafts only, not locked): set any holiday line, overtime, SSS, PhilHealth, Pag-IBIG or
+  withholding tax by hand, and add extra pay or deductions (bonus, allowance, uniform…), each marked taxable or not, with
+  a note printed on the payslip. Saved in `slipAdjust/{cutoff}_{staffId}`; "Use the worked-out amounts" removes it.
+- **13th month → Change**: pay a different amount (`slipAdjust/13_{year}_{staffId}`).
+- **Holidays for pay → Pay rates**: the shop's own holiday and overtime percentages (`info.policy.payRates`), starting
+  from the DOLE rates. **Shop event**: a day with its own pay (worked % and off %), e.g. the shop's anniversary.
+- **Contributions → Where these amounts come from** explains the pay base and the legal sources (SSS Circular 2024-006 /
+  RA 11199, PhilHealth under RA 11223, Pag-IBIG HDMF Circular 460).

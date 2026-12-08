@@ -202,10 +202,13 @@ Object.assign(FORM, {
     if (await saveInfo({ hours })) { logAct('price', 'Changed the opening hours'); toast('Hours saved'); }
   },
   async payHoliday(f) { // Payroll → Holidays for pay
-    const fd = new FormData(f), date = String(fd.get('date') || ''), type = ['regular', 'special', 'none'].includes(fd.get('type')) ? String(fd.get('type')) : 'regular', label = String(fd.get('label') || '').trim().slice(0, 40);
+    const fd = new FormData(f), date = String(fd.get('date') || ''), type = ['regular', 'special', 'event', 'none'].includes(fd.get('type')) ? String(fd.get('type')) : 'regular', label = String(fd.get('label') || '').trim().slice(0, 40);
+    const wp = num(fd.get('workedPct')), op = num(fd.get('offPct'));
+    if (type === 'event' && !(wp >= 100 && wp <= 400)) { toast('For a shop event, set what working that day pays (100–400% of a day).', 'bad'); return; }
+    if (type === 'event' && !label) { toast('Give the event a name.', 'bad'); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Pick the date.', 'bad'); return; }
-    const holidays = { ...(pol().holidays || {}), [date]: { type, label } };
-    if (await saveInfo({ policy: { ...(info().policy || {}), holidays } })) { logAct('money', `Set ${date}${label ? ` (${label})` : ''} as ${type === 'none' ? 'not a holiday' : type === 'regular' ? 'a regular holiday' : 'a special non-working day'} for pay`); toast('Saved'); f.reset(); }
+    const holidays = { ...(pol().holidays || {}), [date]: type === 'event' ? { type, label, workedPct: wp, offPct: Math.max(0, Math.min(200, op || 0)) } : { type, label } };
+    if (await saveInfo({ policy: { ...(info().policy || {}), holidays } })) { logAct('money', `Set ${date}${label ? ` (${label})` : ''} as ${type === 'none' ? 'not a holiday' : type === 'event' ? `a shop event (worked ${wp}%, off ${op || 0}%)` : type === 'regular' ? 'a regular holiday' : 'a special non-working day'} for pay`); toast('Saved'); f.reset(); }
   },
   async special(f) { // holiday hours
     const fd = new FormData(f), date = String(fd.get('date') || ''), closed = fd.has('closed'), open = String(fd.get('open') || ''), close = String(fd.get('close') || ''), label = String(fd.get('label') || '').trim().slice(0, 40);

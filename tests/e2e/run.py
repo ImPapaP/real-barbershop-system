@@ -431,6 +431,48 @@ async def day_off_conflicts_partial_delivery_13th(c):
     await pg.locator('[data-act=pay13]').first.click(); await pg.wait_for_timeout(700)
     check(any(p.get('bonus13') for p in await store_get(pg, 'payouts/')), '13th month marked paid')
 
+@t
+async def search_and_owner_set_pay(c):
+    pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers'); await pg.goto(D + '#overview'); await pg.wait_for_timeout(1200)
+    # search: "/" focuses the box in the menu, a section result jumps to the panel
+    await pg.keyboard.press('/'); check(await pg.evaluate("document.activeElement.id") == 'nav-q', '"/" focuses the search box')
+    await pg.keyboard.type('philhealth'); await pg.wait_for_timeout(200)
+    first = await pg.locator('#nav-results [role=option]').first.inner_text(); check('Contributions' in first, f'top result for philhealth: {first}')
+    await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1400)
+    check(pg.url.endswith('#payroll'), 'went to payroll'); check(await pg.locator('.panel.found h2:has-text("Contributions")').count() == 1, 'the contributions panel is highlighted')
+    check(await pg.locator('summary:has-text("Where these amounts come from")').count() == 1, 'the deductions explain where they come from')
+    name = (await store_get(pg, 'customers/'))[0]['name']
+    await pg.keyboard.press('Control+k'); await pg.keyboard.type(name.split()[0]); await pg.wait_for_timeout(200)
+    opts = await pg.locator('#nav-results [role=option]').all_inner_texts()
+    await pg.locator('#nav-results [role=option]', has=pg.locator('.nr-kind', has_text='Client')).first.click(); await pg.wait_for_timeout(1500)
+    check(pg.url.endswith('#clients') and name.split()[0].lower() in (await pg.evaluate("document.getElementById('modal').hidden ? '' : document.getElementById('modal').innerText")).lower(), f'a client result opens the client: {pg.url} {opts}')
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+    # payslip: change amounts and add a bonus
+    await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
+    await pg.locator('[data-act=cutPrev]').click(); await pg.wait_for_timeout(700)
+    await pg.locator('[data-act=viewSlip]').first.click(); await pg.wait_for_timeout(500)
+    before = float(re.sub(r'[^0-9.]', '', (await pg.locator('#modal .ps-net b').first.inner_text()) or '0') or 0)
+    await pg.click('#modal [data-act=slipAdjust]'); await pg.wait_for_timeout(400)
+    await pg.click('[data-act=ajAdd]'); await pg.fill('#aj-l0', 'Christmas bonus'); await pg.fill('#aj-a0', '1000'); await pg.fill('#aj-note', 'From the owner')
+    await pg.click('form[data-form=slipAdjust] button[type=submit]'); await pg.wait_for_timeout(900)
+    adj = await store_get(pg, 'slipAdjust/'); check(len(adj) == 1 and adj[0]['extras'][0]['amount'] == 1000, f'saved the change: {adj}')
+    await pg.locator('[data-act=viewSlip]').first.click(); await pg.wait_for_timeout(500)
+    txt = await pg.locator('#modal').inner_text(); check('Christmas bonus' in txt and 'From the owner' in txt, 'the payslip shows the bonus and note')
+    after = float(re.sub(r'[^0-9.]', '', (await pg.locator('#modal .ps-net b').first.inner_text()) or '0') or 0)
+    check(abs(after - before - 1000) < 0.01, f'net went up by the bonus: {before} → {after}')
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+    # 13th month set by hand
+    await pg.locator('[data-act=edit13]').first.click(); await pg.wait_for_timeout(400)
+    await pg.fill('#a13-amt', '12345'); await pg.click('form[data-form=adj13] button[type=submit]'); await pg.wait_for_timeout(800)
+    check(any(a.get('amount') == 12345 for a in await store_get(pg, 'slipAdjust/')), '13th month amount saved')
+    check(await pg.locator('text=₱12,345').count() >= 1, 'the 13th month table shows the new amount')
+    # shop event with its own pay
+    await pg.select_option('#ph-type', 'event'); check(await pg.locator('#ph-w').is_visible(), 'event pay fields show for a shop event')
+    await pg.fill('#ph-date', '2026-12-28'); await pg.fill('#ph-label', 'Shop anniversary'); await pg.fill('#ph-w', '150')
+    await pg.click('form[data-form=payHoliday] button[type=submit]'); await pg.wait_for_timeout(900)
+    info = (await store_get(pg, 'public/'))[0]; h = info['policy']['holidays']['2026-12-28']
+    check(h['type'] == 'event' and h['workedPct'] == 150, f'shop event saved: {h}')
+
 async def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ''
     async with async_playwright() as p:

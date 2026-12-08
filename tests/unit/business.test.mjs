@@ -78,3 +78,16 @@ test('13th month is a twelfth of the year’s basic pay; Christmas is a regular 
   assert.equal(holidayOf({ policy: { holidays: { '2026-12-25': { type: 'none' } } } }, '2026-12-25'), null);
   assert.equal(holidayOf({}, '2026-12-26'), null);
 });
+
+import { rateTable, PAY_RATES } from '../../public/assets/dash/calc.js';
+test('owner-set pay rates and shop events', () => {
+  assert.equal(rateTable().regular.worked, 1); assert.equal(rateTable(null).normal.ot, PAY_RATES.ot / 100);
+  const R = rateTable({ regWorked: 250 });
+  assert.equal(R.regular.worked, 1.5); assert.equal(R.special.off, 0);
+  assert.equal(holidayExtra('regular', true, 700, R), 1050); // 250% → +150%
+  assert.equal(holidayExtra('event', true, 600, R, { workedPct: 150, offPct: 0 }), 300);
+  assert.equal(holidayExtra('event', false, 600, R, { workedPct: 150, offPct: 50 }), 300);
+  assert.equal(holidayExtra('event', false, 600, R, { workedPct: 150, offPct: 0 }), 0);
+  const ev = holidayOf({ policy: { holidays: { '2027-03-01': { type: 'event', label: 'Shop anniversary', workedPct: 150, offPct: 0 } } } }, '2027-03-01');
+  assert.equal(ev.type, 'event'); assert.equal(ev.workedPct, 150);
+});
