@@ -158,6 +158,9 @@ export function adjustModal(i, dir) {
     ${(i.log || []).length ? `<div><p class="eyebrow" style="margin-bottom:6px">Recent changes</p><ul class="list small">${(i.log || []).slice(-5).reverse().map(l => `<li><span class="grow">${esc(l.note || '')}</span><span class="muted">${l.at ? fmtDate(ymd(new Date(l.at))) : ''}</span><b class="num ${l.delta > 0 ? 'up' : 'down'}">${l.delta > 0 ? '+' : ''}${l.delta}</b></li>`).join('')}</ul></div>` : ''}
     ${mFoot(dir === 'in' ? 'Add to stock' : 'Take from stock')}</form>`);
 }
+// one row per supply a service uses: which item and how much (fractions are fine: 0.5 bottle)
+export const usesRows = list => { const items = [...S.inventory].sort((a, b) => a.name.localeCompare(b.name)); if (!items.length) return '<p class="muted small">Add your supplies in Inventory first.</p>';
+  return (list.length ? list : []).map((u, i) => `<div class="row use-row"><label class="sr" for="use-i${i}">Supply ${i + 1}</label><select id="use-i${i}" name="useItem" style="flex:1;min-width:0">${opt('', 'Choose a supply', !u.id)}${items.map(it => opt(it.id, `${it.name}${it.unit ? ' (' + it.unit + ')' : ''}`, it.id === u.id)).join('')}</select><label class="sr" for="use-q${i}">How much</label><input id="use-q${i}" name="useQty" class="num-in" inputmode="decimal" value="${esc(u.qty ?? 1)}" aria-label="How much"><button type="button" class="icon-btn" data-act="usesDel" aria-label="Remove this supply">✕</button></div>`).join(''); };
 export function serviceModal(s) {
   const c = s || { cat: 'For him', group: 'him', mins: 60, active: true };
   const cats = [...new Set(services().map(x => x.cat).filter(Boolean))];
@@ -168,6 +171,10 @@ export function serviceModal(s) {
     ${field('Description', `<input id="m-vdesc" name="desc" value="${esc(c.desc || '')}">`, 'm-vdesc')}
     ${field('Included tags (optional, separate with commas)', `<input id="m-vperks" name="perks" value="${esc((c.perks || []).join(', '))}" placeholder="e.g. Shampoo and rinse included">`, 'm-vperks')}
     ${field('Options clients pick, one per line: name | extra price (optional)', `<textarea id="m-vopts" name="options" rows="3" placeholder="Regular polish | 30&#10;L’Oréal/Orly polish | 50">${esc((c.options || []).map(o => `${o.name} | ${o.add}`).join('\n'))}</textarea>`, 'm-vopts')}
+    <fieldset class="field"><legend>Supplies it uses (taken off Inventory at checkout)</legend>
+      <div class="uses" id="svc-uses">${usesRows(c.uses || [])}</div>
+      <button type="button" class="btn btn-sm btn-ghost" data-act="usesAdd">+ Add a supply</button>
+      <p class="hint">For example 1 color tube and 1 developer for Hair Color, or 0.25 bottle of treatment for Hair Spa. Then stock stays right without anyone tapping “Use”, and Reports shows what each service really leaves after supplies.</p></fieldset>
     <label class="row small"><input type="checkbox" name="usesProduct" ${c.usesProduct ? 'checked' : ''}> Uses salon products (color, rebond, treatments): staff with a product fee give the shop that amount first</label>
     <label class="row small"><input type="checkbox" name="priceFrom" ${c.priceFrom ? 'checked' : ''}> Show as “from” price (final price depends on hair length)</label>
     <label class="row small"><input type="checkbox" name="active" ${c.active !== false ? 'checked' : ''}> Show on website and at checkout</label>
@@ -242,7 +249,8 @@ export function receiptModal(s, fresh) {
     ${loyaltyLine(s)}
     <hr><div style="justify-content:center;flex-direction:column;align-items:center;text-align:center" class="muted">${esc(shop.tagline || 'Thank you!')}${shop.birPermit ? `<small>${esc(shop.birPermit)}</small>` : ''}</div>
     ${(info().shop || {}).taxType !== 'vat' && s.orNo ? '<div style="justify-content:center" class="muted small">Non-VAT registered</div>' : ''}
-  </div>${receiptSend(s, fresh)}${s.id ? `<form class="rc-email row" data-form="rcEmail" data-id="${esc(s.id)}"><label class="sr" for="rc-em">Email the receipt to</label><input id="rc-em" name="email" type="email" inputmode="email" value="${esc(s.email || '')}" placeholder="Email the receipt to…" required><button class="btn btn-sm" type="submit">Email receipt</button></form>` : ''}<div class="modal-f" style="margin-top:14px"><button type="button" class="btn btn-primary" data-act="closeModal">Done</button></div>`);
+    ${(s.edits || []).length ? `<div style="justify-content:center" class="muted small">Corrected${s.edits[s.edits.length - 1].approvedBy ? ' · approved by ' + esc(s.edits[s.edits.length - 1].approvedBy) : ''}</div>` : ''}
+  </div>${receiptSend(s, fresh)}${s.id ? `<form class="rc-email row" data-form="rcEmail" data-id="${esc(s.id)}"><label class="sr" for="rc-em">Email the receipt to</label><input id="rc-em" name="email" type="email" inputmode="email" value="${esc(s.email || '')}" placeholder="Email the receipt to…" required><button class="btn btn-sm" type="submit">Email receipt</button></form>` : ''}<div class="modal-f" style="margin-top:14px">${s.id && S.sales.some(x => x.id === s.id) ? `<button type="button" class="btn btn-ghost" data-act="editSale" data-id="${esc(s.id)}" style="margin-right:auto">Fix this sale</button>` : ''}<button type="button" class="btn btn-primary" data-act="closeModal">Done</button></div>`);
 }
 export function loyaltyLine(s) {
   const L = loyaltyNow(); if (!L || !s.customerId) return '';

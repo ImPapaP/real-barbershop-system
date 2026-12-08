@@ -27,6 +27,8 @@ import './dash/drawer.js';
 import './dash/importer.js';
 import './dash/push.js';
 import './dash/help.js';
+import './dash/supplies.js';
+import './dash/saleedit.js';
 import { init as init_offline } from './dash/offline.js';
 import { call, db, onAuth } from './fb.js';
 import { ACT, CHG, FORM, OWNER_ACTS, S } from './dash/state.js';
@@ -34,7 +36,7 @@ import { $, NAV, info, num, render, schedule, toast, trackNav } from './dash/cor
 import { handleUpload } from './dash/setup.js';
 import { closeModal, modalBack } from './dash/modals.js';
 import { saveInfo } from './dash/forms.js';
-import { isBoss, logAct, myRole, pinModal } from './dash/access.js';
+import { can, isBoss, logAct, myRole, pinModal } from './dash/access.js';
 import { startWatches, stopWatches } from './dash/data.js';
 import { init as init_core } from './dash/core.js';
 import { init as init_setup } from './dash/setup.js';
@@ -53,7 +55,7 @@ init_offline();
 function setPath(path, val) { const k = path.split('.'); let o = S; for (let i = 0; i < k.length - 1; i++) { o = o[k[i]] = o[k[i]] || {}; } o[k[k.length - 1]] = val; }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return; const fn = ACT[el.dataset.act]; if (!fn) return;
-  if (OWNER_ACTS[el.dataset.act] && !isBoss()) { pinModal(OWNER_ACTS[el.dataset.act]); return; } // owner-only: ask for the owner PIN first
+  if (OWNER_ACTS[el.dataset.act] && !isBoss() && !(el.dataset.act === 'voidSale' && can('void'))) { pinModal(OWNER_ACTS[el.dataset.act]); return; } // owner-only: ask for the owner PIN first
   fn(el, e);
 });
 document.addEventListener('keydown', e => {

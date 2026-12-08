@@ -599,6 +599,9 @@ export const lateRateOf = b => (b && b.lateFine != null && b.lateFine !== '') ? 
 export const shiftStartOf = (b, pol, date) => (b && date && b.dates && b.dates[date] && b.dates[date][0]) || (b && date && b.shifts && b.shifts[dowOf(date)] && b.shifts[dowOf(date)][0]) || (b && b.shiftStart) || (pol && pol.clockStart) || CLOCK_START;
 // Who can do what in the dashboard (admins/{uid}.role). A missing role means owner (accounts made before roles).
 export const ACCESS = { owner: 'Owner (everything)', desk: 'Receptionist (bookings, checkout, clients)', staff: 'Own schedule and pay only' };
+// Extra access the owner can give one person on top of their role (Staff → Edit → Sign-in → Extra access)
+export const PERMS = { stock: 'Inventory, suppliers and orders', money: 'Income & expenses (add and edit expenses)', reports: 'Reports', void: 'Void sales', editSale: 'Fix sales without asking the owner' };
+export const cleanPerms = (list, discMax) => ({ perms: [...new Set((Array.isArray(list) ? list : []).map(String).filter(k => Object.hasOwn(PERMS, k)))], discMax: discMax === '' || discMax == null ? null : Math.max(0, Math.min(100, Math.round(Number(discMax) || 0))) });
 export const roleOf = a => { const r = a && a.role; if (r === undefined) return 'owner'; return Object.hasOwn(ACCESS, r) ? r : 'staff'; }; // same as functions/src/core.js
 
 // ---------- client coupons (given in Edit client, used at checkout) ----------

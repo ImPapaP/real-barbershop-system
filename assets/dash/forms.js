@@ -178,6 +178,8 @@ Object.assign(FORM, {
     const rawMins = parseInt(fd.get('mins'), 10); // 0 = an add-on done inside the same hour
     const mins = rawMins === 0 ? 0 : Math.max(pol().step, Math.round((rawMins || 60) / pol().step) * pol().step);
     const data = { name, cat: String(fd.get('cat') || '').trim() || 'Services', group: String(fd.get('group')), price: round2(price), mins, desc: String(fd.get('desc') || '').trim(), perks: String(fd.get('perks') || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 4), options: String(fd.get('options') || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(([n]) => n).slice(0, 6).map(([n, a], i) => ({ id: 'o' + (i + 1), name: n.slice(0, 40), add: Math.max(0, Number(String(a || '0').replace(/[^\d.]/g, '')) || 0) })), usesProduct: fd.has('usesProduct'), kind: String(fd.get('kind') || ''), tier: String(fd.get('tier') || ''), priceFrom: fd.has('priceFrom'), active: fd.has('active') };
+    const uses = fd.getAll('useItem').map((id, i) => ({ id: String(id), qty: Math.round(Math.max(0, num(fd.getAll('useQty')[i])) * 1000) / 1000 })).filter(u => u.id && u.qty > 0);
+    data.uses = uses;
     const list = services().map(s => ({ ...s }));
     if (f.dataset.id) { const k = list.findIndex(s => s.id === f.dataset.id); if (k >= 0) list[k] = { ...list[k], ...data }; } else list.push({ id: newId(), ...data });
     if (await saveInfo({ services: list })) { const was = f.dataset.id && services().find(s => s.id === f.dataset.id); logAct('price', was ? (was.price !== data.price ? `Changed the price of ${name}: ${money(was.price)} → ${money(data.price)}` : `Edited the service ${name}`) : `Added the service ${name} at ${money(data.price)}`); closeModal(); toast(f.dataset.id ? 'Service updated' : `${name} added`); }

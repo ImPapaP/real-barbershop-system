@@ -13,7 +13,8 @@ import { exportRows, exportXlsx, fileBase, leaveModal, saveBlob } from './money.
 import { BACKUP_COLS, allRecords, faqModal, happenModal, happenPreview, printPoster, promoModal, qrModal, reviewModal, walkinUrl } from './setup.js';
 import { MODAL, adjustModal, apptModal, clientDrawer, clientModal, closeModal, expenseModal, itemModal, modalBack, newToken, openModal, payModal, receiptModal, serviceModal, staffModal } from './modals.js';
 import { faqOwn, saveInfo, syncPublicBarbers } from './forms.js';
-import { allowedTabs, logAct, meName } from './access.js';
+import { allowedTabs, isBoss, logAct, meName, pinModal } from './access.js';
+import { moveStock, supplyCostOf } from './supplies.js';
 import { stopWatches } from './data.js';
 
 // ================= ACTIONS =================
@@ -210,6 +211,8 @@ Object.assign(ACT, {
     const p = S.pos, T = posTotals(p); if (!p.lines.length || S.busy) return;
     if (p.lines.some(l => l.kind === 'service') && !p.barberId) { toast('Choose the barber first.', 'bad'); return; }
     const sp = p.method === 'Split' ? splitOf(p, T) : null; if (sp && !sp.ok) { toast(sp.why, 'bad'); return; }
+    const dmax = !isBoss() && S.me && S.me.discMax != null ? S.me.discMax : null;
+    if (dmax != null && T.disc > round2(T.sub * dmax / 100) + 0.009) { S.afterPin = () => ACT.posComplete(el); pinModal(`give a discount over ${dmax}%`); return; }
     const X = extrasOf(p, T), email = String(p.email || '').trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Check the email address, or leave it blank.', 'bad'); return; }
     S.busy = true; el.disabled = true;
@@ -229,13 +232,11 @@ Object.assign(ACT, {
         lines: p.lines.map(l => ({ ...l, price: Number(l.price) || 0 })), svcTotal: T.svc, prodTotal: T.prod, discount: T.disc, discountNote: T.disc ? (p.discountNote || '') : '',
         tip: T.tip, total: X.total, depositCredit: T.deposit, ...(p.couponId && T.disc ? { couponId: p.couponId } : {}), method: p.method, cash: p.method === 'Cash' || sp ? num(p.cash) : 0, ...(sp ? { split: X.parts.map(([m, amt]) => ({ m, amt })) } : {}),
         ...(X.surcharge ? { surcharge: X.surcharge } : {}), ...(X.fees.total ? { fees: X.fees.byMethod, feeTotal: X.fees.total } : {}), ...(X.tax ? { tax: X.tax } : {}), ...(email ? { email } : {}),
+        ...(supplyCostOf(p.lines) ? { supplyCost: supplyCostOf(p.lines) } : {}), stockMoved: true, // supplies were taken off at checkout
         ...(appt && appt.startedAt ? { chairMins: Math.max(1, Math.round((Date.now() - appt.startedAt) / 60000)), plannedMins: appt.mins || 0 } : {}), apptId: p.apptId || '', rate, commission, productFees, rtoken, ...(orNo ? { orNo } : {}), ...(orLater ? { orPending: true } : {}), ...(p.lateFee ? { lateFee: true } : {}), ...(p.servedLate ? { servedLate: true } : {})
       };
       if (!await put('sales', id, sale)) return;
-      for (const l of p.lines.filter(x => x.kind === 'product')) {
-        const it = S.inventory.find(i => i.id === l.ref); if (!it) continue;
-        await patch('inventory', it.id, { stock: (it.stock || 0) - l.qty, log: [...(it.log || []), { at: Date.now(), delta: -l.qty, note: `Sold to ${sale.name}` }].slice(-20) });
-      }
+      await moveStock(sale.lines, 1, `Sale to ${sale.name}`); // products sold + the supplies each service uses
       if (p.apptId && p.lateFee) { const la = S.appointments.find(x => x.id === p.apptId) || {}; await patch('appointments', p.apptId, { status: 'noshow', lateFeeSale: id, saleId: id, customerId: customerId || '', receipt: { id, t: rtoken }, ...(la.deposit && la.deposit.status === 'paid' ? { deposit: { ...la.deposit, status: 'kept' } } : {}) }); }
       else if (p.apptId) { const sa = S.appointments.find(x => x.id === p.apptId) || {}; await patch('appointments', p.apptId, { status: 'done', saleId: id, customerId: customerId || '', receipt: { id, t: rtoken }, ...(p.servedLate ? { servedLate: true, ...(sa.deposit && sa.deposit.status === 'paid' ? { deposit: { ...sa.deposit, status: 'kept' } } : {}) } : {}) }); }
       if (p.couponId && p.couponCust && T.disc) { const cc = S.customers.find(x => x.id === p.couponCust); if (cc) await patch('customers', cc.id, { coupons: (cc.coupons || []).map(x => x.id === p.couponId ? { ...x, used: true, usedAt: Date.now(), saleId: id } : x) }); }
@@ -256,7 +257,7 @@ Object.assign(ACT, {
   showSale(el) { const s = S.sales.find(x => x.id === el.dataset.id); if (s) receiptModal(s); },
   async rcMakeLink(el) { const s = S.sales.find(x => x.id === el.dataset.id); if (!s) return; const rtoken = newToken(); if (await patch('sales', s.id, { rtoken })) { if (s.apptId) await patch('appointments', s.apptId, { receipt: { id: s.id, t: rtoken } }); receiptModal({ ...s, rtoken }); } },
   async rcCopy(el) { try { await navigator.clipboard.writeText(el.dataset.url); toast('Receipt link copied'); } catch (_) { prompt('Copy this link', el.dataset.url); } },
-  async voidSale(el) { const s0 = S.sales.find(x => x.id === el.dataset.id); if (s0 && guardLock(s0.date, 'its sales')) return; if (!armed(el)) return; const s = S.sales.find(x => x.id === el.dataset.id); if (await del('sales', el.dataset.id)) { logAct('void', `Voided a ${money(s ? s.total : 0, 1)} sale for ${s ? s.name || 'Walk-in' : ''}${s ? ` (${fmtDate(s.date)} ${s.time ? fmtTime(s.time) : ''}, ${staffName(s.barberId)}, ${s.method || 'Cash'})` : ''}`); if (s && s.apptId) await patch('appointments', s.apptId, { status: 'inchair', saleId: '' }); toast('Sale voided. Product stock wasn’t changed back.'); } },
+  async voidSale(el) { const s0 = S.sales.find(x => x.id === el.dataset.id); if (s0 && guardLock(s0.date, 'its sales')) return; if (!armed(el)) return; const s = S.sales.find(x => x.id === el.dataset.id); if (await del('sales', el.dataset.id)) { logAct('void', `Voided a ${money(s ? s.total : 0, 1)} sale for ${s ? s.name || 'Walk-in' : ''}${s ? ` (${fmtDate(s.date)} ${s.time ? fmtTime(s.time) : ''}, ${staffName(s.barberId)}, ${s.method || 'Cash'})` : ''}`); if (s && s.apptId) await patch('appointments', s.apptId, { status: 'inchair', saleId: '' }); await moveStock(s ? (s.stockMoved ? s.lines : (s.lines || []).filter(l => l.kind === 'product')) : [], -1, `Voided sale for ${s ? s.name || 'walk-in' : ''}`); toast('Sale voided. Its products and supplies are back in stock.'); } },
   period(el) { S.period = el.dataset.v; render(); },
   newExpense() { expenseModal(null); },
   editExpense(el) { const e = S.expenses.find(x => x.id === el.dataset.id); if (e && !guardLock(e.date, 'its expenses')) expenseModal(e); },

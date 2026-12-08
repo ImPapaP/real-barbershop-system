@@ -12,14 +12,17 @@ import { watchCol } from './data.js';
 // Roles come from admins/{uid}.role (Staff → Edit → Sign-in). firestore.rules enforces the same limits.
 export function myRole() { return roleOf(S.me); }
 export function isBoss() { return (myRole() === 'owner' && !S.lockOn) || (S.elevUntil || 0) > Date.now(); }
+// extra access the owner gave this person (Staff → Edit → Sign-in → Extra access)
+export const can = p => isBoss() || !!(S.me && myRole() === 'desk' && (S.me.perms || []).includes(p)); // receptionists only
+export const PERM_TABS = ['stock', 'money', 'reports'];
 export function allowedTabs() {
   if (myRole() === 'staff') return [...STAFF_TABS, 'help'];
-  return isBoss() ? TABS.map(t => t[0]).filter(t => !STAFF_TABS.includes(t)) : DESK_TABS;
+  return isBoss() ? TABS.map(t => t[0]).filter(t => !STAFF_TABS.includes(t)) : [...DESK_TABS, ...PERM_TABS.filter(can)];
 }
 export function navTabs() {
   if (myRole() === 'staff') return TABS.filter(t => STAFF_TABS.includes(t[0]) || t[0] === 'help');
   const boss = isBoss();
-  return TABS.filter(t => !STAFF_TABS.includes(t[0])).map(([id, l]) => [id, l, !boss && OWNER_TABS.includes(id)]);
+  return TABS.filter(t => !STAFF_TABS.includes(t[0])).map(([id, l]) => [id, l, !boss && OWNER_TABS.includes(id) && !can(id)]);
 }
 export const ROLE_LABEL = { owner: 'Owner', desk: 'Receptionist', staff: 'Staff' };
 export const meName = () => (S.me && S.me.name) || (S.user && S.user.email) || '';
