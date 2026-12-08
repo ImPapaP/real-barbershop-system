@@ -937,7 +937,7 @@ export const syncFacebookPhotos = onSchedule({ schedule: 'every 3 hours', timeZo
 // =============== weekly backup ===============
 // Every Sunday at 3 AM: all the shop's records (no photos) as one JSON file in Cloud Storage, backups/YYYY-MM-DD.json.
 // The last 12 are kept. Download them in the Firebase console → Storage → backups.
-const BACKUP_COLS = ['staff', 'appointments', 'sales', 'expenses', 'customers', 'inventory', 'payouts', 'waitlist', 'attendance', 'promos', 'closings', 'leaves', 'timeclock', 'activity', 'payslips', 'advances', 'suppliers', 'orders', 'paylocks', 'shiftChanges', 'expenseRequests', 'held', 'training', 'saleEdits', 'staffPrivate', 'slipAdjust'];
+const BACKUP_COLS = ['bills', 'blocks', 'staff', 'appointments', 'sales', 'expenses', 'customers', 'inventory', 'payouts', 'waitlist', 'attendance', 'promos', 'closings', 'leaves', 'timeclock', 'activity', 'payslips', 'advances', 'suppliers', 'orders', 'paylocks', 'shiftChanges', 'expenseRequests', 'held', 'training', 'saleEdits', 'staffPrivate', 'slipAdjust'];
 export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: 'Asia/Manila', timeoutSeconds: 540, memory: '512MiB' }, async () => {
   const out = { at: new Date().toISOString(), info: (await db.doc('public/info').get()).data() || null };
   for (const c of BACKUP_COLS) out[c] = (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
@@ -1235,6 +1235,13 @@ export const setClockPin = onCall(async req => {
   return { ok: true };
 });
 
+// =============== text credits left (Semaphore) ===============
+export const smsBalance = onCall({ secrets: [SEMAPHORE_API_KEY] }, async req => {
+  const me = await adminOf(req); if (!me || roleOf(me) !== 'owner') throw new HttpsError('permission-denied', 'Only the owner can see this.');
+  const key = SEMAPHORE_API_KEY.value(); if (!key || key === 'none') return { credits: null };
+  try { const r = await fetch(`https://api.semaphore.co/api/v4/account?apikey=${encodeURIComponent(key)}`); if (!r.ok) return { credits: null }; const j = await r.json(); return { credits: Number(j.credit_balance ?? j.credits ?? 0) }; }
+  catch (e) { logger.warn('smsBalance', e.message); return { credits: null }; }
+});
 // =============== end-of-day summary ===============
 export const sendDaySummary = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   const me = await adminOf(req); if (!me || roleOf(me) === 'staff') throw new HttpsError('permission-denied', 'Only the shop can do this.');

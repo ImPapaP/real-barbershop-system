@@ -2,7 +2,7 @@
 
 // ---------- constants ----------
 export const METHODS = ['Cash', 'GCash', 'Maya', 'Card', 'Bank transfer'];
-export const EXP_CATS = ['Rent', 'Electricity', 'Water', 'Internet', 'Supplies', 'Stock purchase', 'Wages', 'Maintenance', 'Marketing', 'Permits & taxes', 'Payment fees', 'Government contributions', 'Equipment & furniture', 'Renovation', 'Other'];
+export const EXP_CATS = ['Rent', 'Electricity', 'Water', 'Internet', 'Software & online services', 'Supplies', 'Stock purchase', 'Wages', 'Maintenance', 'Marketing', 'Permits & taxes', 'Payment fees', 'Government contributions', 'Equipment & furniture', 'Renovation', 'Other'];
 export const TABS = [['overview', 'Overview'], ['schedule', 'Schedule'], ['checkout', 'Checkout'], ['money', 'Income & expenses'], ['team', 'Staff'], ['clients', 'Clients'], ['stock', 'Inventory'], ['website', 'Website'], ['setup', 'Shop setup'], ['payroll', 'Payroll'], ['reports', 'Reports'], ['activity', 'Activity log'], ['kiosk', 'Time clock kiosk'], ['me', 'My day'], ['mypay', 'My pay'], ['help', 'Help & training']];
 export const APPT = {
   pending_payment: { label: 'Awaiting deposit', kind: 'warn', icon: '◷' },
@@ -25,7 +25,7 @@ export const METHOD_NAMES = { gcash: 'GCash', paymaya: 'Maya', card: 'Card', qrp
 export const S = {
   ready: false, user: null, navOpen: false, navMini: (() => { try { return localStorage.getItem('rb-nav-mini') === '1'; } catch (_) { return false; } })(), canAdmin: false, loginErr: '', loginBusy: false, loginMsg: '',
   info: null, infoMissing: false, slow: false,
-  staff: [], appointments: [], sales: [], expenses: [], customers: [], inventory: [], payouts: [], waitlist: [], attendance: [], promos: [], closings: [], leaves: [], timeclock: [], activity: [], evaluations: [], held: [], suppliers: [], orders: [], paylocks: [], shiftChanges: [], expenseRequests: [], kiosk: null, training: [], saleEdits: [], afterPin: null, payslips: [], slipAdj: [], blocks: [], advances: [], cutoff: '', loaded: {}, me: null, elevUntil: 0, lockOn: false, reminding: '',
+  staff: [], appointments: [], sales: [], expenses: [], customers: [], inventory: [], payouts: [], waitlist: [], attendance: [], promos: [], closings: [], leaves: [], timeclock: [], activity: [], evaluations: [], held: [], suppliers: [], orders: [], paylocks: [], shiftChanges: [], expenseRequests: [], kiosk: null, training: [], saleEdits: [], afterPin: null, payslips: [], slipAdj: [], blocks: [], bills: [], advances: [], cutoff: '', loaded: {}, me: null, elevUntil: 0, lockOn: false, reminding: '',
   proofImgs: {}, cutImgs: {}, refImgs: {},
   schedDate: '', schedBarber: '', schedQ: '', schedStatus: '', schedSrc: '', showExpired: false, period: 'month', from: '', to: '',
   clientQ: '', clientSort: 'recent', stockFilter: 'all', showArchived: false, pos: null, busy: false, uploading: ''

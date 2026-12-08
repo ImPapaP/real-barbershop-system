@@ -6,6 +6,7 @@
 import { esc } from '../shared.js';
 import { S } from './state.js';
 import { today } from './core.js';
+import { billsDue } from './money2.js';
 
 const pending = (list, k = 'status') => (list || []).filter(x => x[k] === 'requested').length;
 // [id, label, panel headings, options]  options: kpis (show the summary cards here), badge()
@@ -38,7 +39,8 @@ export const PAGE_TABS = {
   money: [
     ['summary', 'Summary', ['Income vs expenses', 'Payments received', 'Top services', 'Where money went', 'Breakdown'], { kpis: true }],
     ['sales', 'Sales', ['Sales', 'Sale fixes to approve'], { badge: () => pending(S.saleEdits) }],
-    ['expenses', 'Expenses', ['Expenses', 'Expense requests'], { badge: () => pending(S.expenseRequests) }],
+    ['expenses', 'Expenses', ['Expenses', 'Expense requests', 'Budget this month'], { badge: () => pending(S.expenseRequests) }],
+    ['bills', 'Bills', ['Monthly bills', 'Text credits'], { badge: () => billsDue().length }],
     ['tax', 'Fees & tax', ['Fees & tax']],
   ],
   payroll: [

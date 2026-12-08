@@ -106,7 +106,8 @@ service cloud.firestore {
     match /payouts/{id} { allow read: if boss() || own('barberId'); allow write: if boss(); }
     match /payslips/{id} { allow read: if boss() || own('staffId'); allow create, update: if boss() && !lockedCut(request.resource.data.get('cutoff', '')); allow delete: if boss() && !lockedCut(resource.data.get('cutoff', '')); }
     match /advances/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
-    match /slipAdjust/{id} { allow read, write: if boss(); } // owner-set payslip and 13th month amounts
+    match /slipAdjust/{id} { allow read, write: if boss(); }
+    match /bills/{id} { allow read, write: if boss(); } // monthly bills (rent, utilities, online services) // owner-set payslip and 13th month amounts
     match /paylocks/{id} { allow read: if front(); allow write: if boss(); } // locked payroll cutoffs
     match /suppliers/{id} { allow read, write: if can('stock'); }
     // one-day schedule changes: staff and the desk ask (status "requested"), the owner approves
