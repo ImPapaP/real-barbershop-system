@@ -64,6 +64,21 @@ export function hoursFor(info, date) {
   const sp = (info.specialHours || []).find(x => x.date === date), h = (info.hours || []).find(x => x.d === dowOf(date));
   return sp ? { ...(h || {}), ...sp, closed: !!sp.closed } : h;
 }
+// Philippine holidays for pay (Proclamations; DOLE Labor Advisory No. 17, s. 2026 for 2027). The owner can add or
+// change days in Payroll → Holidays (policy.holidays: { date: 'regular' | 'special' | 'none' }); Eid dates come later.
+export const PH_HOLIDAYS = {
+  '2026-11-01': ['special', 'All Saints’ Day'], '2026-11-02': ['special', 'All Souls’ Day'], '2026-11-30': ['regular', 'Bonifacio Day'], '2026-12-08': ['special', 'Immaculate Conception'],
+  '2026-12-24': ['special', 'Christmas Eve'], '2026-12-25': ['regular', 'Christmas Day'], '2026-12-30': ['regular', 'Rizal Day'], '2026-12-31': ['special', 'Last day of the year'],
+  '2027-01-01': ['regular', 'New Year’s Day'], '2027-02-06': ['special', 'Chinese New Year'], '2027-03-25': ['regular', 'Maundy Thursday'], '2027-03-26': ['regular', 'Good Friday'], '2027-03-27': ['special', 'Black Saturday'],
+  '2027-04-09': ['regular', 'Araw ng Kagitingan'], '2027-05-01': ['regular', 'Labor Day'], '2027-06-12': ['regular', 'Independence Day'], '2027-08-21': ['special', 'Ninoy Aquino Day'], '2027-08-30': ['regular', 'National Heroes Day'],
+  '2027-11-01': ['special', 'All Saints’ Day'], '2027-11-02': ['special', 'All Souls’ Day'], '2027-11-30': ['regular', 'Bonifacio Day'], '2027-12-08': ['special', 'Immaculate Conception'], '2027-12-24': ['special', 'Christmas Eve'],
+  '2027-12-25': ['regular', 'Christmas Day'], '2027-12-30': ['regular', 'Rizal Day'], '2027-12-31': ['special', 'Last day of the year'],
+};
+export function holidayOf(info, date) {
+  const o = (((info || {}).policy || {}).holidays || {})[date];
+  if (o) return o.type === 'none' ? null : { type: o.type, label: o.label || (PH_HOLIDAYS[date] || [])[1] || 'Holiday' };
+  const h = PH_HOLIDAYS[date]; return h ? { type: h[0], label: h[1] } : null;
+}
 // staff.shifts: { 0: ['11:00', '20:00'], 1: ['09:00', '18:00'], ... } (0 = Sunday). A weekday without a shift is a day off.
 // Older records without shifts use `days` with the shop's hours.
 // b.dates: one-day changes (Staff → Schedule changes): { '2026-12-10': ['10:00', '19:00'] } works that day, null = off that day

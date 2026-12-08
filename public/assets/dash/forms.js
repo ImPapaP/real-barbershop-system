@@ -1,5 +1,6 @@
 // Dashboard · Form submissions (data-form).
 import { guardLock } from './payroll.js';
+import { warnConflicts } from './teamx.js';
 import { DAYS_LONG, STARTER, cleanCode, defaultFaq, fmtTime, isServiceStaff, lateFine, lateRateOf, phoneKey, publicBarber, startMs, sum, toMin } from '../shared.js';
 import { FORM, S } from './state.js';
 import { call } from '../fb.js';
@@ -122,7 +123,7 @@ Object.assign(FORM, {
     if (to < from) return modalErr(f, '“To” is before “From”.');
     const data = { staffId, from, to, paid: fd.get('paid') === '1', note: String(fd.get('note') || '').trim(), at: Date.now() };
     const ok = f.dataset.id ? await patch('leaves', f.dataset.id, data) : await put('leaves', newId(), data);
-    if (ok) { logAct('staff', `${f.dataset.id ? 'Changed' : 'Added'} ${data.paid ? 'paid' : 'unpaid'} leave for ${staffName(staffId)}: ${fmtDate(from)}${to !== from ? ' – ' + fmtDate(to) : ''}`); closeModal(); toast(`${data.paid ? 'Paid' : 'Unpaid'} leave saved for ${staffName(staffId)}`); setTimeout(syncPublicBarbers, 400); }
+    if (ok) { logAct('staff', `${f.dataset.id ? 'Changed' : 'Added'} ${data.paid ? 'paid' : 'unpaid'} leave for ${staffName(staffId)}: ${fmtDate(from)}${to !== from ? ' – ' + fmtDate(to) : ''}`); closeModal(); toast(`${data.paid ? 'Paid' : 'Unpaid'} leave saved for ${staffName(staffId)}`); warnConflicts([staffId]); setTimeout(syncPublicBarbers, 400); }
   },
   async staff(f) {
     const fd = new FormData(f), name = String(fd.get('name') || '').trim(), role = String(fd.get('role') || 'barber'), svcRole = isServiceStaff({ role });
@@ -132,9 +133,10 @@ Object.assign(FORM, {
     const groups = svcRole ? fd.getAll('groups') : []; if (svcRole && !groups.length) return modalErr(f, 'Pick which services they take bookings for.');
     const shifts = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) if (fd.has('in-' + d)) { const a = String(fd.get('start-' + d) || ''), b = String(fd.get('end-' + d) || ''); if (!a || !b || toMin(b) <= toMin(a)) return modalErr(f, `${DAYS_LONG[d]}: the shift must end after it starts.`); shifts[d] = [a, b]; }
     const productFee = svcRole && fd.has('pf') ? { threshold: Math.max(0, num(fd.get('pfThreshold'))), low: Math.max(0, num(fd.get('pfLow'))), high: Math.max(0, num(fd.get('pfHigh'))) } : null;
-    const data = { name, title: String(fd.get('title') || '').trim(), phone: String(fd.get('phone') || '').trim(), specialty: String(fd.get('specialty') || '').trim(), bio: String(fd.get('bio') || '').trim().slice(0, 300), role, rate, productFee, noDeposit: svcRole && fd.has('noDeposit'), dailyPay: Math.max(0, Number(fd.get('dailyPay')) || 0), payType: ['quota', 'monthly'].includes(fd.get('payType')) ? fd.get('payType') : 'daily', monthlyPay: Math.max(0, Number(fd.get('monthlyPay')) || 0), groups, tiers: svcRole ? fd.getAll('tiers') : [], chair: fd.get('chair') ? +fd.get('chair') : '', shifts, gov: fd.has('gov'), govBasis: Math.max(0, Number(fd.get('govBasis')) || 0), slipEmail: String(fd.get('slipEmail') || '').trim(), days: Object.keys(shifts).map(Number).sort(), lateFine: String(fd.get('lateFine') ?? '').trim() === '' ? null : Math.max(0, num(fd.get('lateFine'))), shiftStart: '' };
+    const data = { name, title: String(fd.get('title') || '').trim(), phone: String(fd.get('phone') || '').trim(), specialty: String(fd.get('specialty') || '').trim(), bio: String(fd.get('bio') || '').trim().slice(0, 300), role, rate, productFee, noDeposit: svcRole && fd.has('noDeposit'), dailyPay: Math.max(0, Number(fd.get('dailyPay')) || 0), payType: ['quota', 'monthly'].includes(fd.get('payType')) ? fd.get('payType') : 'daily', monthlyPay: Math.max(0, Number(fd.get('monthlyPay')) || 0), groups, tiers: svcRole ? fd.getAll('tiers') : [], chair: fd.get('chair') ? +fd.get('chair') : '', shifts, gov: fd.has('gov'), govBasis: Math.max(0, Number(fd.get('govBasis')) || 0), slipEmail: String(fd.get('slipEmail') || '').trim(), wtax: fd.has('wtax'), mwe: fd.has('mwe'), no13: fd.has('no13'), days: Object.keys(shifts).map(Number).sort(), lateFine: String(fd.get('lateFine') ?? '').trim() === '' ? null : Math.max(0, num(fd.get('lateFine'))), shiftStart: '' };
     const id = f.dataset.id, old = id ? staffById(id) : null;
     const ok = id ? await patch('staff', id, { ...data, active: fd.has('active') }) : await put('staff', newId(), { ...data, active: true, since: today() });
+    if (ok && id && fd.has('idSss')) { const g = k => String(fd.get(k) || '').trim().slice(0, 20); await put('staffPrivate', id, { sss: g('idSss'), philhealth: g('idPh'), pagibig: g('idHdmf'), tin: g('idTin'), at: Date.now() }); }
     if (ok) {
       const was = old ? payRule(old) : '', now = payRule({ ...old, ...data });
       logAct('staff', !old ? `Added ${name} (${now})` : was !== now ? `Changed ${name}'s pay: ${was} → ${now}` : (old.lateFine ?? '') !== (data.lateFine ?? '') ? `Changed ${name}'s late deduction to ${money(lateRateOf(data))} per 15 min` : `Edited ${name}`);
@@ -198,6 +200,12 @@ Object.assign(FORM, {
     const hours = [0, 1, 2, 3, 4, 5, 6].map(d => ({ d, open: String(fd.get('open-' + d) || '09:00'), close: String(fd.get('close-' + d) || '20:00'), closed: fd.has('closed-' + d) }));
     if (hours.some(h => !h.closed && toMin(h.close) <= toMin(h.open))) { toast('Closing time must be after opening time.', 'bad'); return; }
     if (await saveInfo({ hours })) { logAct('price', 'Changed the opening hours'); toast('Hours saved'); }
+  },
+  async payHoliday(f) { // Payroll → Holidays for pay
+    const fd = new FormData(f), date = String(fd.get('date') || ''), type = ['regular', 'special', 'none'].includes(fd.get('type')) ? String(fd.get('type')) : 'regular', label = String(fd.get('label') || '').trim().slice(0, 40);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Pick the date.', 'bad'); return; }
+    const holidays = { ...(pol().holidays || {}), [date]: { type, label } };
+    if (await saveInfo({ policy: { ...(info().policy || {}), holidays } })) { logAct('money', `Set ${date}${label ? ` (${label})` : ''} as ${type === 'none' ? 'not a holiday' : type === 'regular' ? 'a regular holiday' : 'a special non-working day'} for pay`); toast('Saved'); f.reset(); }
   },
   async special(f) { // holiday hours
     const fd = new FormData(f), date = String(fd.get('date') || ''), closed = fd.has('closed'), open = String(fd.get('open') || ''), close = String(fd.get('close') || ''), label = String(fd.get('label') || '').trim().slice(0, 40);

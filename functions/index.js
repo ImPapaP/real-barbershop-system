@@ -747,20 +747,32 @@ export const getReceipt = onCall(async req => {
 // After every checkout: text the client a short receipt and email the full one (when we have their email).
 export const sendReceipt = onDocumentCreated({ document: 'sales/{id}', secrets: NOTIFY_SECRETS }, async event => {
   const s = event.data && event.data.data(); if (!s || !s.rtoken) return;
+  await deliverReceipt(event.params.id, s, event.data.ref, false);
+});
+// After a sale is fixed (Fix this sale): send the corrected receipt the same way
+export const resendReceipt = onCall({ secrets: NOTIFY_SECRETS }, async req => {
+  if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Only the shop can do this.');
+  const id = String(req.data && req.data.id || ''); if (!id || id.includes('/')) throw new HttpsError('invalid-argument', 'Which sale?');
+  const ref = db.doc(`sales/${id}`), snap = await ref.get(); if (!snap.exists) throw new HttpsError('not-found', 'Sale not found.');
+  let s = snap.data(); if (!s.rtoken) { s = { ...s, rtoken: crypto.randomBytes(16).toString('hex') }; await ref.update({ rtoken: s.rtoken }); }
+  return deliverReceipt(id, s, ref, true);
+});
+async function deliverReceipt(id, s, ref, corrected) {
   const info = await loadInfo(), pol = policyOf(info);
-  if (pol.receipts === false) return;
+  if (pol.receipts === false) return { off: true };
   let email = validEmail(s.email) ? String(s.email).trim() : '';
   if (!email && s.apptId) { const a = await apptRef(s.apptId).get(); email = a.exists ? a.data().email || '' : ''; }
   if (!email && s.customerId) { const c = await db.doc(`customers/${s.customerId}`).get(); email = c.exists ? c.data().email || '' : ''; }
-  if (!s.phone && !email) return;
-  const r = await receiptFor(event.params.id, s, info), link = receiptLink(event.params.id, s.rtoken);
+  if (!s.phone && !email) return { none: true };
+  const r = await receiptFor(id, s, info), link = receiptLink(id, s.rtoken);
   const smsCfg = { apiKey: SEMAPHORE_API_KEY.value(), sender: SMS_SENDER_NAME.value() };
   const mailCfg = { user: SHOP_EMAIL.value(), pass: GMAIL_APP_PASSWORD.value(), fromName: (info.shop && info.shop.name) || 'Barbershop' };
   const out = {};
-  if (s.phone && pol.receiptTexts !== false) out.sms = await sendSms(smsCfg, normalizePhone(s.phone) || s.phone, receiptSms(r, info));
-  if (email) out.email = await sendEmail(mailCfg, email, receiptEmail(r, info, link));
-  await event.data.ref.update({ receiptSent: { at: Date.now(), ...out } }).catch(() => {});
-});
+  if (s.phone && pol.receiptTexts !== false) out.sms = await sendSms(smsCfg, normalizePhone(s.phone) || s.phone, (corrected ? 'CORRECTED ' : '') + receiptSms(r, info));
+  if (email) { const m = receiptEmail(r, info, link); out.email = await sendEmail(mailCfg, email, corrected ? { ...m, subject: 'Corrected: ' + m.subject } : m); }
+  await ref.update({ receiptSent: { at: Date.now(), ...out, ...(corrected ? { corrected: true } : {}) } }).catch(() => {});
+  return { ...out, to: { phone: s.phone || '', email } };
+}
 
 // The receipt modal's "Email receipt": send (or send again) a sale's receipt to any address the client gives
 export const emailReceipt = onCall({ secrets: NOTIFY_SECRETS }, async req => {
@@ -909,7 +921,7 @@ export const syncFacebookPhotos = onSchedule({ schedule: 'every 3 hours', timeZo
 // =============== weekly backup ===============
 // Every Sunday at 3 AM: all the shop's records (no photos) as one JSON file in Cloud Storage, backups/YYYY-MM-DD.json.
 // The last 12 are kept. Download them in the Firebase console → Storage → backups.
-const BACKUP_COLS = ['staff', 'appointments', 'sales', 'expenses', 'customers', 'inventory', 'payouts', 'waitlist', 'attendance', 'promos', 'closings', 'leaves', 'timeclock', 'activity', 'payslips', 'advances', 'suppliers', 'orders', 'paylocks', 'shiftChanges', 'expenseRequests', 'held', 'training'];
+const BACKUP_COLS = ['staff', 'appointments', 'sales', 'expenses', 'customers', 'inventory', 'payouts', 'waitlist', 'attendance', 'promos', 'closings', 'leaves', 'timeclock', 'activity', 'payslips', 'advances', 'suppliers', 'orders', 'paylocks', 'shiftChanges', 'expenseRequests', 'held', 'training', 'saleEdits', 'staffPrivate'];
 export const weeklyBackup = onSchedule({ schedule: '0 3 * * 0', timeZone: 'Asia/Manila', timeoutSeconds: 540, memory: '512MiB' }, async () => {
   const out = { at: new Date().toISOString(), info: (await db.doc('public/info').get()).data() || null };
   for (const c of BACKUP_COLS) out[c] = (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));

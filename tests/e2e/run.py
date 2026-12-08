@@ -116,14 +116,16 @@ async def coupon_used_at_checkout(c):
 @t
 async def payslips_add_up(c):
     pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers'); await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1500)
-    gov = await pg.locator('.tbl thead th:has-text("Gov")').count() > 0  # SSS, PhilHealth, Pag-IBIG column when anyone has them
+    head = await pg.evaluate("""() => [...document.querySelector('.tbl').tHead.rows[0].cells].map(th => th.innerText.trim().toLowerCase())""")
     rows = await pg.evaluate("""() => [...document.querySelector('.tbl').tBodies[0].rows].map(tr => [...tr.cells].map(td => td.innerText.trim())).filter(r => r.length >= 10)""")
     check(len(rows) > 2, 'no payslips')
     n = lambda v: 0 if v in ('', '—') else float(re.sub(r'[^\d.]', '', v.split('\n')[0]) or 0) * (-1 if v.strip().startswith(('−', '-')) else 1)
-    for r in rows:  # Name, Days, Base, Commission(+DP), Tips, Leave, Late, Vale, [Gov't], Net
-        dp = re.search(r'\+ ₱([\d,.]+) kept DP', r[3]); dpv = float(dp.group(1).replace(',', '')) if dp else 0
-        gross = n(r[2]) + n(r[3]) + dpv + n(r[4]); net = gross + n(r[6]) + n(r[7]) + (n(r[8]) if gov else 0)
-        check(abs(net - n(r[9 if gov else 8])) < 1.01, f'payslip for {r[0].splitlines()[0]} does not add up: {r}')
+    col = lambda r, name: r[head.index(name)] if name in head else ''
+    for r in rows:  # earnings (+ kept DP) and deductions by column name; the net must match
+        dp = re.search(r'\+ ₱([\d,.]+) kept DP', col(r, 'commission')); dpv = float(dp.group(1).replace(',', '')) if dp else 0
+        gross = n(col(r, 'base pay')) + n(col(r, 'commission')) + dpv + n(col(r, 'tips')) + n(col(r, 'holiday & ot'))
+        net = gross + n(col(r, 'late')) + n(col(r, 'vale')) + n(col(r, 'gov’t')) + n(col(r, 'tax'))
+        check(abs(net - n(col(r, 'net pay'))) < 1.01, f'payslip for {r[0].splitlines()[0]} does not add up: {list(zip(head, r))}')
 
 @t
 async def owner_two_step(c):
@@ -344,7 +346,7 @@ async def contributions_and_payroll_lock(c):
     check(await pg.locator('h2:has-text("Contributions to remit")').count() == 1, 'contributions panel')
     await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(200); await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(2500)
     slips = await store_get(pg, 'payslips/'); lyn = [x for x in slips if x['staffId'] == 'lyndon'][0]
-    check(lyn['gov']['ee'] > 0 and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'])) < 0.02, 'contributions come off the net pay')
+    check(lyn['gov']['ee'] > 0 and lyn.get('wtax', 0) > 0 and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'] - lyn.get('wtax', 0))) < 0.02, 'contributions and withholding tax come off the net pay')
     await pg.click('[data-act=payLock]'); await pg.wait_for_timeout(700)
     check(await pg.locator('.lock-banner').count() == 1, 'payroll locked')
     cut = (await store_get(pg, 'paylocks/'))[0]['_id']; d = cut[:8] + ('05' if cut.endswith('-1') else '20')
@@ -407,6 +409,27 @@ async def supplies_fix_sale_and_access(c):
     check(await p3.locator('.locked-page').count() == 0 and await p3.locator('[data-act=stockView]').count() >= 3, 'extra access opens Inventory for her')
     await p3.goto(D + '#checkout'); await p3.wait_for_timeout(700); await p3.click('[data-act=posAdd][data-ref=h9]'); await p3.select_option('#pos-barber', 'reymart'); await p3.click('[data-act=posDisc][data-v=sc]'); await p3.click('[data-act=posComplete]'); await p3.wait_for_timeout(500)
     check(await p3.locator('form[data-form=pin]').count() == 1, 'a discount over her limit needs the owner')
+
+@t
+async def day_off_conflicts_partial_delivery_13th(c):
+    pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers')
+    appts = [a for a in await store_get(pg, 'appointments/') if a.get('status') == 'booked' and a.get('barberId') and a.get('source') != 'walk-in' and a['date'] >= __import__('datetime').date.today().isoformat()]
+    a = sorted(appts, key=lambda x: x['date'])[0]
+    await store_edit(pg, f"m.set('leaves/lv_t', {{ staffId: '{a['barberId']}', from: '{a['date']}', to: '{a['date']}', paid: true, note: 'test' }})")
+    await pg.goto(D + '#schedule'); await pg.wait_for_timeout(1000)
+    check(await pg.locator('h2:has-text("Bookings on a day off")').count() == 1, 'a booking on a leave day is flagged')
+    await pg.goto(D + '#stock'); await pg.wait_for_timeout(800)
+    await pg.locator('.order-banner [data-act=poNew]').first.click(); await pg.wait_for_timeout(400)
+    await pg.locator('#po-q0').fill('10'); await pg.click('button[type=submit][value=send]'); await pg.wait_for_timeout(700)
+    await pg.locator('[data-act=poSend]').first.click(); await pg.wait_for_timeout(600)
+    await pg.click('[data-act=poReceive]'); await pg.wait_for_timeout(300); await pg.fill('#rc-q0', '6')
+    await pg.click('form[data-form=poReceive] button[type=submit]'); await pg.wait_for_timeout(1000)
+    orders = await store_get(pg, 'orders/'); rest = [o for o in orders if o.get('parentId')]
+    check(len(rest) == 1 and rest[0]['items'][0]['qty'] == 4 and rest[0]['status'] == 'confirmed', f'the 4 that didn’t arrive stay on order: {rest}')
+    await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
+    check(await pg.locator('h2:has-text("13th month pay")').count() == 1 and await pg.locator('h2:has-text("Holidays for pay")').count() == 1, 'payroll shows the 13th month and holidays')
+    await pg.locator('[data-act=pay13]').first.click(); await pg.wait_for_timeout(700)
+    check(any(p.get('bonus13') for p in await store_get(pg, 'payouts/')), '13th month marked paid')
 
 async def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ''

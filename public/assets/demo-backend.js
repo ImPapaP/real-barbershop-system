@@ -8,7 +8,7 @@ import {
 
 // The saved demo is keyed by a fingerprint of the starter data, so changing the menu or team
 // (or a browser briefly mixing old and new files) never leaves stale sample data behind.
-const SEED_REV = 40; // bump when seed() itself changes
+const SEED_REV = 41; // bump when seed() itself changes
 const fingerprint = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const KEY = `rb-demo-${SEED_REV}-${fingerprint(JSON.stringify([STARTER, STARTER_STAFF]))}`, USER_KEY = 'rb-demo-user';
 try { Object.keys(localStorage).filter(k => k.startsWith('rb-demo-') && k !== KEY && k !== USER_KEY).forEach(k => localStorage.removeItem(k)); } catch (_) {}
@@ -46,7 +46,7 @@ function seed() {
   Object.entries(LOGINS).forEach(([id, [uid, role]]) => m.set('admins/' + uid, { role, staffId: id, name: STARTER_STAFF.find(b => b.id === id).name, email: `${id}@demo.realbarbers` }));
   STARTER_STAFF.forEach(({ id, ...b }) => { const L = LOGINS[id], a = L ? { login: { uid: L[0], email: `${id}@demo.realbarbers`, role: L[1] } } : {}; m.set('staff/' + id, { ...b, since: day(-65), ...a }); });
   STARTER_STAFF.forEach(({ id }) => { m.set('clockPins/' + id, { pin: '2468', fails: 0, lockUntil: 0 }); const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, clockPin: true }); }); // demo time clock PIN for everyone: 2468
-  ['alex', 'airyl', 'lyndon', 'mac'].forEach(id => { const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, gov: true, ...(id === 'mac' ? { govBasis: 15000 } : {}) }); }); // sample: SSS, PhilHealth, Pag-IBIG
+  ['alex', 'airyl', 'lyndon', 'mac'].forEach(id => { const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, gov: true, ...(id === 'mac' ? { govBasis: 15000 } : {}), ...(id === 'lyndon' || id === 'alex' ? { wtax: true } : {}), ...(id === 'alex' ? { no13: true } : {}) }); }); // sample: SSS, PhilHealth, Pag-IBIG, withholding tax
   m.set('private/pin', { pin: '1234' }); // demo only: the real PIN is stored hashed by the server
   m.set('private/clock', { key: 'demo-clock' });
   // a few sample activity-log entries (the real log fills itself as people use the dashboard)
@@ -510,6 +510,11 @@ const FUNCS = {
     if (!to) fail('failed-precondition', via === 'sms' ? 'Add the supplier’s mobile number first.' : 'Add the supplier’s email first (Inventory → Suppliers → Edit).');
     store.set('orders/' + d.id, { ...o, status: ['draft', 'sent'].includes(o.status) ? 'sent' : o.status, sentAt: Date.now(), sentVia: via, history: [...(o.history || []), { at: Date.now(), s: 'sent', via, by: me.name || '' }] });
     actLog(u, 'stock', `Sent order ${o.no} to ${sup.name} by ${via === 'sms' ? 'text' : 'email'}`); changed(); return { ok: true, demo: true, to };
+  },
+  resendReceipt(d, u) {
+    const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the shop can do this.');
+    const s = store.get('sales/' + String(d.id || '')); if (!s) fail('not-found', 'Sale not found.');
+    return { demo: true, to: { phone: s.phone || '', email: s.email || '' } };
   },
   emailReceipt(d, u) {
     const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the shop can do this.');

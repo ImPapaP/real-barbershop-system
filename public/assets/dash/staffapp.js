@@ -1,11 +1,11 @@
 // Dashboard · Time clock, My day / My pay, closing the day, owner PIN and sign-in settings.
-import { guardLock } from './payroll.js';
+import { guardLock, otMinsOf } from './payroll.js';
 import { clockPinForm, myRequestsPanel } from './teamx.js';
 import { ACCESS, CLOCK_START, esc, fmtTime, lateFine, lateRateOf, pad, shiftStartOf, startMs, sum , PERMS } from '../shared.js';
 import { call, db, demo, login } from '../fb.js';
 import { qrSvg } from '../qr.js';
 import { ACT, APPT, CHG, FORM, METHODS, S, TAB_VIEWS } from './state.js';
-import { $, activeStaff, addDays, apptsOn, armed, av, chip, del, field, fmtDate, icon, info, inR, kpi, leaveOn, mark, money, num, opt, pageHead, paidIn, payExample, payFor, payIndex, payRule, periodRange, pol, put, rangeLabel, refChip, render, round2, schedule, services, short, shortDate, staffAll, staffById, staffName, summary, svcNames, toast, today } from './core.js';
+import { $, activeStaff, addDays, apptsOn, armed, av, chip, del, field, fmtDate, icon, info, inR, kpi, leaveOn, mark, money, num, opt, pageHead, paidIn, payExample, payFor, payIndex, payRule, periodRange, pol, put, rangeLabel, refChip, render, round2, schedule, services, short, shortDate, staffAll, staffById, staffName, summary, svcNames, toast, today , patch } from './core.js';
 import { owedFor, periodBar } from './money.js';
 import { MODAL, closeModal, mFoot, modalErr, newToken, openModal, staffModal } from './modals.js';
 import { saveInfo } from './forms.js';
@@ -33,7 +33,7 @@ export function timePanel(list, r) {
     ${recs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Name</th><th>In</th><th>Out</th><th class="r">Hours</th><th>Late</th><th class="r">Deduction</th><th></th></tr></thead><tbody>${recs.map(t => { const b = staffById(t.staffId);
       return `<tr><td class="nowrap">${fmtDate(t.date)}</td><td><b>${esc(b ? b.name : 'Former staff')}</b></td><td class="nowrap tnum">${fmtTime(t.inHM)}${t.away ? ` ${chip({ kind: 'warn', icon: '!', label: `${t.inDist} m away` })}` : ''}</td><td class="nowrap tnum">${t.outHM ? fmtTime(t.outHM) : t.date < today() ? chip({ kind: 'warn', icon: '?', label: 'No time out' }) : '<span class="muted">—</span>'}</td>
         <td class="r">${hrs(hoursOf(t))}</td><td>${t.lateMin ? chip({ kind: t.waived ? 'mute' : 'bad', icon: '◷', label: `${t.lateMin} min` }) : '<span class="muted small">On time</span>'}</td><td class="r">${t.fine ? (t.waived ? `<s class="muted">${money(t.fine)}</s> <span class="muted small">excused</span>` : `<b>−${money(t.fine)}</b>`) : ''}</td>
-        <td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="editTime" data-id="${esc(t.id)}">Edit</button></div></td></tr>`; }).join('')}</tbody></table></div>`
+        <td><div class="acts">${otMinsOf(b, t) >= 30 ? `<button class="btn btn-sm${t.otOk ? '' : ' btn-primary'}" data-act="otToggle" data-id="${esc(t.id)}" aria-pressed="${!!t.otOk}" title="${Math.floor(otMinsOf(b, t) / 30) / 2} h past the shift end">${t.otOk ? '✓ OT ' : 'Approve OT '}${Math.floor(otMinsOf(b, t) / 30) / 2} h</button>` : ''}<button class="btn btn-sm btn-ghost" data-act="editTime" data-id="${esc(t.id)}">Edit</button></div></td></tr>`; }).join('')}</tbody></table></div>`
       : '<p class="empty">No times yet. Print the time clock QR and put it by the door. Staff scan it on their phone when they come in and when they leave.</p>'}
     <p class="muted small" style="margin-top:10px">Starts at ${fmtTime(pol().clockStart || CLOCK_START)}: one minute after is late. Each started 15 minutes late is taken off their pay (seniors ${money(50)}, juniors ${money(15)}; change it per person in Edit → Late deduction). Timing in also counts as a day in for daily pay. Excuse a late day with Edit.</p></section>`;
 }
@@ -214,6 +214,7 @@ Object.assign(ACT, {
   clockQr() { clockModal(); },
   printClock() { printClockPoster(); },
   async newClockKey(el) { if (!armed(el)) return; S.clockKey = newToken(); if (await put('private', 'clock', { key: S.clockKey, at: Date.now() })) { logAct('clock', 'Made a new time clock QR code (the old one stopped working)'); toast('New code made. Print the new poster.'); clockModal(); } },
+  async otToggle(el) { const t = S.timeclock.find(x => x.id === el.dataset.id); if (!t || guardLock(t.date, 'its time records')) return; if (await patch('timeclock', t.id, { otOk: !t.otOk, otBy: meName() })) logAct('clock', `${t.otOk ? 'Took back' : 'Approved'} overtime for ${staffName(t.staffId)} on ${fmtDate(t.date)}`); },
   newTime() { timeModal(null); },
   editTime(el) { const t = S.timeclock.find(x => x.id === el.dataset.id); if (t && !guardLock(t.date, 'its time records')) timeModal(t); },
   async delTime(el) { const t0 = S.timeclock.find(x => x.id === el.dataset.id); if (t0 && guardLock(t0.date, 'its time records')) return; if (!armed(el)) return; const t = S.timeclock.find(x => x.id === el.dataset.id); if (t && await del('timeclock', t.id)) { logAct('clock', `Deleted ${staffName(t.staffId)}'s time record for ${fmtDate(t.date)}`); closeModal(); toast('Time record deleted'); } },

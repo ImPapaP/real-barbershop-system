@@ -175,6 +175,7 @@ function receiveModal(o) {
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="r">Ordered</th><th class="r">Arrived</th><th class="r">Cost each</th></tr></thead><tbody>
       ${(o.items || []).map((l, i) => `<tr><td>${esc(l.name)}</td><td class="r">${esc(l.qty)}</td><td class="r"><label class="sr" for="rc-q${i}">Arrived: ${esc(l.name)}</label><input id="rc-q${i}" class="num-in" name="got_${i}" type="number" min="0" value="${esc(l.qty)}"></td><td class="r"><label class="sr" for="rc-c${i}">Cost each: ${esc(l.name)}</label><input id="rc-c${i}" class="num-in" name="cost_${i}" inputmode="decimal" value="${esc(l.cost || '')}"></td></tr>`).join('')}
     </tbody></table></div>
+    <label class="check"><input type="checkbox" name="keepRest" checked> If something is short, keep the rest on order (a follow-up order is made for what didn’t arrive)</label>
     <fieldset class="field"><legend>Payment</legend><div class="row"><label class="check"><input type="radio" name="pay" value="now" ${termsLabel((supById(o.supplierId) || {}).terms) === 'Cash on delivery' ? 'checked' : ''}> Paid now</label><label class="check"><input type="radio" name="pay" value="later" ${termsLabel((supById(o.supplierId) || {}).terms) === 'Cash on delivery' ? '' : 'checked'}> Pay later</label></div>
       ${field('Paid by', `<select id="rc-meth" name="method">${METHODS.map(m => opt(m, m, m === 'Cash')).join('')}</select>`, 'rc-meth')}<p class="hint">Paid now records a “Stock purchase” expense today. Pay later keeps it under “Received, not paid yet” until you record the payment.</p></fieldset>
     <p class="err" id="m-err" hidden></p><div class="modal-f"><button type="button" class="btn btn-ghost" data-act="closeModal">Cancel</button><button class="btn btn-primary" type="submit">Add to stock</button></div></form>`, true);
@@ -246,8 +247,15 @@ Object.assign(FORM, {
     const now = fd.get('pay') === 'now', method = String(fd.get('method') || 'Cash'), upd = { items, status: 'received', receivedAt: Date.now(), history: hist(o, 'received'), ...(now ? { paid: { status: 'paid', method, date: today() } } : {}) };
     if (!await patch('orders', o.id, upd)) return;
     if (now) await payExpense({ ...o, ...upd }, method, today());
-    logAct('stock', `Received order ${o.no}: ${items.filter(l => l.got).map(l => `${l.name} ×${l.got}`).join(', ')}${now ? ` · paid ${money(poGotTotal({ items }), 1)} ${method}` : ' · to pay later'}`);
-    closeModal(); toast(`${o.no} received. Stock updated.`);
+    // short delivery: what didn't arrive stays on order as a follow-up (PO-0007-B), already confirmed by the supplier
+    const rest = items.filter(l => l.got < l.qty).map(l => ({ itemId: l.itemId, name: l.name, unit: l.unit || '', sku: l.sku || '', qty: l.qty - l.got, cost: l.cost || 0 }));
+    let restNo = '';
+    if (rest.length && fd.has('keepRest')) {
+      const base = String(o.no).replace(/-[A-Z]$/, ''), used = new Set((S.orders || []).map(x => x.no)); let k = 66; while (used.has(`${base}-${String.fromCharCode(k)}`)) k++; restNo = `${base}-${String.fromCharCode(k)}`;
+      await put('orders', newId(), { no: restNo, supplierId: o.supplierId, date: today(), expected: o.expected && o.expected > today() ? o.expected : '', note: `What didn’t arrive with ${o.no}`, items: rest, status: 'confirmed', parentId: o.id, createdAt: Date.now(), paid: { status: 'unpaid' }, history: [{ at: Date.now(), s: 'confirmed', by: meName() }] });
+    }
+    logAct('stock', `Received order ${o.no}: ${items.filter(l => l.got).map(l => `${l.name} ×${l.got}`).join(', ')}${now ? ` · paid ${money(poGotTotal({ items }), 1)} ${method}` : ' · to pay later'}${restNo ? ` · ${rest.map(l => `${l.name} ×${l.qty}`).join(', ')} still to come (${restNo})` : ''}`);
+    closeModal(); toast(restNo ? `${o.no} received. The rest is on ${restNo}.` : `${o.no} received. Stock updated.`);
   },
   async poPay(f) {
     const o = (S.orders || []).find(x => x.id === f.dataset.id); if (!o) return; const fd = new FormData(f), method = String(fd.get('method') || 'Cash'), date = String(fd.get('date') || today());

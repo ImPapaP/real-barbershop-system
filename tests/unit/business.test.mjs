@@ -58,3 +58,23 @@ test('one-day schedule changes: extra day, day off and the new start time', () =
   assert.equal(worksOn(b, '2026-12-21'), false); // on leave
   assert.equal(shiftStartOf(b, {}, '2026-12-16'), '12:00');
 });
+import { wtaxSemi, holidayExtra, otPay, dailyOfMonthly, thirteenth } from '../../public/assets/dash/calc.js';
+import { holidayOf } from '../../public/assets/shared.js';
+test('withholding tax: the BIR semi-monthly table', () => {
+  assert.deepEqual([0, 10417, 16667, 20000, 33333, 50000, 90000].map(wtaxSemi), [0, 0, 937.5, 1604.1, 4270.7, 8437.45, 18770.8]);
+});
+test('holiday pay and overtime follow the DOLE rates', () => {
+  assert.equal(holidayExtra('regular', true, 700), 700); // worked: 200%, so +100%
+  assert.equal(holidayExtra('regular', false, 700), 700); // off but paid
+  assert.equal(holidayExtra('special', true, 700), 210); // worked: 130%
+  assert.equal(holidayExtra('special', false, 700), 0); // no work, no pay
+  assert.deepEqual(otPay(95, 800, 'normal'), { hours: 1.5, pay: 187.5 }); // half hours only, +25%
+  assert.deepEqual(otPay(60, 800, 'regular'), { hours: 1, pay: 260 }); // 200% × 130%
+  assert.equal(dailyOfMonthly(20000), 766.77);
+});
+test('13th month is a twelfth of the year’s basic pay; Christmas is a regular holiday', () => {
+  assert.equal(thirteenth(120000), 10000); assert.equal(thirteenth(-5), 0);
+  assert.deepEqual(holidayOf({}, '2026-12-25'), { type: 'regular', label: 'Christmas Day' });
+  assert.equal(holidayOf({ policy: { holidays: { '2026-12-25': { type: 'none' } } } }, '2026-12-25'), null);
+  assert.equal(holidayOf({}, '2026-12-26'), null);
+});

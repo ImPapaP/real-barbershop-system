@@ -82,6 +82,19 @@ window.addEventListener('hashchange', () => { if (!$('#modal').hidden) closeModa
 
 setInterval(() => { if (S.canAdmin && $('#modal').hidden && !document.activeElement.matches('input,select,textarea')) schedule(); }, 60000);
 
+// The person's own sign-in record, live: when the owner changes their access (role, extra access, discount limit)
+// it applies right away, without signing out.
+let meUnsub = null;
+function watchMe(uid) {
+  if (meUnsub) meUnsub();
+  meUnsub = db.doc(`admins/${uid}`).onSnapshot(a => {
+    if (!S.me || !a.exists) return;
+    const nx = { uid, ...a.data() }, key = x => JSON.stringify([x.role || 'owner', x.perms || [], x.discMax ?? null]);
+    if (key(nx) === key(S.me)) return;
+    const roleChanged = (nx.role || 'owner') !== (S.me.role || 'owner'); S.me = nx;
+    startWatches(); toast(roleChanged ? 'Your access was changed by the owner.' : 'The owner changed what you can open. It’s updated.'); render();
+  }, () => {});
+}
 render();
 {
   onAuth(async user => {
@@ -96,8 +109,8 @@ render();
       try { S.lockOn = myRole() === 'owner' && localStorage.getItem('rb-lock') === '1'; } catch (_) { S.lockOn = false; }
       S.elevUntil = 0; NAV.length = 0; trackNav();
       db.doc(`elevations/${user.uid}`).get().then(e => { if (e.exists) call('pinLock').catch(() => {}); }).catch(() => {}); // a reload locks owner pages again
-      if (S.canAdmin) { startWatches(); try { const k = 'rb-in-' + user.uid; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); logAct('signin', 'Signed in'); } } catch (_) {} }
-    } else { stopWatches(); S.me = null; }
+      if (S.canAdmin) { watchMe(user.uid); startWatches(); try { const k = 'rb-in-' + user.uid; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, '1'); logAct('signin', 'Signed in'); } } catch (_) {} }
+    } else { if (meUnsub) { meUnsub(); meUnsub = null; } stopWatches(); S.me = null; }
     S.ready = true; render();
   });
 }
