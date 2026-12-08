@@ -35,7 +35,7 @@ Object.assign(FORM, {
   },
   async closing(f) {
     const fd = new FormData(f), d = f.dataset.date, v = k => { const x = String(fd.get(k) || '').trim(); return x === '' ? null : round2(num(x)); };
-    const rec = { date: d, float: v('float') || 0, counted: v('counted'), note: String(fd.get('note') || '').trim(), at: Date.now(), by: meName() };
+    const prev = S.closings.find(x => x.id === d) || {}, rec = { date: d, float: v('float') || 0, counted: v('counted'), note: String(fd.get('note') || '').trim(), at: Date.now(), by: meName(), ...(prev.shifts ? { shifts: prev.shifts } : {}) }; // keep the day's shifts
     if (await put('closings', d, rec)) {
       toast('Cash count saved');
       setTimeout(() => { const D = dayData(d); logAct('close', `Cash count for ${fmtDate(d)}: ${rec.counted == null ? 'not counted' : `counted ${money(rec.counted)}, expected ${money(D.expected)}${D.diff ? ` (${D.diff > 0 ? 'extra' : 'short'} ${money(Math.abs(D.diff))})` : ' (matches)'}`}`); if (f.dataset.close && MODAL.cur) closeDayModal(d); }, 300);

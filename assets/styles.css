@@ -2255,3 +2255,9 @@ html.intro-on,html.intro-on body{overflow:hidden}
 :root[data-theme="dark"] .kiosk-msg.bad{background:#3b1414;color:#ffd0d0}
 .req-panel{border-color:#d9a400}
 .alert-req .alert-ic{background:#7c3aed;color:#fff}
+.shift-bar{flex-wrap:wrap}
+.shift-bar.on{background:var(--surface-2)}
+.shifts{display:grid;gap:8px;margin-bottom:14px}
+.imp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.imp-card{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.imp-prev{max-height:50vh;overflow:auto}
