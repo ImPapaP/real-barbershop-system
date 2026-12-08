@@ -8,7 +8,7 @@ import {
 
 // The saved demo is keyed by a fingerprint of the starter data, so changing the menu or team
 // (or a browser briefly mixing old and new files) never leaves stale sample data behind.
-const SEED_REV = 38; // bump when seed() itself changes
+const SEED_REV = 39; // bump when seed() itself changes
 const fingerprint = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const KEY = `rb-demo-${SEED_REV}-${fingerprint(JSON.stringify([STARTER, STARTER_STAFF]))}`, USER_KEY = 'rb-demo-user';
 try { Object.keys(localStorage).filter(k => k.startsWith('rb-demo-') && k !== KEY && k !== USER_KEY).forEach(k => localStorage.removeItem(k)); } catch (_) {}
@@ -93,7 +93,7 @@ function seed() {
       const pt = prod ? prod.price : 0;
       m.set(`sales/x${n++}`, { date: d, time: `${String(hourPick()).padStart(2, '0')}:${rnd() < 0.5 ? '00' : '30'}`, at: Date.now() + i * 864e5,
         customerId: ci >= 0 ? `c${ci}` : '', name: ci >= 0 ? names[ci] : 'Walk-in', barberId: b, lines, svcTotal: s.price, prodTotal: pt, discount: 0, tip,
-        total: s.price + pt + tip, depositCredit: dep, method: pick(['Cash', 'Cash', 'GCash', 'Maya']), rate: RATE[b], commission: COMM(b, s) });
+        total: s.price + pt + tip, depositCredit: dep, method: pick(['Cash', 'Cash', 'GCash', 'Maya']), rate: RATE[b], commission: COMM(b, s), ...(i > -45 && s.mins ? { chairMins: Math.max(10, s.mins + Math.round((rnd() - 0.35) * 22) + (b === 'rod' ? 9 : 0)), plannedMins: s.mins } : {}) });
       ((earned[b] = earned[b] || {})[i] = (earned[b][i] || 0) + COMM(b, s) + tip);
     }
     // nails (Luz and Liza: ₱500 a day or 40%) and braids (Airyl ₱700 + 70%, Lyndon) so the pay plans have something to show
@@ -118,12 +118,17 @@ function seed() {
   [[6, -29], [7, -31], [8, -33], [9, -36], [6, -60], [8, -64]].forEach(([ci, d], k) => m.set(`sales/r${k}`, { date: day(d), time: '15:00', at: Date.now() + d * 864e5, customerId: `c${ci}`, name: names[ci], barberId: 'lyndon',
     lines: [{ kind: 'service', ref: 'h1', name: 'Deluxe Haircut', price: 399, qty: 1 }], svcTotal: 399, prodTotal: 0, discount: 0, tip: 0, total: 399, depositCredit: 0, method: 'Cash', rate: 50, commission: 199 }));
   [['e1', day(-18), 'Rent', 'Shop rent', 25000, 'Bank transfer'], ['e2', day(-12), 'Electricity', 'Meralco bill', 6200, 'GCash'], ['e3', day(-9), 'Water', 'Water bill', 780, 'GCash'],
-   ['e4', day(-6), 'Supplies', 'Blades, neck strips, alcohol', 1450, 'Cash'], ['e5', day(-3), 'Stock purchase', 'Liquid Pomade ×12', 3000, 'Cash'], ['e6', day(-1), 'Payment fees', 'PayMongo fees', 380, 'Bank transfer']]
+   ['e4', day(-6), 'Supplies', 'Blades, neck strips, alcohol', 1450, 'Cash'], ['e5', day(-3), 'Stock purchase', 'Liquid Pomade ×12', 3000, 'Cash'], ['e6', day(-8), 'Equipment & furniture', 'New barber chair for chair 6', 18500, 'Bank transfer']]
     .forEach(([id, date, cat, desc, amount, method]) => m.set('expenses/' + id, { date, cat, desc, amount, method }));
   STARTER_PRODUCTS.forEach((p, i) => m.set('inventory/i' + (i + 1), { name: p.name, cat: 'Retail', stock: [3, 12, 7][i], reorder: 4, cost: 0, price: p.price || 0, unit: p.unit, log: [],
     web: true, webDesc: `${p.size} · ${p.desc}`, webTag: p.tag, photo: p.photo }));
   [['i4', 'Razor blades (100 pcs)', 'Supply', 1, 2, 450, 0, 'boxes'], ['i5', 'Neck strips', 'Supply', 14, 5, 60, 0, 'rolls'], ['i6', 'Aloe vera gel', 'Supply', 4, 2, 180, 0, 'tubs']]
-    .forEach(([id, name, cat, stock, reorder, cost, price, unit]) => m.set('inventory/' + id, { name, cat, stock, reorder, cost, price, unit, log: [] }));
+    .forEach(([id, name, cat, stock, reorder, cost, price, unit]) => m.set('inventory/' + id, { name, cat, stock, reorder, cost, price, unit, log: [], supplierId: 'sup1', orderQty: { i4: 3, i5: 10, i6: 4 }[id] }));
+  // suppliers (sample) and a past purchase order
+  m.set('suppliers/sup1', { name: 'Barber Supply PH (sample)', contact: 'Ms. Joy Santos', phone: '0917 555 0101', email: 'orders@barbersupply.example', messenger: 'facebook.com/barbersupplyph', viber: '', address: 'Unit 4, Ortigas Ave. Extension, Cainta, Rizal', terms: 'cod', leadDays: 2, notes: 'Free delivery in Antipolo for orders over ₱2,000', createdAt: Date.now() - 90 * 864e5 });
+  m.set('suppliers/sup2', { name: 'R3AL Products (sample)', contact: 'Production team', phone: '0918 555 0202', email: 'products@r3al.example', messenger: '', viber: '0918 555 0202', address: 'Antipolo City, Rizal', terms: '15', leadDays: 5, notes: 'The shop’s own pomade and spray', createdAt: Date.now() - 90 * 864e5 });
+  ['i1', 'i2', 'i3'].forEach(id => { const it = m.get('inventory/' + id); if (it) m.set('inventory/' + id, { ...it, supplierId: 'sup2', orderQty: 12, cost: Math.round((it.price || 300) * 0.45) }); });
+  m.set('orders/po1', { no: 'PO-0001', supplierId: 'sup1', date: day(-20), expected: day(-18), note: '', items: [{ itemId: 'i4', name: 'Razor blades (100 pcs)', unit: 'boxes', qty: 3, cost: 450, got: 3 }, { itemId: 'i6', name: 'Aloe vera gel', unit: 'tubs', qty: 4, cost: 180, got: 4 }], status: 'received', createdAt: Date.now() - 20 * 864e5, sentAt: Date.now() - 20 * 864e5, sentVia: 'email', receivedAt: Date.now() - 18 * 864e5, paid: { status: 'paid', method: 'Cash', date: day(-18) }, history: [{ at: Date.now() - 20 * 864e5, s: 'sent', via: 'email', by: 'Alex' }, { at: Date.now() - 18 * 864e5, s: 'received', by: 'Alex' }] });
   const appts = [
     [day(0), '10:00', 'reymart', ['h1'], 'online', 'booked', 0], [day(0), '11:00', 'lyndon', ['p1'], 'online', 'booked', 1],
     [day(0), '13:00', 'dave', ['f2', 'f3'], 'online', 'booked', 7], [day(0), '15:00', 'rod', ['h1', 'h5'], 'phone', 'booked', 5],
@@ -185,6 +190,9 @@ function seed() {
     deposit: { amount: 200, status: 'paid', method: 'gcash' }, rating: { stars: 5, text: 'Sobrang linis ng fade, and Lyndon took his time. Babalik ako!', at: Date.now() - 864e5 }, createdAt: Date.now() - 3 * 864e5 });
   m.set('waitlist/wl1', { name: 'Kevin Ramos', phone: '09170000105', phoneKey: '09170000105', email: '', date: day(1), window: 'morning', barberId: 'reymart', serviceIds: ['h1'], status: 'waiting', createdAt: Date.now() - 3600e3 });
   m.set('appointments/w1', { date: day(0), time: '09:40', source: 'walk-in', status: 'waiting', name: 'Walk-in', queueNo: 1, serviceIds: ['h1'], barberId: '', createdAt: Date.now() - 12 * 60000 });
+  // someone in the chair now (the service timer), and a held checkout ticket
+  m.set('appointments/w0', { date: day(0), time: '09:10', source: 'walk-in', status: 'inchair', name: 'Mark Villanueva', queueNo: 0, serviceIds: ['h1'], mins: 60, barberId: 'lyndon', startedAt: Date.now() - 38 * 60000, createdAt: Date.now() - 45 * 60000 });
+  m.set('held/hd1', { at: Date.now() - 6 * 60000, by: 'demo-airyl', byName: 'Airyl', name: 'Jerome Reyes', total: 449, pos: { lines: [{ kind: 'service', ref: 'h9', name: 'Regular Haircut', price: 249, qty: 1 }, { kind: 'service', ref: 'h6', name: 'Beard Shave with Cream', price: 200, qty: 1 }], name: 'Jerome Reyes', phone: '09170000104', barberId: 'reymart', discount: '', discountNote: '', tip: '', method: 'Cash', cash: '', splitCash: '', split2: 'GCash', apptId: '', deposit: 0, depositMethod: '', pick: 'services', save: true, email: '', vatExempt: false } });
   { const a = m.get('appointments/a5'); if (a) m.set('appointments/a5', { ...a, late: { mins: 10, at: Date.now() - 5 * 60000 } }); }
   store = m;
   for (const k of [...m.keys()]) if (k.startsWith('appointments/')) syncSlots(k.split('/')[1]);
@@ -444,6 +452,21 @@ const FUNCS = {
     if (now - cur.in < 2 * 60e3) fail('failed-precondition', `You timed in at ${cur.inHM}. Scan again when you leave.`);
     const rec = { ...cur, out: now, outHM: time }; store.set(k, rec); actLog(u, 'clock', `${b.name} timed out at ${time}`); changed(); return { action: 'out', name: b.name, rec };
   },
+  sendPurchaseOrder(d, u) {
+    const me = adminDoc(u); if (!me || !isBossNow(u)) fail('permission-denied', 'Only the owner can send orders.');
+    const o = store.get('orders/' + String(d.id || '')); if (!o) fail('not-found', 'Order not found.');
+    const sup = store.get('suppliers/' + (o.supplierId || '')); if (!sup) fail('failed-precondition', 'Choose a supplier for this order first.');
+    const via = d.via === 'sms' ? 'sms' : 'email', to = via === 'sms' ? sup.phone : sup.email;
+    if (!to) fail('failed-precondition', via === 'sms' ? 'Add the supplier’s mobile number first.' : 'Add the supplier’s email first (Inventory → Suppliers → Edit).');
+    store.set('orders/' + d.id, { ...o, status: ['draft', 'sent'].includes(o.status) ? 'sent' : o.status, sentAt: Date.now(), sentVia: via, history: [...(o.history || []), { at: Date.now(), s: 'sent', via, by: me.name || '' }] });
+    actLog(u, 'stock', `Sent order ${o.no} to ${sup.name} by ${via === 'sms' ? 'text' : 'email'}`); changed(); return { ok: true, demo: true, to };
+  },
+  emailReceipt(d, u) {
+    const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the shop can do this.');
+    const s = store.get('sales/' + String(d.id || '')); if (!s) fail('not-found', 'Sale not found.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.email || ''))) fail('invalid-argument', 'Check the email address.');
+    store.set('sales/' + d.id, { ...s, email: d.email }); actLog(u, 'sale', `Emailed the receipt for ${s.name || 'a walk-in'} to ${d.email}`); changed(); return { ok: true, demo: true };
+  },
   sendDaySummary(d, u) {
     const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the shop can do this.');
     const to = String((info().shop || {}).ownerPhone || '').replace(/\D/g, ''); if (!to) fail('failed-precondition', 'Add the owner’s mobile number in Shop setup → End-of-day summary.');
@@ -540,7 +563,7 @@ const FUNCS = {
     return { id: d.id, date: s.date, time: s.time, name: s.name && s.name !== 'Walk-in' ? s.name : '', barberName: (I.barbers.find(b => b.id === s.barberId) || {}).name || '',
       lines: (s.lines || []).map(l => ({ name: l.name, qty: Number(l.qty) || 1, price: Number(l.price) || 0 })), discount: s.discount || 0, discountNote: s.discountNote || '', tip: s.tip || 0, total: s.total || 0,
       depositCredit: s.depositCredit || 0, paidAtShop: Math.max(0, (s.total || 0) - (s.depositCredit || 0)), method: Array.isArray(s.split) && s.split.length ? s.split.map(x => `${x.m} ₱${(Math.round((Number(x.amt) || 0) * 100) / 100).toLocaleString('en-PH')}`).join(' + ') : (s.method || ''), cash: s.cash || 0,
-      orNo: s.orNo || '', shop: { name: sh.name || '', wordmark: sh.wordmark || '', address: sh.address || '', phone: sh.phone || '', tagline: sh.tagline || '', tin: sh.tin || '', birPermit: sh.birPermit || '' }, loyalty: s.customerId ? loyaltyOf(I, visits) : null };
+      surcharge: s.surcharge || 0, tax: s.tax || null, orNo: s.orNo || '', shop: { name: sh.name || '', wordmark: sh.wordmark || '', address: sh.address || '', phone: sh.phone || '', tagline: sh.tagline || '', tin: sh.tin || '', birPermit: sh.birPermit || '' }, loyalty: s.customerId ? loyaltyOf(I, visits) : null };
   },
   rateVisit(d) {
     const a = byToken(d);

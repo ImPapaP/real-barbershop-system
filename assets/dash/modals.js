@@ -1,5 +1,5 @@
 // Dashboard · Pop-up forms (modals).
-import { bdayDays, DAYS, esc, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES } from '../shared.js';
+import { bdayDays, DAYS, esc, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
 import { db, demo } from '../fb.js';
 import { APPT, EXP_CATS, METHODS, S, STATUS_CHOICES } from './state.js';
 import { $, activeServices, bdayField, bdayPromoText, bdayWhen, cur, custById, custOf, custStats, field, fmtDate, icon, info, kpi, loyaltyN, loyaltyNow, mark, methodName, money, normPhone, num, opt, paidIn, payExample, payLabel, payRule, payType, pol, services, serviceStaff, shortDate, staffName, today, usualBarber, ymd } from './core.js';
@@ -83,6 +83,7 @@ export function expenseModal(e) {
   openModal(e ? 'Edit expense' : 'Add expense', `<form class="stack" data-form="expense" data-id="${esc(c.id || '')}">
     <div class="fgrid">${field('Date', `<input type="date" id="m-edate" name="date" value="${esc(c.date)}" required>`, 'm-edate')}${field('Category', `<select id="m-ecat" name="cat">${EXP_CATS.map(x => opt(x, x, x === c.cat)).join('')}</select>`, 'm-ecat')}</div>
     ${field('Description', `<input id="m-edesc" name="desc" value="${esc(c.desc || '')}" placeholder="e.g. Meralco bill, October">`, 'm-edesc')}
+    <fieldset class="field"><legend>Type</legend><div class="row"><label class="check"><input type="radio" name="kind" value="" ${!c.kind ? 'checked' : ''}> From the category</label><label class="check"><input type="radio" name="kind" value="opex" ${c.kind === 'opex' ? 'checked' : ''}> Running cost (OpEx)</label><label class="check"><input type="radio" name="kind" value="capex" ${c.kind === 'capex' ? 'checked' : ''}> Equipment or improvement (CapEx)</label></div><p class="hint">CapEx is something that lasts years, like a barber chair, clippers for the shop or renovation. It isn’t counted in the month’s profit. Equipment &amp; furniture and Renovation are CapEx unless you choose otherwise.</p></fieldset>
     <div class="fgrid">${field('Amount (' + cur() + ')', `<input id="m-eamt" name="amount" inputmode="decimal" value="${esc(c.amount || '')}" required>`, 'm-eamt')}${field('Paid by', `<select id="m-emeth" name="method">${METHODS.map(x => opt(x, x, x === c.method)).join('')}</select>`, 'm-emeth')}</div>
     <p class="err" id="m-err" hidden></p>${mFoot(e ? 'Save changes' : 'Add expense')}</form>`);
 }
@@ -133,6 +134,8 @@ export function itemModal(i) {
     ${field('Item name', `<input id="m-iname" name="name" value="${esc(c.name || '')}" required>`, 'm-iname')}
     <div class="fgrid three">${field('Type', `<select id="m-icat" name="cat">${opt('Retail', 'Retail (sold to clients)', c.cat === 'Retail')}${opt('Supply', 'Shop supply', c.cat === 'Supply')}</select>`, 'm-icat')}${field('Unit', `<input id="m-iunit" name="unit" value="${esc(c.unit || '')}" placeholder="pcs, box, bottle">`, 'm-iunit')}${field('Reorder at', `<input id="m-ireo" name="reorder" type="number" min="0" value="${esc(c.reorder)}">`, 'm-ireo')}</div>
     <div class="fgrid three">${field('In stock', `<input id="m-istock" name="stock" type="number" value="${esc(c.stock)}">`, 'm-istock')}${field('Cost each (' + cur() + ')', `<input id="m-icost" name="cost" inputmode="decimal" value="${esc(c.cost || '')}">`, 'm-icost')}${field('Selling price (' + cur() + ')', `<input id="m-iprice" name="price" inputmode="decimal" value="${esc(c.price || '')}">`, 'm-iprice')}</div>
+    <div class="fgrid three">${field('Supplier', `<select id="m-isup" name="supplierId">${opt('', 'None', !c.supplierId)}${(S.suppliers || []).map(x => opt(x.id, x.name, x.id === c.supplierId)).join('')}</select>`, 'm-isup')}${field('Order this many at a time', `<input id="m-ioq" name="orderQty" type="number" min="0" value="${esc(c.orderQty || '')}" placeholder="e.g. 12">`, 'm-ioq')}${field('Supplier’s code (optional)', `<input id="m-isku" name="sku" value="${esc(c.sku || '')}" maxlength="40">`, 'm-isku')}</div>
+    ${!(S.suppliers || []).length ? '<p class="hint">Add your suppliers in Inventory → Suppliers, then pick one here so low stock can be ordered in one tap.</p>' : ''}
     <div class="web-only stack">
       <label class="row small"><input type="checkbox" name="web" ${c.web ? 'checked' : ''}> <b>Show on the website</b> under “Our products” (name, price, photo, in stock or not)</label>
       ${field('Short description for the website', `<textarea id="m-idesc" name="webDesc" rows="2" maxlength="160" placeholder="e.g. Matte finish, strong hold. Washes out easily.">${esc(c.webDesc || '')}</textarea>`, 'm-idesc')}
@@ -225,12 +228,15 @@ export function receiptModal(s, fresh) {
     ${(s.lines || []).map(l => `<div><span>${esc(l.name)}${l.qty > 1 ? ' ×' + l.qty : ''}</span><span>${money(l.price * l.qty, 1)}</span></div>`).join('')}<hr>
     ${s.discount ? `<div><span>Discount${s.discountNote ? ' (' + esc(s.discountNote) + ')' : ''}</span><span>${money(-s.discount, 1)}</span></div>` : ''}
     ${s.tip ? `<div><span>Tip</span><span>${money(s.tip, 1)}</span></div>` : ''}
+    ${s.surcharge ? `<div><span>Payment fee</span><span>${money(s.surcharge, 1)}</span></div>` : ''}
     <div style="font-weight:700;font-size:16px"><span>TOTAL</span><span>${money(s.total, 1)}</span></div>
+    ${taxRowsHTML(s.tax, n => money(n, 1))}
     ${s.depositCredit ? `<div><span>Deposit paid online</span><span>${money(-s.depositCredit, 1)}</span></div><div><span>Paid at shop (${esc(payLabel(s))})</span><span>${money(s.total - s.depositCredit, 1)}</span></div>` : `<div><span>Paid by</span><span>${esc(payLabel(s))}</span></div>`}
     ${s.cash ? `<div><span>Cash received</span><span>${money(s.cash, 1)}</span></div><div><span>Change</span><span>${money(s.cash - paidIn(s, 'Cash'), 1)}</span></div>` : ''}
     ${loyaltyLine(s)}
     <hr><div style="justify-content:center;flex-direction:column;align-items:center;text-align:center" class="muted">${esc(shop.tagline || 'Thank you!')}${shop.birPermit ? `<small>${esc(shop.birPermit)}</small>` : ''}</div>
-  </div>${receiptSend(s, fresh)}<div class="modal-f" style="margin-top:14px"><button type="button" class="btn btn-primary" data-act="closeModal">Done</button></div>`);
+    ${(info().shop || {}).taxType !== 'vat' && s.orNo ? '<div style="justify-content:center" class="muted small">Non-VAT registered</div>' : ''}
+  </div>${receiptSend(s, fresh)}${s.id ? `<form class="rc-email row" data-form="rcEmail" data-id="${esc(s.id)}"><label class="sr" for="rc-em">Email the receipt to</label><input id="rc-em" name="email" type="email" inputmode="email" value="${esc(s.email || '')}" placeholder="Email the receipt to…" required><button class="btn btn-sm" type="submit">Email receipt</button></form>` : ''}<div class="modal-f" style="margin-top:14px"><button type="button" class="btn btn-primary" data-act="closeModal">Done</button></div>`);
 }
 export function loyaltyLine(s) {
   const L = loyaltyNow(); if (!L || !s.customerId) return '';

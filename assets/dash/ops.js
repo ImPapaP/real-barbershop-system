@@ -1,14 +1,33 @@
 // Dashboard · Overview, Schedule (with the end-of-day check) and Checkout pages.
 import { bdayDays, cleanBday, DAYS, esc, fmtTime, lateLimit, loyaltyReward, loyaltyState, priceLabel, sum } from '../shared.js';
 import { APPT, METHODS, S } from './state.js';
-import { $, activeServices, activeStaff, addDays, ago, apptRow, apptsOn, assignSelect, av, barChart, bdayPromoText, bdayWhen, buckets, chip, cur, custStats, delta, depositChip, field, fmtDate, hbars, icon, info, isLateNow, kpi, leaveOn, loyaltyN, loyaltyNow, mark, matchCustomer, methodName, money, needsBarber, netOf, normPhone, nowHM, num, opt, pageHead, paidIn, parseYmd, payIndex, payLabel, periodRange, pol, proofsPanel, refChip, round2, schedule, services, serviceStaff, shortDate, staffById, staffName, summary, svcNames, today, visible } from './core.js';
+import { $, chairMins, plannedMins, activeServices, activeStaff, addDays, ago, apptRow, apptsOn, assignSelect, av, barChart, bdayPromoText, bdayWhen, buckets, chip, cur, custStats, delta, depositChip, field, fmtDate, hbars, icon, info, isLateNow, kpi, leaveOn, loyaltyN, loyaltyNow, mark, matchCustomer, methodName, money, needsBarber, netOf, normPhone, nowHM, num, opt, pageHead, paidIn, parseYmd, payIndex, payLabel, periodRange, pol, proofsPanel, refChip, round2, schedule, services, serviceStaff, shortDate, staffById, staffName, summary, svcNames, today, visible } from './core.js';
 import { isBoss } from './access.js';
 import { clockLine } from './staffapp.js';
 import { cpLabel, filterDD, liveCoupons } from './tables.js';
 import { riskOf } from './reports.js';
-import { posTotals, splitOf as splitCalc } from './calc.js';
+import { onOrder, orderPrompts } from './stockorders.js';
+import { feesOf, posTotals, splitOf as splitCalc, surchargeOf, vatOf } from './calc.js';
 export { posTotals };
 export const splitOf = (p, T) => splitCalc(p, T, n => money(n, 1));
+// Payment fees (Shop setup → Payments & tax) and VAT on a ticket. A method set to "client pays the fee" adds it to the bill.
+export const feeRates = () => pol().payFees || {};
+export const vatShop = () => (info().shop || {}).taxType === 'vat';
+export function extrasOf(p, T) {
+  const rates = feeRates(), sp = p.method === 'Split' ? splitOf(p, T) : null;
+  const base = sp ? (sp.ok ? [['Cash', sp.cash], [p.split2 || 'GCash', sp.rest]] : []) : [[p.method || 'Cash', T.collect]];
+  const parts = base.map(([m, amt]) => [m, round2(amt + surchargeOf([[m, amt]], rates))]);
+  const surcharge = round2(sum(parts, x => x[1]) - sum(base, x => x[1]));
+  const fees = feesOf(parts, rates), total = round2(T.total + surcharge), collect = round2(T.collect + surcharge);
+  const tax = vatShop() ? { type: 'vat', ...vatOf(total - T.tip, !!p.vatExempt) } : null;
+  return { parts, surcharge, fees, total, collect, tax, cash: sp ? (parts[0] || [0, 0])[1] : collect };
+}
+// Held tickets: park a sale, serve someone else, come back to it (held/, shared by every front-desk device)
+export function heldPanel() {
+  const list = [...(S.held || [])].sort((a, b) => (a.at || 0) - (b.at || 0));
+  if (!list.length) return '';
+  return `<section class="panel held-panel"><div class="panel-h"><h2>Held sales</h2><span class="muted small">${list.length} waiting to be finished</span></div><ul class="list">${list.map(h => `<li><span class="held-ic" aria-hidden="true">⏸</span><div class="grow"><b>${esc(h.name || 'Walk-in')}</b><div class="sub">${esc((h.pos.lines || []).map(l => l.qty > 1 ? `${l.name} ×${l.qty}` : l.name).join(', ') || 'No items yet')}${h.pos.barberId ? ' · ' + esc(staffName(h.pos.barberId)) : ''} · held ${ago(h.at)}${h.byName ? ' by ' + esc(h.byName) : ''}</div></div><b class="num">${money(h.total || 0, 1)}</b><button class="btn btn-sm btn-primary" data-act="posResume" data-id="${esc(h.id)}">Resume</button><button class="btn btn-sm btn-ghost" data-act="posHeldDel" data-id="${esc(h.id)}" aria-label="Delete held sale for ${esc(h.name || 'walk-in')}">Delete</button></li>`).join('')}</ul></section>`;
+}
 
 // ---------- tab: overview ----------
 export function vOverview() {
@@ -46,7 +65,8 @@ export function vOverview() {
         ${m.keptAmt ? `<div><span>Kept deposits</span><span>${money(m.keptAmt)}</span></div>` : ''}
         <div><span>Barbers’ daily pay</span><span>${money(-m.base)}</span></div>
         <div><span>Barber commissions</span><span>${money(-m.comm)}</span></div>
-        <div><span>Expenses</span><span>${money(-m.exp)}</span></div>
+        <div><span>Running costs</span><span>${money(-m.opex)}</span></div>
+        ${m.fees ? `<div><span>Payment fees</span><span>${money(-m.fees)}</span></div>` : ''}
         <div style="border-top:1px solid var(--line-2);padding-top:8px"><b>Net profit</b><b class="${m.profit >= 0 ? 'up' : 'down'}">${money(m.profit)}</b></div>
       </div></section>
     <section class="panel"><div class="panel-h"><h2>Barbers this week</h2></div>${hbars(byB)}</section>
@@ -55,7 +75,8 @@ export function vOverview() {
         ${issues.map(a => `<li><span class="grow"><b>${esc(a.name)}</b><span class="sub" style="display:block">${a.status === 'needs_attention' ? 'Paid deposit but the slot was taken. Call to rebook or refund.' : 'Booking overlaps another one'} · ${fmtDate(a.date)} ${fmtTime(a.time)}</span></span><button class="btn btn-sm" data-act="editAppt" data-id="${esc(a.id)}">Open</button></li>`).join('')}
         ${S.appointments.filter(a => needsBarber(a) && a.date >= today()).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)).slice(0, 5).map(a => `<li><span class="grow"><b>${esc(a.name)}</b><span class="sub" style="display:block">Booked “any barber” · ${fmtDate(a.date)} ${fmtTime(a.time)} · ${esc(svcNames(a.serviceIds, a.options))}</span></span>${assignSelect(a)}</li>`).join('')}
         ${lates.map(a => `<li><span class="grow"><b>${esc(a.name)}</b><span class="sub" style="display:block">Running ${a.late.mins} min late for ${fmtTime(a.time)} with ${esc(staffName(a.barberId))} · told us ${ago(a.late.at)}</span></span>${chip({ kind: 'warn', icon: '⏱', label: 'Late' })}</li>`).join('')}
-        ${low.slice(0, 4).map(i => `<li><span class="grow"><b>${esc(i.name)}</b><span class="sub" style="display:block">${i.stock} ${esc(i.unit || 'left')} · reorder at ${i.reorder}</span></span>${chip(i.stock <= 0 ? { kind: 'bad', icon: '✕', label: 'Out' } : { kind: 'warn', icon: '!', label: 'Low' })}</li>`).join('')}
+        ${orderPrompts(true)}
+        ${low.filter(i => onOrder(i.id)).slice(0, 4).map(i => `<li><span class="grow"><b>${esc(i.name)}</b><span class="sub" style="display:block">${i.stock} ${esc(i.unit || 'left')} · reorder at ${i.reorder}</span></span>${chip(i.stock <= 0 ? { kind: 'bad', icon: '✕', label: 'Out' } : { kind: 'warn', icon: '!', label: 'Low' })}</li>`).join('')}
         ${!issues.length && !low.length && !lates.length && !S.appointments.some(a => needsBarber(a) && a.date >= today()) ? '<li class="muted">All clear. No booking problems and nothing to restock.</li>' : ''}
       </ul></section>
   </div>`;
@@ -170,7 +191,7 @@ export function waitlistPanel(d) {
 }
 
 // ---------- tab: checkout ----------
-export function blankPos() { return { lines: [], name: '', phone: '', barberId: '', discount: '', discountNote: '', tip: '', method: 'Cash', cash: '', splitCash: '', split2: 'GCash', apptId: '', deposit: 0, depositMethod: '', pick: 'services', save: true }; }
+export function blankPos() { return { lines: [], name: '', phone: '', barberId: '', discount: '', discountNote: '', tip: '', method: 'Cash', cash: '', splitCash: '', split2: 'GCash', apptId: '', deposit: 0, depositMethod: '', pick: 'services', save: true, email: '', vatExempt: false }; }
 // Birthday within a week of today (the client's on file, or the one given on the booking): days away, or null
 export function posBday(p) {
   const appt = p.apptId ? S.appointments.find(a => a.id === p.apptId) : null, c = matchCustomer(p.name, p.phone);
@@ -188,9 +209,11 @@ export function vCheckout() {
   const appt = p.apptId ? S.appointments.find(a => a.id === p.apptId) : null;
   const recent = S.sales.filter(s => s.date === today()).sort((a, b) => (b.at || 0) - (a.at || 0));
   const needBarber = p.lines.some(l => l.kind === 'service') && !p.barberId;
-  const sp = splitOf(p, T), change = p.method === 'Cash' && num(p.cash) > 0 ? num(p.cash) - T.collect : p.method === 'Split' && num(p.cash) > 0 ? num(p.cash) - sp.cash : null;
+  const sp = splitOf(p, T), X = extrasOf(p, T), change = p.method === 'Cash' && num(p.cash) > 0 ? num(p.cash) - X.collect : p.method === 'Split' && num(p.cash) > 0 ? num(p.cash) - X.cash : null;
+  const inChair = appt && appt.status === 'inchair' && appt.startedAt ? chairMins(appt) : null;
   const groups = [...new Set(activeServices().map(s => s.cat || 'Services'))];
-  return `${pageHead(appt ? `For ${appt.name || 'walk-in'} · ${appt.source === 'walk-in' ? 'walk-in #' + (appt.queueNo || '') : fmtTime(appt.time)}` : 'Ring up a sale', 'Checkout', p.lines.length || p.name ? `<button class="btn" data-act="posClear">Clear ticket</button>` : '')}
+  return `${pageHead(appt ? `For ${appt.name || 'walk-in'} · ${appt.source === 'walk-in' ? 'walk-in #' + (appt.queueNo || '') : fmtTime(appt.time)}` : 'Ring up a sale', 'Checkout', p.lines.length || p.name ? `<button class="btn" data-act="posHold" title="Park this ticket and serve someone else">⏸ Hold</button><button class="btn" data-act="posClear">Clear ticket</button>` : '')}
+  ${heldPanel()}
   <div class="pos">
     <section class="panel">
       <div class="panel-h"><div class="seg" role="group" aria-label="Item type"><button type="button" data-act="posPick" data-v="services" aria-pressed="${p.pick === 'services'}">Services</button><button type="button" data-act="posPick" data-v="products" aria-pressed="${p.pick === 'products'}">Products</button></div><span class="muted small">Tap to add to the ticket</span></div>
@@ -205,6 +228,8 @@ export function vCheckout() {
           ${field('Client', `<input id="pos-name" data-bind="pos.name" data-live data-cust role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cust-pop" value="${esc(p.name)}" placeholder="Walk-in" autocomplete="off">`, 'pos-name')}
           ${field('Phone', `<input id="pos-phone" data-bind="pos.phone" data-live value="${esc(p.phone)}" inputmode="tel" placeholder="Optional">`, 'pos-phone')}
         </div>
+        ${field('Email for the receipt (optional)', `<input id="pos-email" data-bind="pos.email" data-live type="email" inputmode="email" autocomplete="off" value="${esc(p.email || '')}" placeholder="${esc((cust && cust.email) || 'name@email.com')}">`, 'pos-email')}
+        ${inChair != null ? `<p class="hint timer-hint">⏱ In the chair <b>${inChair} min</b> · planned ${plannedMins(appt)} min${inChair > plannedMins(appt) ? ` · <b>${inChair - plannedMins(appt)} min over</b>` : ''}</p>` : ''}
         ${p.servedLate ? `<p class="hint"><b>Served late.</b> More than ${lateLimit(appt || {}, pol())} minutes late for a senior barber: the client pays the full price, and the down payment isn’t taken off (it’s kept, half to the barber).</p>` : ''}
         ${p.lateFee ? `<p class="hint"><b>Late fee.</b> More than ${lateLimit(appt || {}, pol())} minutes late for a senior barber: the down payment is kept (half goes to the barber) and the client pays the full price of the service for the barber’s time.</p>` : ''}
         ${appt && appt.refPhoto ? `<button type="button" class="btn btn-sm" data-act="viewRef" data-id="${esc(appt.id)}" style="justify-self:start">See the cut they want (photo)</button>` : ''}
@@ -224,18 +249,21 @@ export function vCheckout() {
           ${T.prod ? `<div><span>Products</span><span>${money(T.prod, 1)}</span></div>` : ''}
           ${T.disc ? `<div><span>Discount</span><span>${money(-T.disc, 1)}</span></div>` : ''}
           ${T.tip ? `<div><span>Tip</span><span>${money(T.tip, 1)}</span></div>` : ''}
-          <div><b>Total</b><b>${money(T.total, 1)}</b></div>
+          ${X.surcharge ? `<div><span>${esc(X.parts.filter(([m]) => (feeRates()[m] || {}).client).map(([m]) => m).join(' + '))} fee</span><span>${money(X.surcharge, 1)}</span></div>` : ''}
+          <div><b>Total</b><b>${money(X.total, 1)}</b></div>
+          ${X.tax ? `<div class="muted small"><span>${X.tax.exempt ? 'VAT-exempt sale (senior / PWD)' : `VATable sales ${money(X.tax.vatable, 1)} · VAT 12%`}</span><span>${X.tax.exempt ? money(X.tax.exempt, 1) : money(X.tax.vat, 1)}</span></div>` : ''}
           ${T.deposit ? `<div><span>Deposit paid online (${esc(methodName(p.depositMethod))})</span><span>${money(-T.deposit, 1)}</span></div>` : ''}
-          <div class="grand"><span>${T.deposit ? 'Collect now' : 'Total'}</span><span>${money(T.collect, 1)}</span></div>
+          <div class="grand"><span>${T.deposit ? 'Collect now' : 'Total'}</span><span>${money(X.collect, 1)}</span></div>
+          ${X.fees.total && isBoss() ? `<div class="muted small"><span>Payment fee the shop pays</span><span>${money(X.fees.total, 1)}</span></div>` : ''}
         </div>
         <div class="seg" role="group" aria-label="Payment method">${[...METHODS, 'Split'].map(x => `<button type="button" data-act="posMethod" data-v="${esc(x)}" aria-pressed="${p.method === x}">${x === 'Split' ? 'Split bill' : esc(x)}</button>`).join('')}</div>
         ${p.method === 'Split' ? `<div class="split-pay"><div class="fgrid">${field('Cash part', `<input id="pos-scash" data-bind="pos.splitCash" data-live inputmode="decimal" value="${esc(p.splitCash)}" placeholder="0" aria-describedby="pos-split-hint">`, 'pos-scash')}${field('Rest paid by', `<select id="pos-s2" data-bind="pos.split2" data-live>${METHODS.filter(m => m !== 'Cash').map(m => opt(m, m, p.split2 === m)).join('')}</select>`, 'pos-s2')}</div>
-          <p class="hint" id="pos-split-hint" aria-live="polite">${sp.ok ? `Cash <b>${money(sp.cash, 1)}</b> + ${esc(p.split2)} <b>${money(sp.rest, 1)}</b> = ${money(T.collect, 1)}` : `<span class="err">${esc(sp.why)}</span>`}</p>
-          <div class="fgrid">${field('Cash received', `<input id="pos-cash" data-bind="pos.cash" data-live inputmode="decimal" value="${esc(p.cash)}" placeholder="${sp.cash || ''}">`, 'pos-cash')}<div class="field"><label>Change</label><p style="font:800 26px/1.4 var(--f-display)" class="${change != null && change < 0 ? 'down' : ''}">${change == null ? '—' : change < 0 ? 'Short ' + money(-change, 1) : money(change, 1)}</p></div></div></div>` : ''}
-        ${p.method === 'Cash' ? `<div class="fgrid">${field('Cash received', `<input id="pos-cash" data-bind="pos.cash" data-live inputmode="decimal" value="${esc(p.cash)}" placeholder="${T.collect}">`, 'pos-cash')}<div class="field"><label>Change</label><p style="font:800 26px/1.4 var(--f-display)" class="${change != null && change < 0 ? 'down' : ''}">${change == null ? '—' : change < 0 ? 'Short ' + money(-change, 1) : money(change, 1)}</p></div></div>` : ''}
+          <p class="hint" id="pos-split-hint" aria-live="polite">${sp.ok ? `Cash <b>${money(X.parts[0][1], 1)}</b> + ${esc(p.split2)} <b>${money(X.parts[1][1], 1)}</b> = ${money(X.collect, 1)}` : `<span class="err">${esc(sp.why)}</span>`}</p>
+          <div class="fgrid">${field('Cash received', `<input id="pos-cash" data-bind="pos.cash" data-live inputmode="decimal" value="${esc(p.cash)}" placeholder="${sp.ok ? X.parts[0][1] : ''}">`, 'pos-cash')}<div class="field"><label>Change</label><p style="font:800 26px/1.4 var(--f-display)" class="${change != null && change < 0 ? 'down' : ''}">${change == null ? '—' : change < 0 ? 'Short ' + money(-change, 1) : money(change, 1)}</p></div></div></div>` : ''}
+        ${p.method === 'Cash' ? `<div class="fgrid">${field('Cash received', `<input id="pos-cash" data-bind="pos.cash" data-live inputmode="decimal" value="${esc(p.cash)}" placeholder="${X.collect}">`, 'pos-cash')}<div class="field"><label>Change</label><p style="font:800 26px/1.4 var(--f-display)" class="${change != null && change < 0 ? 'down' : ''}">${change == null ? '—' : change < 0 ? 'Short ' + money(-change, 1) : money(change, 1)}</p></div></div>` : ''}
         <label class="row small"><input type="checkbox" id="pos-save" data-bind="pos.save" ${p.save ? 'checked' : ''}> Save new client to the client list</label>
         ${needBarber ? '<p class="err">Choose the barber who did the service.</p>' : ''}
-        <button type="button" class="btn btn-accent btn-lg" data-act="posComplete" ${!p.lines.length || needBarber || S.busy || (p.method === 'Split' && !sp.ok) ? 'disabled' : ''}>Complete sale · ${money(T.collect, 1)}</button>
+        <button type="button" class="btn btn-accent btn-lg" data-act="posComplete" ${!p.lines.length || needBarber || S.busy || (p.method === 'Split' && !sp.ok) ? 'disabled' : ''}>Complete sale · ${money(X.collect, 1)}</button>
       </div>
     </section>
   </div>

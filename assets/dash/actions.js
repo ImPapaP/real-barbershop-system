@@ -5,13 +5,14 @@ import { buildXlsx } from '../xlsx.js';
 import { call, db, deleteImage, logout, resetDemo, resetPassword, uploadImage } from '../fb.js';
 import { ACT, APPT, CHG, S } from './state.js';
 import { $, addDays, ago, armed, custById, del, delta, depositPaid, ensureCustomer, fmtDate, groupOf, info, loyaltyNow, money, NAV, newId, nowHM, num, parseYmd, patch, payLabel, periodRange, pol, put, render, round2, services, staffById, staffName, svcById, svcNames, toast, today, waitingWalkins, ymd } from './core.js';
-import { blankPos, posTotals, splitOf } from './ops.js';
+import { blankPos, extrasOf, posTotals, splitOf, vatShop } from './ops.js';
+import { seniorDiscount } from './calc.js';
 import { isOffline } from './offline.js';
 import { exportRows, exportXlsx, fileBase, leaveModal, saveBlob } from './money.js';
 import { BACKUP_COLS, allRecords, faqModal, happenModal, happenPreview, printPoster, promoModal, qrModal, reviewModal, walkinUrl } from './setup.js';
 import { MODAL, adjustModal, apptModal, clientDrawer, clientModal, closeModal, expenseModal, itemModal, modalBack, newToken, openModal, payModal, receiptModal, serviceModal, staffModal } from './modals.js';
 import { faqOwn, saveInfo, syncPublicBarbers } from './forms.js';
-import { allowedTabs, logAct } from './access.js';
+import { allowedTabs, logAct, meName } from './access.js';
 import { stopWatches } from './data.js';
 
 // ================= ACTIONS =================
@@ -146,7 +147,7 @@ Object.assign(ACT, {
   async markRefunded(el) { const a = S.appointments.find(x => x.id === el.dataset.id); if (a && await patch('appointments', a.id, { deposit: { ...a.deposit, status: 'refunded', refundedAt: Date.now() } })) { logAct('void', `Marked ${money(a.deposit.amount)} down payment refunded to ${a.name}`); toast('Marked as refunded'); } },
   checkoutAppt(el) {
     const a = S.appointments.find(x => x.id === el.dataset.id); if (!a) return;
-    const p = blankPos(); p.apptId = a.id; p.name = a.name || ''; p.phone = a.phone || ''; p.barberId = a.barberId || '';
+    const p = blankPos(); p.apptId = a.id; p.name = a.name || ''; p.phone = a.phone || ''; p.barberId = a.barberId || ''; p.email = a.email || (custById(a.customerId) || {}).email || '';
     p.deposit = depositPaid(a); p.depositMethod = a.deposit && a.deposit.method;
     p.lines = (a.serviceIds || []).map(svcById).filter(Boolean).map(s => withOption(s, a.options)).map(s => ({ kind: 'service', ref: s.id, name: s.name, price: s.price, qty: 1 }));
     // products the client asked us to set aside on the website ("Set aside for me: Liquid Pomade ×2; Sea Salt Spray")
@@ -158,7 +159,7 @@ Object.assign(ACT, {
     if (a.promo) { p.discount = String(a.promo.off); p.discountNote = `Promo ${a.promo.code}`; }
     S.pos = p; closeModal(true); location.hash = '#checkout';
   },
-  checkoutClient(el) { const c = custById(el.dataset.id); if (!c) return; const p = blankPos(); p.name = c.name; p.phone = c.phone || ''; S.pos = p; closeModal(true); location.hash = '#checkout'; },
+  checkoutClient(el) { const c = custById(el.dataset.id); if (!c) return; const p = blankPos(); p.name = c.name; p.phone = c.phone || ''; p.email = c.email || ''; S.pos = p; closeModal(true); location.hash = '#checkout'; },
   posPick(el) { S.pos.pick = el.dataset.v; render(); },
   posAdd(el) {
     const p = S.pos, kind = el.dataset.kind, ref = el.dataset.ref;
@@ -174,7 +175,8 @@ Object.assign(ACT, {
   posMethod(el) { S.pos.method = el.dataset.v; render(); },
   posDisc(el) {
     const p = S.pos, T = posTotals(p), v = el.dataset.v;
-    if (v === 'sc') { p.discount = String(round2(T.sub * 0.2)); p.discountNote = 'Senior / PWD 20%'; }
+    p.vatExempt = false;
+    if (v === 'sc') { p.discount = String(seniorDiscount(T.sub, vatShop())); p.discountNote = vatShop() ? 'Senior / PWD 20% (VAT-exempt)' : 'Senior / PWD 20%'; p.vatExempt = vatShop(); }
     if (v === 'student') { p.discount = String(round2(T.sub * 0.1)); p.discountNote = 'Student 10%'; }
     if (v === 'free') { // the card's free service (Regular Haircut), else their priciest service
       const L = loyaltyNow(), sv = L && L.freeId ? svcById(L.freeId) : null;
@@ -190,14 +192,30 @@ Object.assign(ACT, {
     render();
   },
   posClear() { S.pos = blankPos(); render(); },
+  async posHold() {
+    const p = S.pos; if (!p || (!p.lines.length && !p.name)) return;
+    const T = posTotals(p), X = extrasOf(p, T), id = p.heldId || newId(), { heldId, ...pos } = p;
+    if (await put('held', id, { at: Date.now(), by: (S.user && S.user.uid) || '', byName: meName(), name: p.name.trim() || 'Walk-in', total: X.total, pos: JSON.parse(JSON.stringify({ ...pos, pick: 'services' })) })) {
+      S.pos = blankPos(); toast(`Held ${p.name.trim() || 'walk-in'}’s sale. Resume it from Held sales.`); render();
+    }
+  },
+  async posResume(el) {
+    const h = (S.held || []).find(x => x.id === el.dataset.id); if (!h) return;
+    if (S.pos && S.pos.lines.length && S.pos.heldId !== h.id) await ACT.posHold(); // don't lose the ticket that was open
+    S.pos = { ...blankPos(), ...h.pos, heldId: h.id }; render(); window.scrollTo(0, 0);
+  },
+  async posHeldDel(el) { if (!armed(el)) return; const h = (S.held || []).find(x => x.id === el.dataset.id); if (await del('held', el.dataset.id)) { if (S.pos && S.pos.heldId === el.dataset.id) S.pos.heldId = ''; logAct('sale', `Deleted a held sale for ${h ? h.name : 'a walk-in'}${h ? ` (${money(h.total || 0, 1)})` : ''}`); toast('Held sale deleted'); } },
   async posComplete(el) {
     const p = S.pos, T = posTotals(p); if (!p.lines.length || S.busy) return;
     if (p.lines.some(l => l.kind === 'service') && !p.barberId) { toast('Choose the barber first.', 'bad'); return; }
     const sp = p.method === 'Split' ? splitOf(p, T) : null; if (sp && !sp.ok) { toast(sp.why, 'bad'); return; }
+    const X = extrasOf(p, T), email = String(p.email || '').trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Check the email address, or leave it blank.', 'bad'); return; }
     S.busy = true; el.disabled = true;
     try {
       const appt = p.apptId ? S.appointments.find(a => a.id === p.apptId) : null;
-      const customerId = await ensureCustomer(p.name, p.phone, appt && appt.email, p.save || !!(appt && appt.birthday), appt && appt.birthday) || (appt && appt.customerId) || '';
+      const customerId = await ensureCustomer(p.name, p.phone, email || (appt && appt.email), p.save || !!(appt && appt.birthday), appt && appt.birthday) || (appt && appt.customerId) || '';
+      if (email && customerId) { const cc = custById(customerId); if (cc && !cc.email) await patch('customers', customerId, { email }); }
       const b = staffById(p.barberId), rate = Number(b && b.rate) || 0;
       const { commission, fees: productFees } = commissionFor(b, p.lines, T.disc, svcById); // product fee first, then the split, rounded down
       const id = newId(), rtoken = newToken();
@@ -208,7 +226,9 @@ Object.assign(ACT, {
       const sale = {
         date: today(), time: nowHM(), at: Date.now(), customerId, name: p.name.trim() || 'Walk-in', phone: p.phone.trim(), phoneKey: phoneKey(p.phone), barberId: p.barberId,
         lines: p.lines.map(l => ({ ...l, price: Number(l.price) || 0 })), svcTotal: T.svc, prodTotal: T.prod, discount: T.disc, discountNote: T.disc ? (p.discountNote || '') : '',
-        tip: T.tip, total: T.total, depositCredit: T.deposit, ...(p.couponId && T.disc ? { couponId: p.couponId } : {}), method: p.method, cash: p.method === 'Cash' || sp ? num(p.cash) : 0, ...(sp ? { split: [{ m: 'Cash', amt: sp.cash }, { m: p.split2 || 'GCash', amt: sp.rest }] } : {}), apptId: p.apptId || '', rate, commission, productFees, rtoken, ...(orNo ? { orNo } : {}), ...(orLater ? { orPending: true } : {}), ...(p.lateFee ? { lateFee: true } : {}), ...(p.servedLate ? { servedLate: true } : {})
+        tip: T.tip, total: X.total, depositCredit: T.deposit, ...(p.couponId && T.disc ? { couponId: p.couponId } : {}), method: p.method, cash: p.method === 'Cash' || sp ? num(p.cash) : 0, ...(sp ? { split: X.parts.map(([m, amt]) => ({ m, amt })) } : {}),
+        ...(X.surcharge ? { surcharge: X.surcharge } : {}), ...(X.fees.total ? { fees: X.fees.byMethod, feeTotal: X.fees.total } : {}), ...(X.tax ? { tax: X.tax } : {}), ...(email ? { email } : {}),
+        ...(appt && appt.startedAt ? { chairMins: Math.max(1, Math.round((Date.now() - appt.startedAt) / 60000)), plannedMins: appt.mins || 0 } : {}), apptId: p.apptId || '', rate, commission, productFees, rtoken, ...(orNo ? { orNo } : {}), ...(orLater ? { orPending: true } : {}), ...(p.lateFee ? { lateFee: true } : {}), ...(p.servedLate ? { servedLate: true } : {})
       };
       if (!await put('sales', id, sale)) return;
       for (const l of p.lines.filter(x => x.kind === 'product')) {
@@ -219,6 +239,7 @@ Object.assign(ACT, {
       else if (p.apptId) { const sa = S.appointments.find(x => x.id === p.apptId) || {}; await patch('appointments', p.apptId, { status: 'done', saleId: id, customerId: customerId || '', receipt: { id, t: rtoken }, ...(p.servedLate ? { servedLate: true, ...(sa.deposit && sa.deposit.status === 'paid' ? { deposit: { ...sa.deposit, status: 'kept' } } : {}) } : {}) }); }
       if (p.couponId && p.couponCust && T.disc) { const cc = S.customers.find(x => x.id === p.couponCust); if (cc) await patch('customers', cc.id, { coupons: (cc.coupons || []).map(x => x.id === p.couponId ? { ...x, used: true, usedAt: Date.now(), saleId: id } : x) }); }
       logAct('sale', `Rang up ${money(sale.total, 1)} for ${sale.name} · ${staffName(sale.barberId)} · ${payLabel(sale)}${sale.discount ? ` · ${money(sale.discount)} discount${sale.discountNote ? ' (' + sale.discountNote + ')' : ''}` : ''}${sale.orNo ? ' · ' + sale.orNo : ''}${sale.servedLate ? ' · served late' : ''}${sale.lateFee ? ' · late fee' : ''}`, { amount: sale.total, ref: id });
+      if (p.heldId) await del('held', p.heldId).catch(() => {});
       S.pos = blankPos();
       toast(`Sale saved · ${money(sale.total, 1)}`); receiptModal({ id, ...sale }, true);
     } finally { S.busy = false; render(); }
@@ -302,6 +323,7 @@ Object.assign(CHG, {
     if (a && st === 'done' && !a.saleId) { el.value = a.status; toast('Ring up the payment to finish this visit.'); ACT.checkoutAppt({ dataset: { id: a.id } }); return; }
     if (a && a.deposit && ['noshow', 'cancelled'].includes(st) && a.deposit.status === 'paid') { upd['deposit.status'] = 'kept'; toast(`Deposit of ${money(a.deposit.amount)} marked as kept.`); }
     if (a && a.deposit && ['booked', 'waiting', 'inchair'].includes(st) && a.deposit.status === 'kept') upd['deposit.status'] = 'paid';
+    if (a && st === 'inchair' && a.status !== 'inchair') upd.startedAt = Date.now(); // the service timer starts
     if (await patch('appointments', el.dataset.id, upd) && a && ['noshow', 'cancelled'].includes(st)) logAct('visit', `Marked ${a.name || 'a walk-in'} ${st === 'noshow' ? 'no-show' : 'cancelled'} (${fmtDate(a.date)}${a.time ? ' ' + fmtTime(a.time) : ''}, ${staffName(a.barberId)})`);
   },
   async apptBarber(el) { await patch('appointments', el.dataset.id, { barberId: el.value }); },

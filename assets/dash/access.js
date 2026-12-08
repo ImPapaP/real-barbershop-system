@@ -54,6 +54,8 @@ export function bossWatches() {
   w('payslips', db.collection('payslips'));
   w('advances', db.collection('advances'));
   w('evaluations', db.collection('evaluations'));
+  w('suppliers', db.collection('suppliers'));
+  w('orders', db.collection('orders'));
 }
 export function stopBossWatches() { while (bossUnsubs.length) { try { bossUnsubs.pop()(); } catch (_) {} } }
 // Staff see only their own records (the queries match firestore.rules)

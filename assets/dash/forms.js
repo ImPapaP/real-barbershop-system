@@ -1,6 +1,7 @@
 // Dashboard · Form submissions (data-form).
 import { DAYS_LONG, STARTER, cleanCode, defaultFaq, fmtTime, isServiceStaff, lateFine, lateRateOf, phoneKey, publicBarber, startMs, sum, toMin } from '../shared.js';
 import { FORM, S } from './state.js';
+import { call } from '../fb.js';
 import { $, addDays, bdayFrom, delta, ensureCustomer, fmtDate, info, mark, matchCustomer, money, newId, nowHM, num, patch, payRule, payType, pol, put, render, round2, services, short, staffById, staffName, svcMins, toast, today } from './core.js';
 import { MODAL, closeModal, modalErr } from './modals.js';
 import { isBoss, logAct, meName } from './access.js';
@@ -24,6 +25,13 @@ export async function syncPublicBarbers() {
   }) });
 }
 Object.assign(FORM, {
+  async rcEmail(f) {
+    const email = String(new FormData(f).get('email') || '').trim(), btn = f.querySelector('button');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { toast('Check the email address.', 'bad'); return; }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try { const r = await call('emailReceipt', { id: f.dataset.id, email }); toast(r && r.demo ? `Demo: the receipt would be emailed to ${email}` : `Receipt emailed to ${email}`); btn.textContent = 'Sent ✓'; }
+    catch (e) { toast(e.message || 'Couldn’t send the email. Try again.', 'bad'); btn.disabled = false; btn.textContent = 'Email receipt'; }
+  },
   async closing(f) {
     const fd = new FormData(f), d = f.dataset.date, v = k => { const x = String(fd.get(k) || '').trim(); return x === '' ? null : round2(num(x)); };
     const rec = { date: d, float: v('float') || 0, counted: v('counted'), note: String(fd.get('note') || '').trim(), at: Date.now(), by: meName() };
@@ -100,7 +108,8 @@ Object.assign(FORM, {
   async expense(f) {
     const fd = new FormData(f), amt = num(fd.get('amount'));
     if (amt <= 0) return modalErr(f, 'Enter an amount above zero.');
-    const data = { date: String(fd.get('date')), cat: String(fd.get('cat')), desc: String(fd.get('desc') || '').trim(), amount: round2(amt), method: String(fd.get('method')) };
+    const kind = ['opex', 'capex'].includes(String(fd.get('kind'))) ? String(fd.get('kind')) : '';
+    const data = { date: String(fd.get('date')), cat: String(fd.get('cat')), desc: String(fd.get('desc') || '').trim(), amount: round2(amt), method: String(fd.get('method')), kind };
     const ok = f.dataset.id ? await patch('expenses', f.dataset.id, data) : await put('expenses', newId(), { ...data, createdAt: Date.now() });
     if (ok) { logAct('money', `${f.dataset.id ? 'Changed' : 'Added'} expense: ${data.cat}${data.desc ? ' – ' + data.desc : ''} ${money(data.amount, 1)} (${data.method})`); closeModal(); toast(f.dataset.id ? 'Expense updated' : `Expense added · ${money(data.amount, 1)}`); }
   },
@@ -145,7 +154,7 @@ Object.assign(FORM, {
   async item(f) {
     const fd = new FormData(f), name = String(fd.get('name') || '').trim();
     if (!name) return modalErr(f, 'Enter the item name.');
-    const data = { name, cat: String(fd.get('cat')), unit: String(fd.get('unit') || '').trim(), reorder: Math.max(0, parseInt(fd.get('reorder'), 10) || 0), stock: parseInt(fd.get('stock'), 10) || 0, cost: round2(num(fd.get('cost'))), price: round2(num(fd.get('price'))),
+    const data = { name, cat: String(fd.get('cat')), supplierId: String(fd.get('supplierId') || ''), orderQty: Math.max(0, parseInt(fd.get('orderQty'), 10) || 0), sku: String(fd.get('sku') || '').trim(), unit: String(fd.get('unit') || '').trim(), reorder: Math.max(0, parseInt(fd.get('reorder'), 10) || 0), stock: parseInt(fd.get('stock'), 10) || 0, cost: round2(num(fd.get('cost'))), price: round2(num(fd.get('price'))),
       web: String(fd.get('cat')) === 'Retail' && fd.has('web'), webDesc: String(fd.get('webDesc') || '').trim().slice(0, 160), webTag: String(fd.get('webTag') || '').trim().slice(0, 18), photo: S.itemImg || '' };
     const ok = f.dataset.id ? await patch('inventory', f.dataset.id, data) : await put('inventory', newId(), { ...data, log: [] });
     if (ok) { closeModal(); toast(f.dataset.id ? 'Item updated' : `${name} added`); }

@@ -317,6 +317,12 @@ function morphEl(f, t) {
 
 // ---------- brand: the shop's badge logo + the wordmark with the mirrored E from the logo ----------
 export const LOGO = new URL('./logo-192.png', import.meta.url).href;
+// VAT lines on a receipt (VAT-registered shops; prices include 12% VAT, tips aside)
+export function taxRowsHTML(tax, m) {
+  if (!tax || tax.type !== 'vat') return '';
+  const r = (k, v) => `<div class="muted small"><span>${k}</span><span>${v}</span></div>`;
+  return r('VATable sales', m(tax.vatable || 0)) + r('VAT-exempt sales', m(tax.exempt || 0)) + r('VAT (12%)', m(tax.vat || 0));
+}
 // Client-facing receipt (booking page and receipt page). `r` comes from getReceipt.
 export function receiptHTML(r, cur = '₱') {
   const m = n => money(n, cur, true), sh = r.shop || {}, row = (k, v, cls = '') => `<div class="${cls}"><span>${k}</span><span>${v}</span></div>`;
@@ -327,8 +333,8 @@ export function receiptHTML(r, cur = '₱') {
     ${r.orNo ? row('<b>Official receipt</b>', `<b>${esc(r.orNo)}</b>`) : ''}
     ${row(esc(fmtDate(r.date, true)), esc(fmtTime(r.time)))}${r.name ? row('Client', esc(r.name)) : ''}${r.barberName ? row('Barber', esc(r.barberName)) : ''}<hr>
     ${(r.lines || []).map(l => row(`${esc(l.name)}${l.qty > 1 ? ' ×' + l.qty : ''}`, m(l.price * l.qty))).join('')}<hr>
-    ${r.discount ? row(`Discount${r.discountNote ? ' (' + esc(r.discountNote) + ')' : ''}`, '−' + m(r.discount)) : ''}${r.tip ? row('Tip', m(r.tip)) : ''}
-    ${row('TOTAL', m(r.total), 'rc-tot')}
+    ${r.discount ? row(`Discount${r.discountNote ? ' (' + esc(r.discountNote) + ')' : ''}`, '−' + m(r.discount)) : ''}${r.tip ? row('Tip', m(r.tip)) : ''}${r.surcharge ? row('Payment fee', m(r.surcharge)) : ''}
+    ${row('TOTAL', m(r.total), 'rc-tot')}${taxRowsHTML(r.tax, m)}
     ${r.depositCredit ? row('Deposit paid online', '−' + m(r.depositCredit)) : ''}${row(`Paid at the shop${r.method ? ' (' + esc(r.method) + ')' : ''}`, m(r.paidAtShop))}
     ${L ? `<hr><div class="rc-mid rc-loy"><span class="meter">${Array.from({ length: Math.min(L.every, 12) }, (_, i) => `<i class="${i < onCard ? 'on' : ''}"></i>`).join('')}</span><span>${got && got.kind === 'free' ? 'Free visit used. A new card starts next time' : `Visit ${onCard} of ${L.every}${got ? ` (${got.label})` : ''} · ${esc(LS.line.replace(/^Your next visit: /, 'next visit: '))}`}</span></div>` : ''}
     <hr><div class="rc-mid muted">${esc(sh.tagline || 'Thank you!')}${sh.phone ? `<br>${esc(sh.phone)}` : ''}${sh.birPermit ? `<br><small>${esc(sh.birPermit)}</small>` : ''}</div></div>`;

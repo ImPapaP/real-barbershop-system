@@ -9,7 +9,7 @@ import { applyPaging } from './tables.js';
 import { riskChip } from './reports.js';
 import { alertBtn } from './alerts.js';
 import { noteWrite } from './offline.js';
-import { round2, num, atShopOf, paidParts, paidIn, usedMethod } from './calc.js';
+import { round2, num, atShopOf, paidParts, paidIn, usedMethod, onlineFeeOf, ONLINE_FEES } from './calc.js';
 export { round2, num, atShopOf, paidParts, paidIn, usedMethod }; // the money math lives in calc.js (tested on its own)
 
 // ---------- helpers ----------
@@ -285,6 +285,17 @@ export function payFor(b, r) {
   return { x, t, days, daily, base, comm, dep, topUps, tips, svc, share, need, covered, net: round2(share - base), fills: round2(Math.max(0, base - share)),
     perDay: days ? svc / days : 0, fines, lates: lateRecs.length, pay: round2(base + comm + dep - fines), total: round2(base + comm + dep + tips - fines) };
 }
+// Expense kinds: CapEx = equipment and improvements that last years; everything else is a running cost (OpEx)
+export const CAPEX_CATS = ['Equipment & furniture', 'Renovation'];
+export const isCapex = e => e.kind ? e.kind === 'capex' : CAPEX_CATS.includes(e.cat);
+// Service timer: how long a visit has been in the chair, against the time its services take
+export const plannedMins = a => a.mins || svcMins(a.serviceIds || []) || 30;
+export const chairMins = (a, now = Date.now()) => a.startedAt ? Math.max(0, Math.round((now - a.startedAt) / 60000)) : null;
+export function timerChip(a) {
+  if (a.status !== 'inchair' || !a.startedAt) return '';
+  const m = chairMins(a), p = plannedMins(a), over = m > p;
+  return ' ' + chip({ kind: over ? 'warn' : 'accent', icon: '⏱', label: `${m} of ${p} min${over ? ` · ${m - p} over` : ''}` });
+}
 export const basePayOn = d => sum(staffAll(), b => basePayFor(b, d));
 export function summary(r) {
   const sales = S.sales.filter(s => inR(s.date, r)), exps = S.expenses.filter(e => inR(e.date, r));
@@ -293,10 +304,17 @@ export function summary(r) {
   const net = sum(sales, netOf), comm = sum(sales, s => s.commission), exp = sum(exps, e => e.amount);
   const depShare = round2(sum(kept.filter(a => a.barberId), a => (a.deposit.amount || 0) * DEPOSIT_SHARE));
   const base = sum(daysIn(r), basePayOn), staffPay = round2(comm + base + depShare - finesIn(r));
+  // payment fees: what each method costs at the shop (saved on the sale) + PayMongo's fee on online down payments
+  const shopFees = round2(sum(sales, s => s.feeTotal || 0)), paidDeps = S.appointments.filter(a => inR(a.date, r) && a.deposit && ['paid', 'kept'].includes(a.deposit.status) && !a.groupOf);
+  const onlineFees = round2(sum(paidDeps, a => onlineFeeOf(a.deposit, !!(a.proof && a.proof.status === 'approved'), { ...ONLINE_FEES, ...(pol().onlineFees || {}) })));
+  const fees = round2(shopFees + onlineFees);
+  // CapEx (equipment, renovation) is money spent, but not a running cost of the month: kept out of profit, shown on its own
+  const capexList = exps.filter(isCapex), capex = sum(capexList, e => e.amount), opex = round2(exp - capex);
   return {
-    sales, exps, kept, keptAmt, net, comm, base, staffPay, exp, tips: sum(sales, s => s.tip), disc: sum(sales, s => s.discount),
-    svc: sum(sales, s => s.svcTotal), prod: sum(sales, s => s.prodTotal), deposits: sum(sales, s => s.depositCredit),
-    depShare, income: net + keptAmt, profit: round2(net + keptAmt - comm - base - depShare - exp), count: sales.length, avg: sales.length ? net / sales.length : 0
+    sales, exps, kept, keptAmt, net, comm, base, staffPay, exp, opex, capex, capexList, tips: sum(sales, s => s.tip), disc: sum(sales, s => s.discount),
+    svc: sum(sales, s => s.svcTotal), prod: sum(sales, s => s.prodTotal), deposits: sum(sales, s => s.depositCredit), fees, shopFees, onlineFees,
+    vat: round2(sum(sales, s => (s.tax && s.tax.vat) || 0)), vatable: round2(sum(sales, s => (s.tax && s.tax.vatable) || 0)), vatExempt: round2(sum(sales, s => (s.tax && s.tax.exempt) || 0)),
+    depShare, income: net + keptAmt, profit: round2(net + keptAmt - comm - base - depShare - opex - fees), count: sales.length, avg: sales.length ? net / sales.length : 0
   };
 }
 export function rangeLabel(r) { return r[0] === r[1] ? fmtDate(r[0], true) : `${fmtDate(r[0])} – ${fmtDate(r[1], true)}`; }
@@ -383,11 +401,11 @@ export function apptRow(a, compact) {
     + (owesLateFee(a) ? `<button class="btn btn-sm btn-primary" data-act="servedLate" data-id="${esc(a.id)}" title="They came more than ${lateLimit(a, pol())} min late and got their service: full price, down payment kept">Served late</button><button class="btn btn-sm" data-act="lateFee" data-id="${esc(a.id)}" title="They didn’t come or weren’t served: charge the service as a late fee">No-show: late fee</button>` : '');
   const actions = `${giveAway}${canCheckout ? `<button class="btn btn-sm btn-primary" data-act="checkoutAppt" data-id="${esc(a.id)}">Checkout</button>` : ''}${a.status === 'done' && a.saleId ? `<button class="btn btn-sm" data-act="showSale" data-id="${esc(a.saleId)}">Receipt</button>` : ''}`;
   const flag = a.conflict && ['booked', 'pending_payment'].includes(a.status) ? ' ' + chip({ kind: 'bad', icon: '!', label: 'Overlaps another booking' }) : '';
-  if (compact) return `<li>${a.barberId ? av(staffById(a.barberId)) : ''}<span class="t">${a.source === 'walk-in' ? `#${esc(a.queueNo || '')}` : fmtTime(a.time)}</span><div class="grow"><b>${esc(a.name || 'Walk-in')}</b>${lateChip(a)}${bdayChip(a)}${refChip(a)}${riskChip(a)}<div class="sub">${esc(svcNames(a.serviceIds, a.options))} · ${needsBarber(a) ? '<b class="needs-b">Any barber, assign one</b>' : esc(staffName(a.barberId))}</div></div>${chip(APPT[a.status] || APPT.booked)}</li>`;
+  if (compact) return `<li>${a.barberId ? av(staffById(a.barberId)) : ''}<span class="t">${a.source === 'walk-in' ? `#${esc(a.queueNo || '')}` : fmtTime(a.time)}</span><div class="grow"><b>${esc(a.name || 'Walk-in')}</b>${lateChip(a)}${timerChip(a)}${bdayChip(a)}${refChip(a)}${riskChip(a)}<div class="sub">${esc(svcNames(a.serviceIds, a.options))} · ${needsBarber(a) ? '<b class="needs-b">Any barber, assign one</b>' : esc(staffName(a.barberId))}</div></div>${chip(APPT[a.status] || APPT.booked)}</li>`;
   const choices = STATUS_CHOICES.includes(a.status) ? STATUS_CHOICES : [a.status, ...STATUS_CHOICES];
   return `<tr>
     <td class="num nowrap"><b>${a.source === 'walk-in' ? `Walk-in #${esc(a.queueNo || '')}` : fmtTime(a.time)}</b>${a.source === 'walk-in' ? `<div class="muted small">arrived ${fmtTime(a.time)}</div>` : ''}</td>
-    <td><b>${esc(a.name || 'Walk-in')}</b>${a.code ? ` <span class="muted small">${esc(a.code)}</span>` : ''}${lateChip(a)}${bdayChip(a)}${refChip(a)}${riskChip(a)}${a.promo ? ' ' + chip({ kind: 'info', icon: '%', label: `${a.promo.code} −${money(a.promo.off)}` }) : ''}${a.phone ? `<div class="muted small">${esc(a.phone)}</div>` : ''}</td>
+    <td><b>${esc(a.name || 'Walk-in')}</b>${a.code ? ` <span class="muted small">${esc(a.code)}</span>` : ''}${lateChip(a)}${timerChip(a)}${bdayChip(a)}${refChip(a)}${riskChip(a)}${a.promo ? ' ' + chip({ kind: 'info', icon: '%', label: `${a.promo.code} −${money(a.promo.off)}` }) : ''}${a.phone ? `<div class="muted small">${esc(a.phone)}</div>` : ''}</td>
     <td>${esc(svcNames(a.serviceIds, a.options))}${a.notes ? `<div class="muted small">${esc(a.notes)}</div>` : ''}${flag}</td>
     <td>${needsBarber(a) ? `<div class="assign"><span class="chip chip-warn"><b aria-hidden="true">?</b>Any barber</span>${assignSelect(a)}</div>` : esc(staffName(a.barberId))}</td>
     <td><span class="muted small">${a.source === 'online' ? 'Online' : a.source === 'walk-in' ? 'Walk-in' : 'Phone / in person'}</span><div>${depositChip(a)}</div></td>
@@ -425,3 +443,6 @@ document.addEventListener('keydown', e => {
 // picking a page closes it; so does making the window wide again
 window.addEventListener('hashchange', () => closeNav(false));
 matchMedia('(min-width: 861px)').addEventListener('change', e => { if (e.matches) closeNav(false); });
+
+// the service timers move on their own: redraw every 30 seconds while someone is in the chair
+setInterval(() => { if (!document.hidden && S.appointments.some(a => a.status === 'inchair' && a.startedAt && a.date === today())) schedule(); }, 30000);
