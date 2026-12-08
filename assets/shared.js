@@ -397,11 +397,12 @@ export function productFeeFor(staff, svc, unitPrice) {
 // lines: [{ kind: 'service', ref, price, qty }], discount: pesos off the bill (taken from services first), lookup: id -> service
 export function commissionFor(staff, lines, discount, lookup) {
   const svcLines = (lines || []).filter(l => l.kind === 'service');
-  const total = svcLines.reduce((t, l) => t + l.price * (l.qty || 1), 0); if (!total) return { commission: 0, fees: 0 };
+  const unit = l => l.commBase != null ? Number(l.commBase) : l.price; // a service paid with a package: commission on its share of the package price
+  const total = svcLines.reduce((t, l) => t + unit(l) * (l.qty || 1), 0); if (!total) return { commission: 0, fees: 0 };
   const disc = Math.min(Math.max(0, discount || 0), total);
   let base = 0, fees = 0;
   for (const l of svcLines) {
-    const q = l.qty || 1, gross = l.price * q, fee = productFeeFor(staff, lookup(l.ref), l.price) * q;
+    const q = l.qty || 1, gross = unit(l) * q, fee = productFeeFor(staff, lookup(l.ref), unit(l)) * q;
     fees += fee; base += Math.max(0, gross - disc * gross / total - fee);
   }
   return { commission: commissionOf(base, staff ? staff.rate : 0), fees };

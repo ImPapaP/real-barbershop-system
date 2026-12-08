@@ -2491,3 +2491,14 @@ html.intro-on,html.intro-on body{overflow:hidden}
 .cal-ev.dragging{z-index:10;opacity:.9;box-shadow:0 12px 28px rgba(0,0,0,.28);cursor:grabbing}
 .cal-body.drop{background:color-mix(in srgb,var(--info) 8%,transparent)}
 .cal-tools{flex-wrap:wrap;gap:6px}
+/* client tags, package hints */
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink-2);vertical-align:middle}
+.prefs .tag{margin-left:2px}
+.pkg-hint{display:block;line-height:2}
+.tag-checks{display:flex;flex-wrap:wrap;gap:6px 14px}
+.bud{display:flex;align-items:center;gap:8px}
+.bud-bar{flex:1;min-width:80px;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.bud-bar i{display:block;height:100%;background:var(--info)}
+.bud-bar i.near{background:var(--warn)}.bud-bar i.over{background:var(--bad)}
+.big-num{font:700 30px/1.1 var(--f-body);margin:4px 0}
+.empty-cta{display:grid;gap:10px;justify-items:start}

@@ -64,7 +64,7 @@ export const PAGE_TABS = {
   ],
   setup: [
     ['shop', 'Shop & hours', ['Shop details', 'Opening hours', 'Holidays and special days']],
-    ['booking', 'Booking & services', ['Online booking rules', 'Services & prices', 'Promo codes']],
+    ['booking', 'Booking & services', ['Online booking rules', 'Services & prices', 'Promo codes', 'Packages']],
     ['payments', 'Payments & tax', ['Payments & tax']],
     ['access', 'Access & security', ['Who can use this dashboard', 'Owner PIN', 'Time clock', 'Two-step sign-in']],
     ['data', 'Import & backup', ['Import from Excel', 'Backups']],

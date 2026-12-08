@@ -1,4 +1,5 @@
 // Dashboard · Form submissions (data-form).
+import { readPrefs } from './clients2.js';
 import { PAY_METHODS, drawerAdd, methodLabel, readMethod } from './payout.js';
 import { guardLock } from './payroll.js';
 import { warnConflicts } from './teamx.js';
@@ -153,7 +154,7 @@ Object.assign(FORM, {
   async client(f) {
     const fd = new FormData(f), name = String(fd.get('name') || '').trim();
     if (!name) return modalErr(f, 'Enter a name.');
-    const data = { name, phone: String(fd.get('phone') || '').trim(), phoneKey: phoneKey(fd.get('phone')), notes: String(fd.get('notes') || '').trim(), noReminders: fd.has('noReminders'), birthday: bdayFrom(fd) };
+    const data = { name, phone: String(fd.get('phone') || '').trim(), phoneKey: phoneKey(fd.get('phone')), notes: String(fd.get('notes') || '').trim(), noReminders: fd.has('noReminders'), birthday: bdayFrom(fd), ...readPrefs(fd) };
     if ((fd.get('bm') ? 1 : 0) + (fd.get('bd') ? 1 : 0) === 1) return modalErr(f, 'Pick both the birthday month and day, or leave both empty.');
     const ok = f.dataset.id ? await patch('customers', f.dataset.id, data) : await put('customers', newId(), { ...data, createdAt: Date.now() });
     if (ok) { closeModal(); toast(f.dataset.id ? 'Client updated' : `${name} added`); }
