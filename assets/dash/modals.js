@@ -63,7 +63,8 @@ export const barberSelect = (name, sel, anyLabel) => `<select name="${name}" id=
 export const mFoot = (label, extra) => `<div class="modal-f">${extra || ''}<button type="button" class="btn" data-act="closeModal">Cancel</button><button class="btn btn-primary" type="submit">${esc(label)}</button></div>`;
 
 export function apptModal(a, mode) {
-  const c = a || {}, walk = mode === 'walkin' || c.source === 'walk-in', d = c.deposit || {};
+  const pre = a && !a.id ? a : null; if (pre) a = null; // a new booking started from the calendar: date, time and barber filled in
+  const c = a || pre || {}, walk = mode === 'walkin' || c.source === 'walk-in', d = c.deposit || {};
   openModal(a ? 'Edit visit' : walk ? 'Add walk-in' : 'New booking', `<form class="stack" data-form="appt" data-id="${esc(c.id || '')}" data-mode="${mode}">
     ${c.status === 'needs_attention' ? '<p class="hint"><b>This client paid but lost the slot.</b> Pick a new time, set the status to Booked and save. Or refund the deposit in PayMongo and mark it refunded below.</p>' : ''}
     <div class="fgrid">${field('Client name', `<input id="m-name" name="name" data-cust role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cust-pop" value="${esc(c.name || '')}" autocomplete="off" required placeholder="${walk ? 'Saved as a client' : ''}">`, 'm-name')}${field('Phone', `<input id="m-phone" name="phone" inputmode="tel" value="${esc(c.phone || '')}" placeholder="Optional">`, 'm-phone')}</div>

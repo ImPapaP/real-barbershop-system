@@ -155,7 +155,7 @@ export function vSchedule() {
       ${expiredN ? `<label class="row small exp-toggle"><input type="checkbox" id="sch-exp" data-bind="showExpired" data-live ${S.showExpired ? 'checked' : ''}> Show ${expiredN} unpaid hold${expiredN > 1 ? 's' : ''}</label>` : ''}</div>`)}
     </div>
     ${anyFilter ? `<p class="filter-note">Showing <b>${appts.length}</b> of ${base.length} · <button type="button" class="link-btn" data-act="schedClear">Clear filters</button></p>` : ''}
-    ${appts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Client</th><th>Services</th><th>Barber</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${appts.map(a => apptRow(a)).join('')}</tbody></table></div>`
+    ${appts.length ? `<div class="tbl-wrap"><table class="tbl appt-tbl"><thead><tr><th>Time</th><th>Client</th><th>Services</th><th>Barber</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${appts.map(a => apptRow(a)).join('')}</tbody></table></div>`
       : anyFilter ? `<p class="empty">No visits match these filters. <button type="button" class="link-btn" data-act="schedClear">Clear filters</button></p>` : `<p class="empty">Nothing scheduled ${isToday ? 'today' : 'on this day'}. Online bookings appear here as soon as the deposit is paid.</p>`}
   </section>
   ${calendarPanel(d)}
@@ -211,6 +211,13 @@ export function posBday(p) {
   const n = bdayDays(cleanBday(appt && appt.birthday) || cleanBday(c && c.birthday), today());
   return n !== null && Math.abs(n) <= 7 ? n : null; // shown a week around it; the promo itself is only within pol().birthdayDays (0 = the day)
 }
+// Checkout: the services rung up most in the last 30 days, and a quick search over all services
+export function topServiceIds(n) {
+  const from = addDays(today(), -30), cnt = new Map();
+  S.sales.filter(x => x.date >= from).forEach(x => (x.lines || []).filter(l => l.kind === 'service' && l.ref).forEach(l => cnt.set(l.ref, (cnt.get(l.ref) || 0) + (Number(l.qty) || 1))));
+  return [...cnt].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+}
+const posFind = () => `<div class="pos-find"><label class="sr" for="pos-q">Find a service</label><input type="search" id="pos-q" data-bind="posQ" data-live value="${esc(S.posQ || '')}" placeholder="Find a service…" autocomplete="off"></div>`;
 export const bdayOk = p => { const n = posBday(p); return n !== null && Math.abs(n) <= (pol().birthdayDays ?? 0); };
 export function vCheckout() {
   if (!S.pos) S.pos = blankPos();
@@ -232,7 +239,12 @@ export function vCheckout() {
     <section class="panel">
       <div class="panel-h"><div class="seg" role="group" aria-label="Item type"><button type="button" data-act="posPick" data-v="services" aria-pressed="${p.pick === 'services'}">Services</button><button type="button" data-act="posPick" data-v="products" aria-pressed="${p.pick === 'products'}">Products</button></div><span class="muted small">Tap to add to the ticket</span></div>
       ${p.pick === 'services'
-        ? groups.map(g => `<p class="eyebrow" style="margin:6px 0 8px">${esc(g)}</p><div class="tiles" style="margin-bottom:12px">${activeServices().filter(s => (s.cat || 'Services') === g).map(s => `<button type="button" class="tile" data-act="posAdd" data-kind="service" data-ref="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc(s.mins)} min</small><span>${esc(priceLabel(s, cur()))}</span></button>`).join('')}</div>`).join('')
+        ? (() => { const tile = sv => `<button type="button" class="tile" data-act="posAdd" data-kind="service" data-ref="${esc(sv.id)}"><b>${esc(sv.name)}</b><small>${esc(sv.mins)} min</small><span>${esc(priceLabel(sv, cur()))}</span></button>`;
+            const q = (S.posQ || '').trim().toLowerCase(), all = activeServices(), wide = innerWidth > 860;
+            if (q) { const hit = all.filter(sv => `${sv.name} ${sv.cat || ''}`.toLowerCase().includes(q)); return `${posFind()}${hit.length ? `<div class="tiles">${hit.map(tile).join('')}</div>` : '<p class="empty">No service matches.</p>'}`; }
+            const top = topServiceIds(6).map(id => all.find(sv => sv.id === id)).filter(Boolean);
+            return `${posFind()}${top.length ? `<p class="eyebrow" style="margin:6px 0 8px">Most used</p><div class="tiles" style="margin-bottom:12px">${top.map(tile).join('')}</div>` : ''}
+              ${groups.map(g => `<details class="tile-group" data-remember="tg_${esc(g)}"${(S['tg_' + g] ?? wide) ? ' open' : ''}><summary>${esc(g)} <span class="muted small">${all.filter(sv => (sv.cat || 'Services') === g).length}</span></summary><div class="tiles">${all.filter(sv => (sv.cat || 'Services') === g).map(tile).join('')}</div></details>`).join('')}`; })()
         : prods.length ? `<div class="tiles">${prods.map(i => `<button type="button" class="tile" data-act="posAdd" data-kind="product" data-ref="${esc(i.id)}" ${i.stock <= 0 ? 'disabled' : ''}><b>${esc(i.name)}</b><small>${i.stock <= 0 ? 'Out of stock' : i.stock + ' in stock'}</small><span>${money(i.price)}</span></button>`).join('')}</div>` : '<p class="empty">No retail products yet. Add them in Inventory with type “Retail”.</p>'}
     </section>
     <section>

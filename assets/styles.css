@@ -2442,3 +2442,52 @@ html.intro-on,html.intro-on body{overflow:hidden}
 .gal-more summary{cursor:pointer;font-size:13px;color:var(--ink-2);padding:4px 0}
 .gal-more[open] summary{margin-bottom:6px}
 @media (max-width:600px){.gal-admin{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.gal-admin figcaption input{font-size:14px;padding:8px}}
+/* Schedule → Day list on a phone: each visit as a card */
+@media (max-width:600px){
+  .appt-tbl thead{display:none}
+  .appt-tbl,.appt-tbl tbody{display:block;min-width:0!important}
+  .appt-tbl tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"time status" "client client" "svc svc" "barber src" "acts acts";gap:4px 12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--surface)}
+  .appt-tbl td{padding:0!important;border:0!important;min-width:0}
+  .appt-tbl td:nth-child(1){grid-area:time;font-weight:700}
+  .appt-tbl td:nth-child(2){grid-area:client}
+  .appt-tbl td:nth-child(3){grid-area:svc;font-size:13px;color:var(--ink-2)}
+  .appt-tbl td:nth-child(4){grid-area:barber;font-size:13px}
+  .appt-tbl td:nth-child(5){grid-area:src;font-size:13px;color:var(--muted);text-align:right}
+  .appt-tbl td:nth-child(6){grid-area:status;justify-self:end;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+  .appt-tbl td:nth-child(6) select{width:auto;max-width:150px}
+  .appt-tbl td:nth-child(7){grid-area:acts}
+  .appt-tbl td:nth-child(7) .acts{justify-content:flex-start;flex-wrap:wrap}
+}
+/* Checkout: service search and folding categories */
+.pos-find{margin:4px 0 12px}
+.pos-find input{width:100%}
+.tile-group{border-top:1px solid var(--line);padding:6px 0}
+.tile-group > summary{cursor:pointer;font:700 12px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);padding:10px 0;list-style:none}
+.tile-group > summary::-webkit-details-marker{display:none}
+.tile-group > summary::before{content:"▸";margin-right:8px;display:inline-block;transition:transform .15s}
+.tile-group[open] > summary::before{transform:rotate(90deg)}
+.tile-group .tiles{margin:4px 0 10px}
+/* Shop setup: folding groups of fields */
+.fgroup{border:1px solid var(--line);border-radius:12px;padding:0 14px}
+.fgroup > summary{cursor:pointer;font-weight:700;padding:14px 0;list-style:none;display:flex;align-items:center;gap:8px}
+.fgroup > summary::-webkit-details-marker{display:none}
+.fgroup > summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+.fgroup[open] > summary::before{transform:rotate(90deg)}
+.fgroup > .stack{padding-bottom:14px}
+/* calendar: blocked time, week view, drag and drop */
+.cal-blk{position:absolute;left:4px;right:4px;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;overflow:hidden;padding:4px 8px;border-radius:8px;border:1px dashed var(--line-2);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--muted) 16%,var(--surface)) 0 8px,var(--surface-2) 8px 16px);color:var(--ink-2);font-size:12px;text-align:left;cursor:pointer}
+.cal-blk b{font-size:12px;color:var(--ink)}
+.cal-blk span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cal-blk:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.cal-hday{background:none;border:0;border-left:1px solid var(--line);text-align:left;cursor:pointer;font:inherit;color:inherit}
+.cal-hday:hover{background:var(--surface-2)}
+.cal-hday.is-today b,.cal-col.is-today .cal-body{color:inherit}
+.cal-col.is-today{background:color-mix(in srgb,var(--info) 5%,transparent)}
+.cal-week .cal-ev{padding:3px 5px}
+.cal-week .cal-ev b{font-size:11.5px}
+.cal-now.in-col{left:0}
+.cal-body{cursor:copy}
+.cal-ev[data-drag="1"]{cursor:grab;touch-action:none}
+.cal-ev.dragging{z-index:10;opacity:.9;box-shadow:0 12px 28px rgba(0,0,0,.28);cursor:grabbing}
+.cal-body.drop{background:color-mix(in srgb,var(--info) 8%,transparent)}
+.cal-tools{flex-wrap:wrap;gap:6px}

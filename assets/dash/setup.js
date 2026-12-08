@@ -38,28 +38,28 @@ export function vSetup() {
   <div class="grid2e">
     <section class="panel"><div class="panel-h"><h2>Shop details</h2></div>
       <form class="stack" data-form="shop">
-        <div class="fgrid">${field('Shop name', `<input id="sh-name" name="name" value="${esc(sh.name)}" required>`, 'sh-name')}${field('Logo text', `<input id="sh-wm" name="wordmark" value="${esc(sh.wordmark || '')}">`, 'sh-wm')}</div>
+        <details class="fgroup" open><summary>Name and website text</summary><div class="stack"><div class="fgrid">${field('Shop name', `<input id="sh-name" name="name" value="${esc(sh.name)}" required>`, 'sh-name')}${field('Logo text', `<input id="sh-wm" name="wordmark" value="${esc(sh.wordmark || '')}">`, 'sh-wm')}</div>
         ${field('Headline on the website', `<input id="sh-tag" name="tagline" value="${esc(sh.tagline)}">`, 'sh-tag')}
         ${field('Short description', `<textarea id="sh-about" name="about" rows="2">${esc(sh.about)}</textarea>`, 'sh-about')}
-        ${field('Address', `<input id="sh-addr" name="address" value="${esc(sh.address)}">`, 'sh-addr')}
+        </div></details><details class="fgroup"><summary>Address and contact</summary><div class="stack">${field('Address', `<input id="sh-addr" name="address" value="${esc(sh.address)}">`, 'sh-addr')}
         ${field('Owner’s mobile (gets the end-of-day summary by text; not shown on the website)', `<input id="sh-owner" name="ownerPhone" type="tel" inputmode="tel" value="${esc(sh.ownerPhone || '')}" placeholder="0917 123 4567">`, 'sh-owner')}
         <div class="fgrid">${field('Phone', `<input id="sh-phone" name="phone" value="${esc(sh.phone)}">`, 'sh-phone')}${field('Facebook page', `<input id="sh-fb" name="facebook" value="${esc(sh.facebook || '')}">`, 'sh-fb')}</div>
         <div class="fgrid">${field('Instagram', `<input id="sh-ig" name="instagram" value="${esc(sh.instagram || '')}" placeholder="https://www.instagram.com/...">`, 'sh-ig')}${field('Messenger link (optional)', `<input id="sh-msg" name="messenger" value="${esc(sh.messenger || '')}" placeholder="Made from your Facebook page if empty">`, 'sh-msg')}</div>
         ${field('How to find us (shown under the map)', `<textarea id="sh-dir" name="directions" rows="2" maxlength="240" placeholder="e.g. Ground floor, beside the escalator. Jeepneys to Antipolo Cathedral stop in front.">${esc(sh.directions || '')}</textarea>`, 'sh-dir')}
-        <div class="fgrid">${field('GCash number for down payments', `<input id="sh-gcash" name="gcashNumber" value="${esc(sh.gcashNumber || '')}" inputmode="tel">`, 'sh-gcash')}${field('GCash account name', `<input id="sh-gname" name="gcashName" value="${esc(sh.gcashName || '')}">`, 'sh-gname')}</div>
-        <fieldset class="field"><legend>Official receipts (BIR)</legend>
+        </div></details><details class="fgroup"><summary>GCash for down payments</summary><div class="stack"><div class="fgrid">${field('GCash number for down payments', `<input id="sh-gcash" name="gcashNumber" value="${esc(sh.gcashNumber || '')}" inputmode="tel">`, 'sh-gcash')}${field('GCash account name', `<input id="sh-gname" name="gcashName" value="${esc(sh.gcashName || '')}">`, 'sh-gname')}</div>
+        </div></details><details class="fgroup"><summary>Official receipts (BIR) and currency</summary><div class="stack"><fieldset class="field"><legend>Official receipts (BIR)</legend>
           <label class="row small"><input type="checkbox" id="sh-or" name="orEnabled" ${sh.orEnabled ? 'checked' : ''}> Number every receipt in order (official receipt numbers)</label>
           <div class="fgrid three">${field('Number starts with', `<input id="sh-orp" name="orPrefix" value="${esc(sh.orPrefix || 'OR-')}" maxlength="10">`, 'sh-orp')}${field('Next number', `<input id="sh-orn" name="orNext" type="number" min="1" placeholder="${esc(S.orNext || 1)}">`, 'sh-orn')}${field('TIN', `<input id="sh-tin" name="tin" value="${esc(sh.tin || '')}" placeholder="000-000-000-000">`, 'sh-tin')}</div>
           ${field('Line printed on receipts (e.g. BIR permit / ATP number)', `<input id="sh-permit" name="birPermit" value="${esc(sh.birPermit || '')}" maxlength="120">`, 'sh-permit')}
           <p class="muted small" style="margin:0">Leave “Next number” empty to keep counting. Ask the shop’s accountant which details BIR needs on your receipts; this system isn’t a BIR-accredited cash register.</p></fieldset>
         <div class="fgrid">${field('Currency symbol', `<input id="sh-cur" name="currency" value="${esc(sh.currency || '₱')}" maxlength="4">`, 'sh-cur')}</div>
-        <fieldset class="field"><legend>Loyalty card</legend>
+        </div></details><details class="fgroup"><summary>Loyalty card</summary><div class="stack"><fieldset class="field"><legend>Loyalty card</legend>
           <div class="fgrid">${field('Visits per card (0 = no card)', `<input id="sh-loy" name="loyaltyEvery" type="number" min="0" max="50" value="${esc(sh.loyaltyEvery ?? 12)}">`, 'sh-loy')}${field('Last visit of the card is free', `<select id="sh-loyf" name="loyaltyFreeService"><option value="">Their haircut</option>${(I.services || []).filter(x => x.active !== false && x.group === 'him' && x.kind === 'base').map(x => opt(x.id, x.name, sh.loyaltyFreeService === x.id)).join('')}</select>`, 'sh-loyf')}</div>
           <div class="fgrid">${field('Discount on visit number (0 = none)', `<input id="sh-loym" name="loyaltyMidAt" type="number" min="0" max="49" value="${esc(sh.loyaltyMidAt ?? 0)}">`, 'sh-loym')}${field('Discount (%)', `<input id="sh-loyp" name="loyaltyMidPct" type="number" min="0" max="100" value="${esc(sh.loyaltyMidPct ?? 0)}">`, 'sh-loyp')}</div>
           <p class="muted small" style="margin:0">Now: ${esc(loyaltySummary(loyaltyPlan({ ...sh }, I.services || [])) || 'no loyalty card')}.</p></fieldset>
-        <fieldset class="field"><legend>For the Privacy Policy</legend>
+        </div></details><details class="fgroup"><summary>Privacy Policy details</summary><div class="stack"><fieldset class="field"><legend>For the Privacy Policy</legend>
           <div class="fgrid">${field('Registered business name (DTI/SEC)', `<input id="sh-legal" name="legalName" value="${esc(sh.legalName || '')}" maxlength="120">`, 'sh-legal')}${field('Privacy contact (Data Protection Officer)', `<input id="sh-dpo" name="dpoName" value="${esc(sh.dpoName || '')}" maxlength="80">`, 'sh-dpo')}</div>
-          ${field('Privacy contact email', `<input id="sh-dpoe" name="dpoEmail" type="email" value="${esc(sh.dpoEmail || '')}" maxlength="120">`, 'sh-dpoe')}</fieldset>
+          ${field('Privacy contact email', `<input id="sh-dpoe" name="dpoEmail" type="email" value="${esc(sh.dpoEmail || '')}" maxlength="120">`, 'sh-dpoe')}</fieldset></div></details>
         <div class="modal-f"><button class="btn btn-primary" type="submit">Save details</button></div>
       </form></section>
     <section class="panel"><div class="panel-h"><h2>Opening hours</h2></div>
