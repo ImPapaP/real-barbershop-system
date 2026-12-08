@@ -58,7 +58,7 @@ export async function sendEmail({ user, pass, fromName }, to, msg) {
     transportUser = user;
   }
   try {
-    await transport.sendMail({ from: `"${String(fromName || '').replace(/"/g, '')}" <${user}>`, to, subject: msg.subject, html: msg.html, text: msg.text });
+    await transport.sendMail({ from: `"${String(fromName || '').replace(/"/g, '')}" <${user}>`, to, subject: msg.subject, html: msg.html, text: msg.text, ...(msg.cc ? { cc: msg.cc } : {}), ...(msg.replyTo ? { replyTo: msg.replyTo } : {}), ...(msg.attachments ? { attachments: msg.attachments } : {}) });
     return true;
   } catch (e) { logger.error('Email failed', e.message); return false; }
 }

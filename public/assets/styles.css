@@ -2189,3 +2189,29 @@ html.intro-on,html.intro-on body{overflow:hidden}
   .team .m-acts .link-btn{align-self:center;font-size:13px}
   .m-mono b{font-size:44px}
 }
+
+/* ---------- checkout extras: held sales, service timer, payment fees, receipt email ---------- */
+.held-panel .list li{align-items:center}
+.held-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);font-size:15px;flex:none}
+.timer-hint b{font-variant-numeric:tabular-nums}
+.num-in{max-width:110px;text-align:right}
+.fee-tbl select{min-width:170px}
+.rc-email{margin-top:12px;gap:8px;flex-wrap:nowrap}
+.rc-email input{flex:1;min-width:0}
+
+/* ---------- suppliers and purchase orders ---------- */
+.sup-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.sup-card{border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;align-content:start;background:var(--surface)}
+.sup-card h3{font-size:17px;margin:0}
+.sup-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}
+.sup-dl dt{color:var(--muted)}
+.sup-dl dd{margin:0;overflow-wrap:anywhere}
+.sel{user-select:all}
+.order-banner{flex-wrap:wrap}
+.po-steps{display:flex;gap:6px;list-style:none;padding:0;margin:0;flex-wrap:wrap}
+.po-steps li{flex:1;min-width:90px;text-align:center;font-size:12px;font-weight:700;padding:8px 6px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.po-steps li.on{background:var(--ink);color:var(--surface)}
+.po-steps li.next{outline:2px dashed var(--line-2)}
+.po-send{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+.po-text{white-space:pre-wrap;font:13px/1.5 var(--f-body);background:var(--surface-2);padding:10px;border-radius:8px;margin:6px 0 0}
+.alert-stock .alert-ic{background:#b45309;color:#fff}

@@ -318,6 +318,7 @@ export function receiptView(id, s, info, barberName = '', visits = 0) {
     id, date: s.date, time: s.time, name: s.name && s.name !== 'Walk-in' ? String(s.name) : '', barberName,
     lines, discount: Number(s.discount) || 0, discountNote: s.discountNote || '', tip: Number(s.tip) || 0, total: Number(s.total) || 0,
     depositCredit: Number(s.depositCredit) || 0, paidAtShop, method: payLabel(s), cash: Number(s.cash) || 0,
+    surcharge: Number(s.surcharge) || 0, tax: s.tax && s.tax.type === 'vat' ? { type: 'vat', vatable: Number(s.tax.vatable) || 0, vat: Number(s.tax.vat) || 0, exempt: Number(s.tax.exempt) || 0 } : null,
     orNo: s.orNo || '', shop: { name: sh.name || '', wordmark: sh.wordmark || '', address: sh.address || '', phone: sh.phone || '', tagline: sh.tagline || '', tin: sh.tin || '', birPermit: sh.birPermit || '' },
     loyalty: s.customerId ? loyaltyFor(info, visits) : null
   };
@@ -334,7 +335,9 @@ export function receiptEmail(r, info, link) {
   const row = (k, v, b) => `<tr><td style="padding:4px 16px 4px 0;color:#555">${esc(k)}</td><td style="padding:4px 0;text-align:right">${b ? '<b>' : ''}${esc(v)}${b ? '</b>' : ''}</td></tr>`;
   const rows = [...r.lines.map(l => row(`${l.name}${l.qty > 1 ? ' ×' + l.qty : ''}`, peso(l.price * l.qty).replace('P', '₱'))),
     r.discount ? row(`Discount${r.discountNote ? ` (${r.discountNote})` : ''}`, '−' + peso(r.discount).replace('P', '₱')) : '', r.tip ? row('Tip', peso(r.tip).replace('P', '₱')) : '',
-    row('Total', peso(r.total).replace('P', '₱'), true), r.depositCredit ? row('Deposit paid online', '−' + peso(r.depositCredit).replace('P', '₱')) : '',
+    r.surcharge ? row('Payment fee', peso(r.surcharge).replace('P', '₱')) : '',
+    row('Total', peso(r.total).replace('P', '₱'), true),
+    ...(r.tax ? [row('VATable sales', peso(r.tax.vatable).replace('P', '₱')), row('VAT-exempt sales', peso(r.tax.exempt).replace('P', '₱')), row('VAT (12%)', peso(r.tax.vat).replace('P', '₱'))] : []), r.depositCredit ? row('Deposit paid online', '−' + peso(r.depositCredit).replace('P', '₱')) : '',
     row(`Paid at the shop (${r.method})`, peso(r.paidAtShop).replace('P', '₱'), true)].join('');
   const html = `<div style="font-family:Arial,sans-serif;max-width:520px;color:#111"><h2 style="margin:0 0 4px">${esc(shopName(info))}</h2>
 <p style="margin:0 0 12px;color:#555">Receipt · ${esc(fmtDate(r.date))}, ${esc(fmtTime(r.time))}${r.barberName ? ` · with ${esc(r.barberName)}` : ''}</p>
@@ -466,4 +469,32 @@ export function googleReviewsView(j) {
         author: String(a.displayName || 'Google user'), authorUri: String(a.uri || ''), photo: String(a.photoUri || ''), uri: String(r.googleMapsUri || '') };
     })
   };
+}
+
+// ---------- purchase orders to a supplier (Inventory → Orders) ----------
+const pesoPO = n => `₱${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function poLines(po) { return (po.items || []).filter(l => (Number(l.qty) || 0) > 0).map(l => ({ name: String(l.name || 'Item'), qty: Number(l.qty) || 0, unit: String(l.unit || ''), cost: Number(l.cost) || 0, sku: String(l.sku || '') })); }
+export function poText(po, sup, info) {
+  const sh = info.shop || {}, lines = poLines(po);
+  return [`Purchase order ${po.no} from ${sh.name || 'the shop'}`, sup && sup.contact ? `Hi ${sup.contact},` : 'Hi,', 'Please deliver:',
+    ...lines.map(l => `- ${l.name}${l.sku ? ` (${l.sku})` : ''} x${l.qty}${l.unit ? ' ' + l.unit : ''}`),
+    po.expected ? `Needed by ${fmtDate(po.expected)}.` : '', `Deliver to: ${sh.address || ''}`, po.note ? `Note: ${po.note}` : '',
+    `Please confirm. ${sh.phone ? 'Call or text ' + sh.phone + '.' : ''}`].filter(Boolean).join('\n');
+}
+export function poSms(po, sup, info) {
+  const lines = poLines(po).map(l => `${l.name} x${l.qty}`).join(', ');
+  return `${shopName(info)} order ${po.no}: ${lines}.${po.expected ? ` Needed by ${fmtDate(po.expected)}.` : ''} Please confirm${(info.shop || {}).phone ? ' at ' + info.shop.phone : ''}. Thank you!`.slice(0, 450);
+}
+export function poEmail(po, sup, info) {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sh = info.shop || {}, lines = poLines(po), total = lines.reduce((t, l) => t + l.qty * l.cost, 0), hasCost = lines.some(l => l.cost > 0);
+  const rows = lines.map(l => `<tr><td style="padding:6px 10px;border-bottom:1px solid #eee">${esc(l.name)}${l.sku ? `<div style="color:#777;font-size:12px">${esc(l.sku)}</div>` : ''}</td><td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right">${l.qty}${l.unit ? ' ' + esc(l.unit) : ''}</td>${hasCost ? `<td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right">${pesoPO(l.cost)}</td><td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right">${pesoPO(l.qty * l.cost)}</td>` : ''}</tr>`).join('');
+  const html = `<div style="font-family:Arial,sans-serif;max-width:640px;color:#111">
+    <h2 style="margin:0 0 4px">Purchase order ${esc(po.no)}</h2><p style="margin:0 0 16px;color:#555">${esc(sh.name || '')} · ${esc(fmtDate(po.date || ''))}</p>
+    <p>${sup && sup.contact ? `Hi ${esc(sup.contact)},` : 'Hello,'}</p><p>Please deliver the items below${po.expected ? ` by <b>${esc(fmtDate(po.expected))}</b>` : ''}.</p>
+    <table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#f4f4f4"><th style="padding:6px 10px;text-align:left">Item</th><th style="padding:6px 10px;text-align:right">Qty</th>${hasCost ? '<th style="padding:6px 10px;text-align:right">Unit cost</th><th style="padding:6px 10px;text-align:right">Amount</th>' : ''}</tr></thead><tbody>${rows}</tbody>
+    ${hasCost ? `<tfoot><tr><td colspan="3" style="padding:8px 10px;text-align:right"><b>Total</b></td><td style="padding:8px 10px;text-align:right"><b>${pesoPO(total)}</b></td></tr></tfoot>` : ''}</table>
+    <p style="margin-top:16px"><b>Deliver to:</b> ${esc(sh.name || '')}, ${esc(sh.address || '')}</p>${po.note ? `<p><b>Note:</b> ${esc(po.note)}</p>` : ''}
+    <p>Please reply to confirm the order and the delivery date.${sh.phone ? ` You can also call or text ${esc(sh.phone)}.` : ''}</p><p>Thank you,<br>${esc(sh.name || '')}</p></div>`;
+  return { subject: `Purchase order ${po.no} from ${shopName(info)}`, html, text: poText(po, sup, info) };
 }

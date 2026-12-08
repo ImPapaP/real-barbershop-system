@@ -4,6 +4,7 @@ import { call, db, deleteImage, demo, uploadImage } from '../fb.js';
 import { drawBanner } from '../banner.js';
 import { qrSvg } from '../qr.js';
 import { ACT, S, STYLES, TAB_VIEWS } from './state.js';
+import { payTaxPanel } from './paytax.js';
 import { $, ago, bdayWhen, chip, cur, custStats, field, fmtDate, icon, info, mark, money, newId, normPhone, opt, pageHead, patch, payExample, payRule, payType, pol, put, render, schedule, serviceStaff, services, short, shortDate, staffById, staffName, summary, toast, today } from './core.js';
 import { vCheckout, vOverview, vSchedule } from './ops.js';
 import { vMoney, vTeam } from './money.js';
@@ -97,6 +98,7 @@ export function vSetup() {
       ${services().map(s => `<tr><td><b>${esc(s.name)}</b><div class="muted small">${esc(s.desc || '')}</div></td><td>${s.group === 'her' ? 'Her' : 'Him'}${s.tier ? ` · ${s.tier === 'deluxe' ? 'Deluxe' : 'Regular'}` : ''}${s.kind === 'extra' ? ' · Add-on' : ''}</td><td>${esc(s.cat || '')}</td><td class="r">${esc(s.mins)}</td><td class="r"><b>${esc(priceLabel(s, cur()))}</b></td><td>${s.active !== false ? chip({ kind: 'good', icon: '✓', label: 'Shown' }) : chip({ kind: 'mute', icon: '–', label: 'Hidden' })}</td><td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="editService" data-id="${esc(s.id)}">Edit</button><button class="btn btn-sm btn-danger" data-act="delService" data-id="${esc(s.id)}">Remove</button></div></td></tr>`).join('')}
     </tbody></table></div></section>
   ${promosPanel()}
+  ${payTaxPanel()}
   ${signinsPanel()}
   <div class="grid2e">${pinPanel()}${clockSetupPanel()}</div>
   ${twoStepPanel()}

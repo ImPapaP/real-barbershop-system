@@ -38,7 +38,7 @@ import { getAuth } from 'firebase-admin/auth';
 import {
   validateRequest, policyOf, slotId, isActiveSlot, desiredSlots, slotStateFor, apptMins, startMs,
   verifyPaymongoSignature, rebookLink, newToken, tokenMatches, bookingCode, smsText, emailContent, eligibleBarbers,
-  servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches,
+  servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches, poEmail, poSms, poLines,
   maskEmail, maskPhone, cleanEvaluation, googleReviewsView, promoCheck, cleanCode, validProofImage, cleanBday, receiptView, receiptSms, receiptEmail, queueItems, accountView, depositFor, cleanOptions, withOption, hasDeposit, lateLimit, refundOnCancel,
   lateFine, lateRateOf, shiftStartOf, roleOf, ACCESS, loyaltyFor, hoursFor
 } from './src/core.js';
@@ -748,8 +748,8 @@ export const sendReceipt = onDocumentCreated({ document: 'sales/{id}', secrets: 
   const s = event.data && event.data.data(); if (!s || !s.rtoken) return;
   const info = await loadInfo(), pol = policyOf(info);
   if (pol.receipts === false) return;
-  let email = '';
-  if (s.apptId) { const a = await apptRef(s.apptId).get(); email = a.exists ? a.data().email || '' : ''; }
+  let email = validEmail(s.email) ? String(s.email).trim() : '';
+  if (!email && s.apptId) { const a = await apptRef(s.apptId).get(); email = a.exists ? a.data().email || '' : ''; }
   if (!email && s.customerId) { const c = await db.doc(`customers/${s.customerId}`).get(); email = c.exists ? c.data().email || '' : ''; }
   if (!s.phone && !email) return;
   const r = await receiptFor(event.params.id, s, info), link = receiptLink(event.params.id, s.rtoken);
@@ -759,6 +759,48 @@ export const sendReceipt = onDocumentCreated({ document: 'sales/{id}', secrets: 
   if (s.phone && pol.receiptTexts !== false) out.sms = await sendSms(smsCfg, normalizePhone(s.phone) || s.phone, receiptSms(r, info));
   if (email) out.email = await sendEmail(mailCfg, email, receiptEmail(r, info, link));
   await event.data.ref.update({ receiptSent: { at: Date.now(), ...out } }).catch(() => {});
+});
+
+// The receipt modal's "Email receipt": send (or send again) a sale's receipt to any address the client gives
+export const emailReceipt = onCall({ secrets: NOTIFY_SECRETS }, async req => {
+  const me = await adminOf(req); if (!me || roleOf(me) === 'staff') throw new HttpsError('permission-denied', 'Only the shop can do this.');
+  const id = String(req.data && req.data.id || ''), to = String(req.data && req.data.email || '').trim();
+  if (!id || id.includes('/')) throw new HttpsError('invalid-argument', 'Which sale?');
+  if (!validEmail(to)) throw new HttpsError('invalid-argument', 'Check the email address.');
+  const ref = db.doc(`sales/${id}`), snap = await ref.get(); if (!snap.exists) throw new HttpsError('not-found', 'Sale not found.');
+  let s = snap.data();
+  if (!s.rtoken) { s = { ...s, rtoken: crypto.randomBytes(16).toString('hex') }; await ref.update({ rtoken: s.rtoken }); }
+  const info = await loadInfo(), r = await receiptFor(id, s, info), link = receiptLink(id, s.rtoken);
+  const mailCfg = { user: SHOP_EMAIL.value(), pass: GMAIL_APP_PASSWORD.value(), fromName: (info.shop && info.shop.name) || 'Barbershop' };
+  const out = await sendEmail(mailCfg, to, receiptEmail(r, info, link));
+  await ref.update({ email: to, receiptSent: { ...(s.receiptSent || {}), at: Date.now(), email: out } }).catch(() => {});
+  await logActivity(me, 'sale', `Emailed the receipt for ${s.name || 'a walk-in'} to ${to}`);
+  return { ok: true, email: out };
+});
+
+// Inventory → Orders: send a purchase order to the supplier by email (copy to the shop, replies go to the shop) or text
+export const sendPurchaseOrder = onCall({ secrets: NOTIFY_SECRETS }, async req => {
+  const me = await bossOf(req); if (!me) throw new HttpsError('permission-denied', 'Only the owner can send orders.');
+  const id = String(req.data && req.data.id || ''), via = req.data && req.data.via === 'sms' ? 'sms' : 'email';
+  if (!id || id.includes('/')) throw new HttpsError('invalid-argument', 'Which order?');
+  const ref = db.doc(`orders/${id}`), snap = await ref.get(); if (!snap.exists) throw new HttpsError('not-found', 'Order not found.');
+  const po = snap.data(), sup = po.supplierId ? (await db.doc(`suppliers/${po.supplierId}`).get()).data() : null;
+  if (!sup) throw new HttpsError('failed-precondition', 'Choose a supplier for this order first.');
+  if (!poLines(po).length) throw new HttpsError('failed-precondition', 'Add at least one item to the order.');
+  const info = await loadInfo(); let ok = false, to = '';
+  if (via === 'email') {
+    to = String(sup.email || '').trim(); if (!validEmail(to)) throw new HttpsError('failed-precondition', 'Add the supplier’s email first (Inventory → Suppliers → Edit).');
+    const shopMail = SHOP_EMAIL.value();
+    ok = await sendEmail({ user: shopMail, pass: GMAIL_APP_PASSWORD.value(), fromName: (info.shop && info.shop.name) || 'Barbershop' }, to, { ...poEmail(po, sup, info), cc: shopMail, replyTo: shopMail });
+  } else {
+    to = normalizePhone(sup.phone || '') || ''; if (!to) throw new HttpsError('failed-precondition', 'Add the supplier’s mobile number first.');
+    ok = await sendSms({ apiKey: SEMAPHORE_API_KEY.value(), sender: SMS_SENDER_NAME.value() }, to, poSms(po, sup, info));
+  }
+  if (!ok) throw new HttpsError('unavailable', via === 'email' ? 'The email couldn’t be sent. Check the shop’s email settings, or copy the order and send it on Messenger.' : 'The text couldn’t be sent. Check the text-message credits, or copy the order instead.');
+  const at = Date.now();
+  await ref.update({ status: ['draft', 'sent'].includes(po.status || 'draft') ? 'sent' : po.status, sentAt: at, sentVia: via, history: [...(po.history || []), { at, s: 'sent', via, by: me.name || me.email || '' }].slice(-30) });
+  await logActivity(me, 'stock', `Sent order ${po.no} to ${sup.name} by ${via === 'email' ? 'email' : 'text'}`);
+  return { ok: true, to };
 });
 
 // Today's queue without names (public/queue), so the website can show the live walk-in wait

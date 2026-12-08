@@ -30,7 +30,7 @@ export function checkAlerts() {
   const fresh = [];
   for (const a of S.appointments) for (const ev of eventsOf(a)) if (!seen.has(ev.key)) { seen.add(ev.key); if (primed) fresh.push(ev); }
   primed = true;
-  if (fresh.length) { fresh.slice(-3).forEach(show); chime(); }
+  if (fresh.length) { fresh.slice(-3).forEach(show); chime(); fresh.slice(-3).forEach(ev => pushLocal(ev.title, detail(ev.a).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'))); }
 }
 export function resetAlerts() { seen.clear(); primed = false; }
 
@@ -57,6 +57,24 @@ function show(ev) {
   s.prepend(el); while (s.children.length > 4) s.lastChild.remove();
   setTimeout(close, 60000); // stays a minute, so someone who stepped away still sees it
   if (document.hidden) { unread++; document.title = `(${unread}) ${ev.title} · ${baseTitle}`; }
+}
+// Any other pop-up on the owner's or desk's screen (low stock, a staff expense request...): same look, own buttons
+export function alertCard({ kind = 'info', icon = '!', title, detail = '', buttons = '', sound = true }) {
+  const s = stack(), el = document.createElement('div');
+  el.className = `alert alert-${kind}`; el.setAttribute('role', 'alert');
+  el.innerHTML = `<b class="alert-ic" aria-hidden="true">${icon}</b><div class="alert-txt"><b>${esc(title)}</b><span>${detail}</span></div><div class="alert-btns">${buttons}<button type="button" class="btn btn-sm btn-ghost alert-x" aria-label="Dismiss">✕</button></div>`;
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+  el.querySelector('.alert-x').onclick = close; el.querySelectorAll('.alert-btns a, .alert-btns [data-act]').forEach(b => b.addEventListener('click', () => setTimeout(close, 0)));
+  s.prepend(el); while (s.children.length > 4) s.lastChild.remove();
+  setTimeout(close, 60000);
+  if (document.hidden) { unread++; document.title = `(${unread}) ${title} · ${baseTitle}`; }
+  if (sound) chime();
+  pushLocal(title, detail.replace(/<[^>]+>/g, ''));
+}
+// When the dashboard is open in the background, the same news as a phone or computer notification (if allowed)
+export function pushLocal(title, body) {
+  try { if (!document.hidden || typeof Notification === 'undefined' || Notification.permission !== 'granted' || localStorage.getItem('rb-push') !== 'on') return; } catch (_) { return; }
+  navigator.serviceWorker && navigator.serviceWorker.ready.then(r => r.showNotification(title, { body, icon: '../assets/logo-192.png', badge: '../assets/favicon-64.png', tag: 'rb-' + title })).catch(() => {});
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { unread = 0; document.title = baseTitle; } });
 

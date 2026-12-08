@@ -2,11 +2,12 @@
 import { buildXlsx, colName, xlDate, xlTime } from '../xlsx.js';
 import { esc, isServiceStaff, sum } from '../shared.js';
 import { EXP_CATS, METHODS, PERIODS, S } from './state.js';
-import { $, addDays, av, barChart, basePayOn, buckets, chip, field, fmtDate, hbars, icon, info, kpi, methodName, money, netOf, num, opt, pageHead, paidIn, payExample, payFor, payLabel, payRule, payStart, payType, periodRange, rangeLabel, roleName, round2, services, serviceStaff, short, shortDate, staffAll, staffById, staffName, summary, svcNames, toast, today, usedMethod } from './core.js';
+import { $, isCapex, addDays, av, barChart, basePayOn, buckets, chip, field, fmtDate, hbars, icon, info, kpi, methodName, money, netOf, num, opt, pageHead, paidIn, payExample, payFor, payLabel, payRule, payStart, payType, periodRange, rangeLabel, roleName, round2, services, serviceStaff, short, shortDate, staffAll, staffById, staffName, summary, svcNames, toast, today, usedMethod } from './core.js';
 import { salesTable } from './ops.js';
 import { closeModal, openModal } from './modals.js';
 import { timePanel } from './staffapp.js';
 import { filterDD } from './tables.js';
+import { taxPanel } from './paytax.js';
 
 // ---------- tab: money ----------
 export const ICON_DL = '<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.5L10 13l4.5-4.5M4 16.5h12"/></svg>';
@@ -30,7 +31,7 @@ export function exportRows(r) {
     services: svcNames(a.serviceIds, a.options), products: '', method: methodName(a.deposit.method), svc: 0, prod: 0, disc: 0, tip: 0,
     total: a.deposit.amount, online: a.deposit.amount, shop: 0, comm: 0
   }));
-  const exps = [...s.exps].sort((a, b) => a.date.localeCompare(b.date)).map(e => ({ date: e.date, cat: e.cat, desc: e.desc || '', method: e.method || '', amount: e.amount || 0 }));
+  const exps = [...s.exps].sort((a, b) => a.date.localeCompare(b.date)).map(e => ({ date: e.date, cat: e.cat, kind: isCapex(e) ? 'CapEx' : 'OpEx', desc: e.desc || '', method: e.method || '', amount: e.amount || 0 }));
   return { s, sales: [...sales, ...kept].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), exps };
 }
 export function exportXlsx() {
@@ -51,8 +52,8 @@ export function exportXlsx() {
     [{ v: 'Overview', s: 'section' }, { v: 'Amount', s: 'sectionR' }],
     ['Service sales', M(s.svc)], ['Product sales', M(s.prod)], ['Discounts given', M(-s.disc)], ['Deposits kept (no-shows, cancellations)', M(s.keptAmt)],
     [{ v: 'Income (excl. tips)', s: 'label' }, { v: s.income, s: 'total' }],
-    ['Barbers’ guaranteed daily pay', M(-s.base)], ['Barber commissions', M(-s.comm)], ['Expenses', M(-s.exp)],
-    [{ v: 'Net profit', s: 'label' }, { v: s.profit, s: 'total' }], [],
+    ['Barbers’ guaranteed daily pay', M(-s.base)], ['Barber commissions', M(-s.comm)], ['Running costs (OpEx)', M(-s.opex)], ['Payment fees', M(-s.fees)],
+    [{ v: 'Net profit', s: 'label' }, { v: s.profit, s: 'total' }], ['Equipment & improvements (CapEx, not in profit)', M(-s.capex)], [],
     ['Clients served', { v: s.count, s: 'int' }], ['Average ticket', M(s.avg)], ['Tips collected for barbers', M(s.tips)], ['Paid online as deposits', M(s.deposits + s.keptAmt)], []];
   const byMethod = METHODS.map(m => [m, sum(s.sales, x => paidIn(x, m))]);
   byMethod.push(['Online deposits (PayMongo)', s.deposits + s.keptAmt]);
@@ -89,16 +90,16 @@ export function exportXlsx() {
   if (bRows.length) bookSh.push(totalRow(9, 5, 4 + bRows.length, 'Total', [3, 4, 5, 7, 8]));
   else bookSh.push([{ v: 'No numbered receipts in this period. Turn on official receipt numbers in Shop setup.', s: 'sub' }]);
   // Expenses
-  const eRows = exps.map(e => [D(e.date), e.cat, e.desc, e.method, M(e.amount)]);
-  const expSh = [...head('Expenses'), ['Date', 'Category', 'Description', 'Paid by', 'Amount'].map((t, i) => H(t, i, 4)), ...eRows];
-  if (eRows.length) expSh.push(totalRow(5, 5, 4 + eRows.length, 'Total', [4]));
+  const eRows = exps.map(e => [D(e.date), e.cat, e.kind, e.desc, e.method, M(e.amount)]);
+  const expSh = [...head('Expenses'), ['Date', 'Category', 'Type', 'Description', 'Paid by', 'Amount'].map((t, i) => H(t, i, 5)), ...eRows];
+  if (eRows.length) expSh.push(totalRow(6, 5, 4 + eRows.length, 'Total', [5]));
 
   const blob = buildXlsx([
     { name: 'Summary', cols: [40, 13, 10, 14, 13, 14, 15, 14, 17, 18], rows: sum1 },
     { name: 'Day by day', cols: [18, 10, 15, 14, 15, 15, 15], rows: daily, freeze: 'A5', filter: dRows.length ? `A4:G${4 + dRows.length}` : '' },
     { name: 'Sales', cols: [18, 10, 14, 22, 14, 34, 22, 13, 13, 13, 12, 11, 13, 13, 14, 13], rows: salesSh, freeze: 'A5', filter: sRows.length ? `A4:P${4 + sRows.length}` : '' },
     { name: 'Sales book', cols: [16, 16, 24, 14, 12, 14, 14, 16, 16], rows: bookSh, freeze: 'A5', filter: bRows.length ? `A4:I${4 + bRows.length}` : '' },
-    { name: 'Expenses', cols: [18, 18, 36, 16, 15], rows: expSh, freeze: 'A5', filter: eRows.length ? `A4:E${4 + eRows.length}` : '' }
+    { name: 'Expenses', cols: [18, 20, 10, 36, 16, 15], rows: expSh, freeze: 'A5', filter: eRows.length ? `A4:F${4 + eRows.length}` : '' }
   ], { title: `${shop.name} income and expenses, ${rangeLabel(r)}`, author: shop.name });
   saveBlob(blob, fileBase(r) + '.xlsx');
   toast('Excel file downloaded');
@@ -125,9 +126,9 @@ export function vMoney() {
   ${periodBar()}
   <section class="kpis">
     ${kpi('Income', money(s.income), `<span class="d">${s.count} clients · avg ticket ${money(s.avg)}</span>`)}
-    ${kpi('Expenses', money(s.exp), `<span class="d">${s.exps.length} entries</span>`)}
+    ${kpi('Expenses', money(s.exp), `<span class="d">${s.exps.length} entries${s.capex ? ` · ${money(s.capex)} CapEx` : ''}</span>`)}
     ${kpi('Barber pay', money(s.staffPay), `<span class="d">Daily pay ${money(s.base)} + commission ${money(s.comm)}</span>`)}
-    ${kpi('Net profit', `<span class="${s.profit >= 0 ? '' : 'down'}">${money(s.profit)}</span>`, `<span class="d">Income − barber pay − expenses</span>`)}
+    ${kpi('Net profit', `<span class="${s.profit >= 0 ? '' : 'down'}">${money(s.profit)}</span>`, `<span class="d">Income − staff pay − running costs − fees</span>`)}
   </section>
   <section class="panel"><div class="panel-h"><h2>Income vs expenses</h2><span class="muted small">${bk[0] && bk[0].key.length === 7 ? 'By month' : 'By day'} · income excludes tips</span></div>${barChart(bk, [{ name: 'Income', values: inc, cls: 's1' }, { name: 'Expenses', values: out, cls: 's2' }])}</section>
   <div class="grid3">
@@ -140,14 +141,17 @@ export function vMoney() {
     <div><span>Discounts given</span><span>${money(-s.disc, 1)}</span></div><div><span>Deposits kept (no-shows, cancellations)</span><span>${money(s.keptAmt, 1)}</span></div>
     <div><b>Income (excl. tips)</b><b>${money(s.income, 1)}</b></div>
     <div><span>Barbers’ guaranteed daily pay</span><span>${money(-s.base, 1)}</span></div>
-    <div><span>Barber commissions</span><span>${money(-s.comm, 1)}</span></div><div><span>Expenses</span><span>${money(-s.exp, 1)}</span></div>
+    <div><span>Barber commissions</span><span>${money(-s.comm, 1)}</span></div><div><span>Running costs (OpEx)</span><span>${money(-s.opex, 1)}</span></div>
+    ${s.fees ? `<div><span>Payment fees</span><span>${money(-s.fees, 1)}</span></div>` : ''}
     <div style="border-top:1px solid var(--line-2);padding-top:8px"><b>Net profit</b><b class="${s.profit >= 0 ? 'up' : 'down'}">${money(s.profit, 1)}</b></div>
+    ${s.capex ? `<div class="muted"><span>Equipment &amp; improvements (CapEx, not in profit)</span><span>${money(-s.capex, 1)}</span></div>` : ''}
     <div class="muted"><span>Of income, paid online as deposits</span><span>${money(s.deposits + s.keptAmt, 1)}</span></div>
     <div class="muted"><span>Tips collected for barbers</span><span>${money(s.tips, 1)}</span></div></div>
-    <p class="muted small" style="margin-top:10px">PayMongo deducts its fees before paying out. Record them as a “Payment fees” expense from your PayMongo payout report.</p></section>
+    <p class="muted small" style="margin-top:10px">Payment fees are counted automatically: the fee of each payment method at the shop (Shop setup → Payments &amp; tax) and PayMongo’s fee on online down payments. CapEx is money spent on things that last years (chairs, renovation); it’s kept out of the month’s profit.</p></section>
+  ${taxPanel(s)}
   <section class="panel"><div class="panel-h"><h2>Expenses</h2><div class="row">${filterDD('exp', (S.expCat ? 1 : 0) + (S.expMethod ? 1 : 0), `<div class="fdd-grid">${field('Category', `<select id="ex-cat" data-bind="expCat" data-live>${opt('', `All (${allExps.length})`, !S.expCat)}${expCats.map(c => opt(c, c, c === S.expCat)).join('')}</select>`, 'ex-cat')}${field('Paid by', `<select id="ex-m" data-bind="expMethod" data-live>${opt('', 'Any', !S.expMethod)}${METHODS.map(m => opt(m, m, m === S.expMethod)).join('')}</select>`, 'ex-m')}</div>`)}<button class="btn btn-sm" data-act="newExpense">+ Expense</button></div></div>
     ${exps.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Paid by</th><th class="r">Amount</th><th></th></tr></thead><tbody>
-      ${exps.map(e => `<tr><td class="num nowrap">${shortDate(e.date)}</td><td>${esc(e.cat)}</td><td>${esc(e.desc || '')}</td><td>${esc(e.method || '')}</td><td class="r"><b>${money(e.amount, 1)}</b></td><td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="editExpense" data-id="${esc(e.id)}">Edit</button><button class="btn btn-sm btn-danger" data-act="delExpense" data-id="${esc(e.id)}">Delete</button></div></td></tr>`).join('')}
+      ${exps.map(e => `<tr><td class="num nowrap">${shortDate(e.date)}</td><td>${esc(e.cat)}${isCapex(e) ? ' ' + chip({ kind: 'info', icon: '▣', label: 'CapEx' }) : ''}${e.requestId ? ' ' + chip({ kind: 'mute', icon: '✓', label: 'Staff request' }) : ''}</td><td>${esc(e.desc || '')}</td><td>${esc(e.method || '')}</td><td class="r"><b>${money(e.amount, 1)}</b></td><td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="editExpense" data-id="${esc(e.id)}">Edit</button><button class="btn btn-sm btn-danger" data-act="delExpense" data-id="${esc(e.id)}">Delete</button></div></td></tr>`).join('')}
     </tbody></table></div>` : '<p class="empty">No expenses in this period. Record rent, bills and supplies with “+ Expense”.</p>'}</section>
   <section class="panel"><div class="panel-h"><h2>Sales</h2><div class="row"><span class="muted small">${sales.length}${sales.length !== allSales.length ? ` of ${allSales.length}` : ''} in this period</span>${filterDD('sales', (S.saleBarber ? 1 : 0) + (S.saleMethod ? 1 : 0), `<div class="fdd-grid">${field('Barber', `<select id="sl-b" data-bind="saleBarber" data-live>${opt('', 'Everyone', !S.saleBarber)}${serviceStaff().map(b => opt(b.id, b.name, b.id === S.saleBarber)).join('')}</select>`, 'sl-b')}${field('Payment', `<select id="sl-m" data-bind="saleMethod" data-live>${opt('', 'Any', !S.saleMethod)}${METHODS.map(m => opt(m, m, m === S.saleMethod)).join('')}</select>`, 'sl-m')}</div>`)}</div></div>${salesTable(sales)}</section>`;
 }

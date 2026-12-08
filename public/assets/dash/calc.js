@@ -36,3 +36,31 @@ export function cutoffShift(c, n) { let [y, m] = c.slice(0, 7).split('-').map(Nu
 export const cutoffIdx = c => { const [y, m] = c.slice(0, 7).split('-').map(Number); return (y * 12 + m - 1) * 2 + (+c.slice(8) - 1); };
 // what's left to pay on a payslip
 export const slipNet = ({ base = 0, comm = 0, dep = 0, tips = 0, fines = 0, adv = [] }) => { const gross = round2(base + comm + dep + tips); return { gross, net: round2(gross - fines - round2(sum(adv, x => x.amount || 0))) }; };
+
+// ---------- payment fees ----------
+// rates: { Card: { pct: 3.125, fixed: 13.39, client: false }, GCash: {...} }. client: true adds the fee to the client's bill.
+export function feeFor(amount, rate) { if (!rate || !(amount > 0)) return 0; const f = amount * num(rate.pct) / 100 + num(rate.fixed); return f > 0 ? round2(f) : 0; }
+// What the client pays on top (only methods set to "client pays"), worked out on the part paid that way.
+export function surchargeOf(parts, rates) { return round2(parts.reduce((t, [m, amt]) => t + (rates && rates[m] && rates[m].client ? feeFor(amt, rates[m]) : 0), 0)); }
+// What each payment method costs the shop on a sale: { byMethod: { Card: 25.9 }, total }
+export function feesOf(parts, rates) {
+  const byMethod = {}; let total = 0;
+  for (const [m, amt] of parts) { const f = feeFor(amt, rates && rates[m]); if (f) { byMethod[m] = round2((byMethod[m] || 0) + f); total += f; } }
+  return { byMethod, total: round2(total) };
+}
+// Online down payments through PayMongo (their published rates, before 12% VAT on the fee)
+export const ONLINE_FEES = { gcash: { pct: 2.23 }, paymaya: { pct: 1.79 }, card: { pct: 3.125, fixed: 13.39 }, qrph: { pct: 1.34 }, grab_pay: { pct: 2.23 } };
+// manual: paid by GCash screenshot straight to the shop's number (no PayMongo fee)
+export const onlineFeeOf = (dep, manual, table = ONLINE_FEES) => { if (manual || !dep || !(dep.amount > 0)) return 0; const r = table[dep.method] || table.gcash; return round2(feeFor(dep.amount, r) * 1.12); };
+
+// ---------- VAT (prices include 12% VAT) ----------
+// A VAT-registered shop's receipt splits the sale (tips aside) into VATable sales and VAT. Sales to seniors and
+// PWDs are VAT-exempt: the 20% discount comes off the price without VAT.
+export const VAT_RATE = 0.12;
+export function vatOf(amount, exempt) {
+  const a = round2(Math.max(0, amount));
+  if (exempt) return { vatable: 0, vat: 0, exempt: a };
+  const vatable = round2(a / (1 + VAT_RATE)); return { vatable, vat: round2(a - vatable), exempt: 0 };
+}
+// Senior / PWD on a VAT-registered shop: the price without VAT, less 20%. Returns the discount amount.
+export const seniorDiscount = (sub, vatShop) => round2(vatShop ? sub - sub / (1 + VAT_RATE) * 0.8 : sub * 0.2);

@@ -121,6 +121,7 @@ export function vReports() {
   <div class="kpis">${kpi('Sales', money(D.total), dPct(D.total, P.total))}${kpi('Clients served', D.count, dPct(D.count, P.count))}${kpi('Average ticket', money(D.avg), dPct(D.avg, P.avg))}${kpi('Returning clients', pct(D.repeat), `<span class="d">${D.returning} of ${D.keys} known clients came before</span>`)}${kpi('No-show rate', pct(D.nsRate), `<span class="d">${D.ns} of ${D.appts.length} bookings · before: ${pct(P.nsRate)}</span>`)}</div>
   ${forecastPanel()}
   ${accuracyPanel()}
+  ${chairPanel(D.sales)}
   <section class="panel rep" data-rep="month"><div class="panel-h"><h2>This month vs last month</h2>${exportBtns('month')}</div>
     <p class="muted small">Days 1–${dToday}: <b>${money(cmTo)}</b> this month vs <b>${money(pmTo)}</b> last month ${dPct(cmTo, pmTo)}</p>
     ${barChart(bk, [{ name: 'This month', cls: 's1', values: cm }, { name: 'Last month', cls: 's2', values: pm }])}</section>
@@ -195,6 +196,16 @@ export function forecastScores(days = 28) {
     return { d, actual: cnt(d), model: forecastModel(d).clients[dow], lastWeek: last7[6], avg7: sum(last7, x => x) / 7 };
   });
   return { rows, score: scoreForecasts(rows) };
+}
+// Service timer: how long each barber actually takes in the chair against the time the services are set to take
+export function chairPanel(sales) {
+  const timed = sales.filter(s => s.chairMins > 0 && s.plannedMins > 0);
+  if (!timed.length) return `<section class="panel"><div class="panel-h"><h2>Time in the chair</h2></div><p class="empty">No timed visits in this period yet. The timer starts when a visit is set to “In chair” (or Start in the walk-in queue) and stops at checkout.</p></section>`;
+  const rows = serviceStaff().map(b => { const x = timed.filter(s => s.barberId === b.id); if (!x.length) return null; const act = sum(x, s => s.chairMins) / x.length, plan = sum(x, s => s.plannedMins) / x.length; return { b, n: x.length, act, plan, over: x.filter(s => s.chairMins > s.plannedMins + 5).length }; }).filter(Boolean).sort((a, b) => (b.act - b.plan) - (a.act - a.plan));
+  return `<section class="panel"><div class="panel-h"><h2>Time in the chair</h2><span class="muted small">${timed.length} timed visits</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Barber</th><th class="r">Visits timed</th><th class="r">Average time</th><th class="r">Set time</th><th class="r">Difference</th><th class="r">Ran 5+ min over</th></tr></thead><tbody>
+    ${rows.map(x => { const d = Math.round(x.act - x.plan); return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(x.b)}<b>${esc(x.b.name)}</b></div></td><td class="r">${x.n}</td><td class="r">${Math.round(x.act)} min</td><td class="r">${Math.round(x.plan)} min</td><td class="r"><span class="${d > 5 ? 'down' : ''}">${d > 0 ? '+' : ''}${d} min</span></td><td class="r">${x.over} of ${x.n}</td></tr>`; }).join('')}
+    </tbody></table></div><p class="muted small" style="margin-top:10px">If someone is always over, the service may need more minutes in Shop setup so online bookings don’t overlap.</p></section>`;
 }
 export function accuracyPanel() {
   const F = forecastScores(), fs = F.score, M = noShowModel();

@@ -77,6 +77,7 @@ service cloud.firestore {
     match /refs/{id} { allow read, write: if front(); }
     match /proofs/{id} { allow read, write: if front(); }
     match /closings/{id} { allow read, write: if front(); }
+    match /held/{id} { allow read, write: if front(); } // parked checkout tickets
     match /attendance/{id} { allow read: if front() || own('barberId'); allow write: if front(); }
     match /sales/{id} { allow read: if front() || own('barberId'); allow create, update: if front(); allow delete: if boss(); }
     match /inventory/{id} { allow read: if front(); allow update: if front(); allow create, delete: if boss(); }
@@ -90,6 +91,8 @@ service cloud.firestore {
     match /payouts/{id} { allow read: if boss() || own('barberId'); allow write: if boss(); }
     match /payslips/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
     match /advances/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
+    match /suppliers/{id} { allow read, write: if boss(); }
+    match /orders/{id} { allow read, write: if boss(); } // purchase orders to suppliers
     match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, receipt numbers ...
   }
 }

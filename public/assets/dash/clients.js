@@ -3,6 +3,7 @@ import { bdayDays, esc, fmtBday, initials, phoneKey, sum } from '../shared.js';
 import { S } from './state.js';
 import { $, addDays, ago, bdayPromoText, bdayWhen, chip, custStats, field, fmtDate, icon, info, kpi, loyaltyN, money, normPhone, num, opt, pageHead, parseYmd, periodRange, pol, shortDate, today, usualBarber, ymd } from './core.js';
 import { filterDD, liveCoupons } from './tables.js';
+import { onOrder, orderPrompts, ordersView, stockTabs, supById, suppliersView } from './stockorders.js';
 
 // ---------- tab: clients ----------
 export function vClients() {
@@ -51,7 +52,11 @@ export function vStock() {
   const all = [...S.inventory].sort((a, b) => (a.cat || '').localeCompare(b.cat || '') || a.name.localeCompare(b.name));
   const f = S.stockFilter, sq = (S.stockQ || '').trim().toLowerCase(), list = all.filter(i => (f === 'all' || (f === 'low' ? i.stock <= i.reorder : i.cat === f)) && (!sq || i.name.toLowerCase().includes(sq)));
   const low = all.filter(i => i.stock <= i.reorder).length;
+  const view = S.stockView || 'items';
+  if (view !== 'items') return `${pageHead(view === 'orders' ? 'Orders to suppliers' : 'Who you buy from', 'Inventory', view === 'orders' ? `<button class="btn btn-primary" data-act="poNew">+ New order</button>` : `<button class="btn btn-primary" data-act="supNew">+ Supplier</button>`)}${stockTabs()}${view === 'orders' ? ordersView() : suppliersView()}`;
   return `${pageHead(`${all.length} items`, 'Inventory', `<button class="btn btn-primary" data-act="newItem">+ Item</button>`)}
+  ${stockTabs()}
+  ${orderPrompts()}
   <section class="kpis">
     ${kpi('Low or out of stock', low, low ? '<span class="d">Reorder soon</span>' : '<span class="d">All stocked</span>')}
     ${kpi('Stock value at cost', money(sum(all, i => Math.max(0, i.stock) * (i.cost || 0))))}
@@ -59,10 +64,10 @@ export function vStock() {
   </section>
   <section class="panel">
     <div class="toolbar" style="margin-bottom:12px"><input type="search" id="st-q" data-bind="stockQ" data-live value="${esc(S.stockQ || '')}" placeholder="Search items" aria-label="Search items">${filterDD('stock', f !== 'all' ? 1 : 0, `<div class="seg seg-col" role="group" aria-label="Show">${[['all', 'All items'], ['Retail', 'Retail (sold to clients)'], ['Supply', 'Shop supplies'], ['low', 'Low or out of stock']].map(([k, l]) => `<button type="button" data-act="stockFilter" data-v="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>`)}</div>
-    ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Type</th><th class="r">In stock</th><th class="r">Reorder at</th><th class="r">Cost</th><th class="r">Price</th><th>Status</th><th></th></tr></thead><tbody>
-      ${list.map(i => `<tr><td><b>${esc(i.name)}</b><div class="stockbar" aria-hidden="true"><i style="width:${Math.min(100, Math.max(0, i.stock) / Math.max(1, (i.reorder || 1) * 3) * 100).toFixed(0)}%"></i></div></td><td>${i.cat === 'Retail' ? 'Retail' : 'Shop supply'}</td><td class="r"><b>${i.stock}</b> <span class="muted small">${esc(i.unit || '')}</span></td><td class="r">${i.reorder}</td><td class="r">${money(i.cost || 0)}</td><td class="r">${i.cat === 'Retail' ? money(i.price || 0) : '—'}</td><td>${stockChip(i)}</td>
+    ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Item</th><th>Type</th><th>Supplier</th><th class="r">In stock</th><th class="r">Reorder at</th><th class="r">Cost</th><th class="r">Price</th><th>Status</th><th></th></tr></thead><tbody>
+      ${list.map(i => `<tr><td><b>${esc(i.name)}</b><div class="stockbar" aria-hidden="true"><i style="width:${Math.min(100, Math.max(0, i.stock) / Math.max(1, (i.reorder || 1) * 3) * 100).toFixed(0)}%"></i></div></td><td>${i.cat === 'Retail' ? 'Retail' : 'Shop supply'}</td><td class="small">${esc((supById(i.supplierId) || {}).name || '—')}${onOrder(i.id) ? `<div>${chip({ kind: 'info', icon: '⇢', label: 'On order' })}</div>` : ''}</td><td class="r"><b>${i.stock}</b> <span class="muted small">${esc(i.unit || '')}</span></td><td class="r">${i.reorder}</td><td class="r">${money(i.cost || 0)}</td><td class="r">${i.cat === 'Retail' ? money(i.price || 0) : '—'}</td><td>${stockChip(i)}</td>
         <td><div class="acts"><button class="btn btn-sm" data-act="adjust" data-id="${esc(i.id)}" data-dir="in">Receive</button><button class="btn btn-sm" data-act="adjust" data-id="${esc(i.id)}" data-dir="out">Use</button><button class="btn btn-sm btn-ghost" data-act="editItem" data-id="${esc(i.id)}">Edit</button></div></td></tr>`).join('')}
     </tbody></table></div>` : '<p class="empty">No items here. Add pomades, blades and other supplies with “+ Item”.</p>'}
-    <p class="muted small" style="margin-top:12px">Retail products sold at checkout come off stock automatically. Record shop supplies you open with “Use”.</p>
+    <p class="muted small" style="margin-top:12px">Retail products sold at checkout come off stock automatically. Record shop supplies you open with “Use”. When an item reaches its reorder level you’re asked whether to order it from its supplier.</p>
   </section>`;
 }
