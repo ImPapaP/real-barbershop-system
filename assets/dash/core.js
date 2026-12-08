@@ -9,7 +9,7 @@ import { finesIn } from './staffapp.js';
 import { applyPaging } from './tables.js';
 import { riskChip } from './reports.js';
 import { alertBtn } from './alerts.js';
-import { pushBtn } from './push.js';
+import { appBtn, pushBtn } from './push.js';
 import { ask } from './confirm.js';
 import { noteWrite } from './offline.js';
 import { round2, num, atShopOf, paidParts, paidIn, usedMethod, onlineFeeOf, ONLINE_FEES } from './calc.js';
@@ -184,7 +184,7 @@ export function inner() {
       <div class="nav-search side-search" role="search">${S.navMini ? `<button type="button" class="btn btn-sm btn-ghost ns-mini" data-act="navSearch" title="Search (/ or Ctrl+K)" aria-label="Search the dashboard">${icon('search')}</button>` : `<span class="ns-ic" aria-hidden="true">${icon('search')}</span><label class="sr" for="nav-q">Search the dashboard</label><input id="nav-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search…" value="${esc(S.navQ || '')}" role="combobox" aria-controls="nav-results" aria-expanded="false" aria-autocomplete="list" aria-describedby="nav-q-hint"><kbd class="ns-key" id="nav-q-hint" aria-label="Shortcut: slash">/</kbd>`}<span class="sr" id="nav-live" aria-live="polite"></span></div>
       <nav class="side-nav" aria-label="Dashboard">${links}</nav>
       <div class="side-foot"><div class="foot-who">${whoChip()}<button class="btn btn-sm btn-ghost foot-out" data-act="logout" title="Sign out" aria-label="Sign out">${icon('out')}</button></div>
-        <div class="foot-row">${themeBtn('btn btn-sm btn-ghost', true)}${alertBtn()}${pushBtn()}<a class="btn btn-sm btn-ghost" href="../" target="_blank" rel="noopener" title="Open the website">${icon('site')}<span class="lbl">Website</span></a><button type="button" class="btn btn-sm btn-ghost side-mini" data-act="navMini" aria-pressed="${!!S.navMini}" aria-label="${S.navMini ? 'Show the full menu' : 'Shrink the menu to icons'}" title="${S.navMini ? 'Show the full menu' : 'Shrink the menu'}">${icon(S.navMini ? 'expand' : 'collapse')}</button></div></div>
+        <div class="foot-row">${themeBtn('btn btn-sm btn-ghost', true)}${alertBtn()}${pushBtn()}${appBtn()}<a class="btn btn-sm btn-ghost" href="../" target="_blank" rel="noopener" title="Open the website">${icon('site')}<span class="lbl">Website</span></a><button type="button" class="btn btn-sm btn-ghost side-mini" data-act="navMini" aria-pressed="${!!S.navMini}" aria-label="${S.navMini ? 'Show the full menu' : 'Shrink the menu to icons'}" title="${S.navMini ? 'Show the full menu' : 'Shrink the menu'}">${icon(S.navMini ? 'expand' : 'collapse')}</button></div></div>
     </aside>
     <main class="main" id="main" tabindex="-1"><div class="main-in${S.enter ? ' enter' : ''}">${loadingNote()}${S.infoMissing && isBoss() ? setupBanner() : ''}${elevBanner()}${OWNER_TABS.includes(tab) && !isBoss() && !can(tab) ? vLocked(tab) : tabify(tab, TAB_VIEWS[tab](), label)}</div></main>
   </div>`;

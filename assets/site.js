@@ -6,6 +6,7 @@ import { worksOn,
   availableTimes, bookableDates, timeChips, initials, canServe, comboError, TIERS, STARTER, STARTER_STAFF, publicBarber, revealOnScroll, morph, brand, LOGO_LG, dur, isServiceStaff, toMin, fromMin, addDays, blockTimes, slotId, messengerLink, defaultFaq, monthGrid, shiftMonth, BACK_IC, bdaySelects, cleanBday, BDAY_TITLE, BDAY_HINT, queueEstimate, resizeImage, depositFor
 } from './shared.js';
 import { paintBanners } from './banner.js';
+import { install, installCard, netBanner, registerSW, standalone } from './pwa.js';
 import { S, info, cur, m, svcs } from './site/state.js';
 import { ic } from './site/icons.js';
 import { reduced, syncHeader, syncScrollFx, GAL, layoutGallery, kinetic, syncNav } from './site/fx.js';
@@ -228,7 +229,7 @@ function page() {
   <footer class="site-foot site-foot2">
     <div class="foot-stripe" aria-hidden="true"></div>
     <div class="wrap f-grid">
-      <div class="f-brand"><span class="wordmark">${brand(shop.wordmark || shop.name, 'sm')}</span><p>${esc(shop.tagline || '')}</p><button class="btn btn-accent" data-act="scroll" data-to="book">Book now ${ic('arrow')}</button></div>
+      <div class="f-brand"><span class="wordmark">${brand(shop.wordmark || shop.name, 'sm')}</span><p>${esc(shop.tagline || '')}</p><div class="row f-cta"><button class="btn btn-accent" data-act="scroll" data-to="book">Book now ${ic('arrow')}</button>${standalone() ? '' : `<button class="btn btn-ghost f-app" data-act="getApp"><img src="assets/icons/app-192.png" alt="" width="20" height="20">Get the app</button>`}</div></div>
       <div><h4>Visit</h4><p>${esc(shop.address)}</p><p><a href="tel:${esc(String(shop.phone || '').replace(/[^\d+]/g, ''))}">${esc(shop.phone)}</a></p><p><a href="${esc(mapUrl)}" target="_blank" rel="noopener">Get directions</a></p></div>
       <div><h4>Hours</h4>${hourGroups(I.hours).map(g => `<p><span>${g.label}</span> ${g.text}</p>`).join('')}</div>
       <div><h4>Follow</h4>${shop.facebook ? `<p><a href="${esc(shop.facebook)}" target="_blank" rel="noopener">Facebook</a></p>` : ''}${shop.instagram ? `<p><a href="${esc(shop.instagram)}" target="_blank" rel="noopener">Instagram</a></p>` : ''}${messengerLink(shop) ? `<p><a href="${esc(messengerLink(shop))}" target="_blank" rel="noopener">Messenger</a></p>` : ''}<p><a href="account.html">My visits</a></p></div>
@@ -972,6 +973,7 @@ function lightbox() {
 
 // ---------- actions ----------
 const ACT = {
+  getApp() { install('REAL Barbers').then(r => { if (r === 'unavailable') toast('Open this page in Chrome (Android) or Safari (iPhone) to install the app.'); else if (r === 'accepted') toast('Installed. Find REAL Barbers on your home screen.'); }); },
   resetDemo,
   top() { window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); },
   scroll(el) { document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' }); },
@@ -1149,6 +1151,7 @@ addEventListener('resize', () => { syncStickyBar(); layoutGallery(); syncScrollF
 
 // ---------- start ----------
 renderAll();
+registerSW('sw.js'); netBanner(); installCard();
 {
   const slow = setTimeout(() => { S.slow = true; schedule(); }, 10000);
   db.doc('public/queue').onSnapshot(s => { S.queue = s.exists ? s.data() : null; schedule(); }, () => {});

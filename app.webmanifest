@@ -1,0 +1,24 @@
+{
+  "id": "./?app=client",
+  "name": "REAL Barbers",
+  "short_name": "REAL Barbers",
+  "description": "Book a haircut at REAL Barbers Antipolo, join the walk-in queue, and keep your loyalty card.",
+  "lang": "en-PH",
+  "start_url": "./?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
+  "categories": ["lifestyle", "beauty"],
+  "icons": [
+    { "src": "assets/icons/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Book a haircut", "short_name": "Book", "url": "./?app=1#book", "icons": [{ "src": "assets/icons/app-192.png", "sizes": "192x192" }] },
+    { "name": "Join the walk-in queue", "short_name": "Walk-in", "url": "./?walkin=1&app=1", "icons": [{ "src": "assets/icons/app-192.png", "sizes": "192x192" }] },
+    { "name": "My visits and loyalty card", "short_name": "My visits", "url": "account.html?app=1", "icons": [{ "src": "assets/icons/app-192.png", "sizes": "192x192" }] }
+  ]
+}
