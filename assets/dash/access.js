@@ -95,7 +95,8 @@ export function vActivity() {
   const list = all.filter(a => (!S.actWho || a.who === S.actWho) && (!S.actKind || ACT_KINDS[a.kind] === ACT_KINDS[S.actKind]) && (!q || (a.text + ' ' + a.who).toLowerCase().includes(q)));
   const days = [...new Set(list.map(a => ymd(new Date(a.at))))];
   const kinds = [...new Set(Object.values(ACT_KINDS))];
-  return `${pageHead(rangeLabel(r), 'Activity log', '')}
+  S.actRows = list;
+  return `${pageHead(rangeLabel(r), 'Activity log', `<button class="btn" data-act="actExport" ${list.length ? '' : 'disabled'}>Download Excel</button>`)}
   ${periodBar()}
   <section class="panel">
     <div class="filters"><input type="search" id="ac-q" data-bind="actQ" data-live value="${esc(S.actQ || '')}" placeholder="Search, e.g. void, 399, Marco" aria-label="Search the log">

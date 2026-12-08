@@ -2374,3 +2374,71 @@ html.intro-on,html.intro-on body{overflow:hidden}
 .nav-sub[aria-current="true"]{color:var(--ink);font-weight:600;background:var(--surface-2)}
 .nav-sub .badge{position:static;transform:none}
 .page-tabs{min-width:0;contain:inline-size}
+/* ---------- side panel pop-up (staff, client profile) ---------- */
+#modal .scrim.scrim-side{place-items:stretch end;padding:0}
+.modal.side-panel{max-width:640px;width:min(640px,100vw);height:100dvh;max-height:none;border-radius:0;border-width:0 0 0 1px;display:flex;flex-direction:column;animation:slideIn .26s var(--ease)}
+.modal.side-panel .modal-h{position:sticky;top:0;z-index:2;background:var(--surface);padding-top:max(16px,env(safe-area-inset-top,0px))}
+.modal.side-panel .modal-b{flex:1;overflow-y:auto;padding-bottom:max(18px,env(safe-area-inset-bottom,0px))}
+@keyframes slideIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.modal.side-panel{animation:none}}
+/* tabs inside a pop-up */
+.mtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.mtab{background:none;border:0;padding:10px 12px 11px;font:600 14px/1 var(--f-body);color:var(--muted);cursor:pointer;position:relative;white-space:nowrap}
+.mtab[aria-selected="true"]{color:var(--ink)}
+.mtab[aria-selected="true"]::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--ink)}
+.mtab:focus-visible{outline:2px solid var(--ink-2);outline-offset:-2px}
+/* Staff → Team */
+.team-tbl td{vertical-align:middle}
+.team-tbl .pay-rule{max-width:260px}
+/* Schedule → Calendar */
+.cal-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.cal{min-width:calc(64px + var(--cols) * 170px)}
+.cal-head{display:grid;grid-template-columns:64px repeat(var(--cols),minmax(170px,1fr));position:sticky;top:0;z-index:3;background:var(--surface);border-bottom:1px solid var(--line)}
+.cal-h{display:flex;align-items:center;gap:8px;padding:10px;border-left:1px solid var(--line);min-width:0}
+.cal-h span{display:grid;min-width:0}.cal-h b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cal-h small{color:var(--muted);font-size:12px}
+.cal-grid{display:grid;grid-template-columns:64px repeat(var(--cols),minmax(170px,1fr));position:relative}
+.cal-times{position:relative}
+.cal-times span{position:absolute;right:8px;transform:translateY(-50%);font-size:11px;color:var(--muted);white-space:nowrap}
+.cal-times span:first-child{transform:none}
+.cal-col{border-left:1px solid var(--line);min-width:0}
+.cal-body{position:relative}
+.cal-line{position:absolute;left:0;right:0;border-top:1px solid var(--line);opacity:.7}
+.cal-off{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,var(--surface-2) 0 6px,transparent 6px 12px);opacity:.9}
+.cal-ev{position:absolute;left:4px;right:4px;display:flex;flex-direction:column;gap:1px;align-items:flex-start;text-align:left;overflow:hidden;padding:5px 8px;border-radius:8px;border:1px solid var(--line-2);border-left:4px solid var(--info);background:var(--surface);color:var(--ink);font-size:12px;line-height:1.25;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.cal-ev b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cal-ev span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;color:var(--ink-2)}
+.cal-ev .cal-st{color:var(--muted);font-size:11px}
+.cal-ev:hover{z-index:2;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.cal-ev:focus-visible{outline:2px solid var(--ink);outline-offset:1px;z-index:2}
+.cal-ev.st-inchair{border-left-color:var(--good)}.cal-ev.st-waiting{border-left-color:var(--warn)}.cal-ev.st-done{border-left-color:var(--muted);opacity:.75}
+.cal-ev.st-noshow,.cal-ev.st-cancelled{border-left-color:var(--bad);opacity:.65;text-decoration:line-through}
+.cal-ev.st-pending_payment{border-left-color:var(--warn);border-style:dashed solid dashed solid}
+.cal-now{position:absolute;left:64px;right:0;height:0;border-top:2px solid var(--bad);z-index:4;pointer-events:none}
+.cal-now::before{content:"";position:absolute;left:-5px;top:-6px;width:10px;height:10px;border-radius:50%;background:var(--bad)}
+.cal-date{font-size:14px;min-width:90px;text-align:center}
+/* folding panels (Checkout, Help) */
+.fold-panel > details > summary{list-style:none;cursor:pointer}
+.fold-panel > details > summary::-webkit-details-marker{display:none}
+.fold-panel > details > summary h2::before{content:"▸";display:inline-block;margin-right:8px;color:var(--muted);transition:transform .15s}
+.fold-panel > details[open] > summary h2::before{transform:rotate(90deg)}
+.fold-panel > details:not([open]) > summary{margin-bottom:0}
+.g-done{color:var(--good-ink,#0a7a0a)}
+/* Checkout on a phone: total and a jump to the ticket, stuck to the bottom */
+.pos-bar{display:none}
+@media (max-width:860px){
+  .pos-bar{display:flex;position:sticky;bottom:0;z-index:15;justify-content:space-between;align-items:center;gap:10px;margin:12px calc(-1 * max(16px,env(safe-area-inset-left,0px))) 0;padding:10px max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 16px -10px rgba(0,0,0,.25)}
+}
+/* Opening hours on a phone: one line per day */
+.d-short{display:none}
+@media (max-width:600px){
+  .hours-tbl tr{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+  .hours-tbl label.row{font-size:0;gap:0}.hours-tbl label.row input{width:22px;height:22px}
+  .hours-tbl,.hours-tbl tbody{display:block}
+  .hours-tbl td{padding:0;border:0}
+  .hours-tbl input[type=time]{padding:8px 6px;min-width:0;width:100%}
+  .d-long{display:none}.d-short{display:inline}
+}
+/* Website → Photos: smaller tiles, details folded */
+.gal-more summary{cursor:pointer;font-size:13px;color:var(--ink-2);padding:4px 0}
+.gal-more[open] summary{margin-bottom:6px}
+@media (max-width:600px){.gal-admin{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.gal-admin figcaption input{font-size:14px;padding:8px}}

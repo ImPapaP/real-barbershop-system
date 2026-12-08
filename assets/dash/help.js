@@ -37,12 +37,12 @@ export function vHelp() {
   const list = (q ? GUIDES.filter(g => (g.title + ' ' + g.steps.join(' ') + ' ' + g.tip).toLowerCase().includes(q)) : mine);
   const n = mine.filter(g => done[g.id]).length;
   return `${pageHead(`${n} of ${mine.length} learned`, 'Help & training', '')}
-  <section class="panel help-top"><div class="toolbar"><input type="search" id="help-q" data-bind="helpQ" data-live value="${esc(S.helpQ || '')}" placeholder="Search: checkout, payslip, supplier, PIN…" aria-label="Search the guides"></div>
+  <section class="panel help-top"><div class="toolbar"><input type="search" id="help-q" data-bind="helpQ" data-live value="${esc(S.helpQ || '')}" placeholder="Search the guides: checkout, payslip, supplier, PIN…" aria-label="Search the guides"></div>
     <div class="meter-line help-meter" aria-hidden="true"><i style="width:${mine.length ? Math.round(n / mine.length * 100) : 0}%"></i></div>
     <p class="muted small">${q ? `${list.length} guide${list.length === 1 ? '' : 's'} found` : `Your training: tick each guide once you’ve tried it at the shop.${isBoss() ? ' The team’s progress is at the bottom.' : ''}`}</p></section>
-  <div class="help-grid">${list.map(g => `<article class="panel guide${done[g.id] ? ' done' : ''}" id="g-${g.id}"><div class="panel-h"><h2>${esc(g.title)}</h2><span class="muted small">${g.mins} min</span></div>
+  <div class="help-grid">${list.map(g => `<article class="panel guide fold-panel${done[g.id] ? ' done' : ''}" id="g-${g.id}"><details${q || list.length === 1 ? ' open' : ''}><summary class="panel-h"><h2>${done[g.id] ? '<span class="g-done" aria-label="Learned">✓</span> ' : ''}${esc(g.title)}</h2><span class="muted small">${g.mins} min · ${g.steps.length} steps</span></summary>
     <ol class="guide-steps">${g.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${g.tip ? `<p class="hint"><b>Tip:</b> ${esc(g.tip)}</p>` : ''}
-    ${g.who.includes(r) ? `<button type="button" class="btn btn-sm${done[g.id] ? '' : ' btn-primary'}" data-act="helpDone" data-id="${g.id}" aria-pressed="${!!done[g.id]}">${done[g.id] ? '✓ Learned' : 'I’ve learned this'}</button>` : `<span class="muted small">For ${g.who.includes('o') ? 'the owner' : g.who.includes('d') ? 'the front desk' : 'barbers'}</span>`}</article>`).join('') || '<p class="empty">No guide matches. Try another word.</p>'}</div>
+    ${g.who.includes(r) ? `<button type="button" class="btn btn-sm${done[g.id] ? '' : ' btn-primary'}" data-act="helpDone" data-id="${g.id}" aria-pressed="${!!done[g.id]}">${done[g.id] ? '✓ Learned' : 'I’ve learned this'}</button>` : `<span class="muted small">For ${g.who.includes('o') ? 'the owner' : g.who.includes('d') ? 'the front desk' : 'barbers'}</span>`}</details></article>`).join('') || '<p class="empty">No guide matches. Try another word.</p>'}</div>
   ${isBoss() && !q ? teamPanel() : ''}`;
 }
 function teamPanel() {

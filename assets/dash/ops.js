@@ -1,4 +1,5 @@
 // Dashboard · Overview, Schedule (with the end-of-day check) and Checkout pages.
+import { calendarPanel } from './pages2.js';
 import { bdayDays, cleanBday, DAYS, esc, fmtTime, lateLimit, loyaltyReward, loyaltyState, priceLabel, sum } from '../shared.js';
 import { APPT, METHODS, S } from './state.js';
 import { scheduledDay, $, chairMins, plannedMins, activeServices, activeStaff, addDays, ago, apptRow, apptsOn, assignSelect, av, barChart, bdayPromoText, bdayWhen, buckets, chip, cur, custStats, delta, depositChip, field, fmtDate, hbars, icon, info, isLateNow, kpi, leaveOn, loyaltyN, loyaltyNow, mark, matchCustomer, methodName, money, needsBarber, netOf, normPhone, nowHM, num, opt, pageHead, paidIn, parseYmd, payIndex, payLabel, periodRange, pol, proofsPanel, refChip, round2, schedule, services, serviceStaff, shortDate, staffById, staffName, summary, svcNames, today, visible } from './core.js';
@@ -29,7 +30,7 @@ export function extrasOf(p, T) {
 export function heldPanel() {
   const list = [...(S.held || [])].sort((a, b) => (a.at || 0) - (b.at || 0));
   if (!list.length) return '';
-  return `<section class="panel held-panel"><div class="panel-h"><h2>Held sales</h2><span class="muted small">${list.length} waiting to be finished</span></div><ul class="list">${list.map(h => `<li><span class="held-ic" aria-hidden="true">⏸</span><div class="grow"><b>${esc(h.name || 'Walk-in')}</b><div class="sub">${esc((h.pos.lines || []).map(l => l.qty > 1 ? `${l.name} ×${l.qty}` : l.name).join(', ') || 'No items yet')}${h.pos.barberId ? ' · ' + esc(staffName(h.pos.barberId)) : ''} · held ${ago(h.at)}${h.byName ? ' by ' + esc(h.byName) : ''}</div></div><b class="num">${money(h.total || 0, 1)}</b><button class="btn btn-sm btn-primary" data-act="posResume" data-id="${esc(h.id)}">Resume</button><button class="btn btn-sm btn-ghost" data-act="posHeldDel" data-id="${esc(h.id)}" aria-label="Delete held sale for ${esc(h.name || 'walk-in')}">Delete</button></li>`).join('')}</ul></section>`;
+  return `<section class="panel held-panel fold-panel"><details${list.length <= 2 || S.heldOpen ? ' open' : ''} data-remember="heldOpen"><summary class="panel-h"><h2>Held sales</h2><span class="muted small">${list.length} waiting to be finished</span></summary><ul class="list">${list.map(h => `<li><span class="held-ic" aria-hidden="true">⏸</span><div class="grow"><b>${esc(h.name || 'Walk-in')}</b><div class="sub">${esc((h.pos.lines || []).map(l => l.qty > 1 ? `${l.name} ×${l.qty}` : l.name).join(', ') || 'No items yet')}${h.pos.barberId ? ' · ' + esc(staffName(h.pos.barberId)) : ''} · held ${ago(h.at)}${h.byName ? ' by ' + esc(h.byName) : ''}</div></div><b class="num">${money(h.total || 0, 1)}</b><button class="btn btn-sm btn-primary" data-act="posResume" data-id="${esc(h.id)}">Resume</button><button class="btn btn-sm btn-ghost" data-act="posHeldDel" data-id="${esc(h.id)}" aria-label="Delete held sale for ${esc(h.name || 'walk-in')}">Delete</button></li>`).join('')}</ul></details></section>`;
 }
 
 // ---------- tab: overview ----------
@@ -157,6 +158,7 @@ export function vSchedule() {
     ${appts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Client</th><th>Services</th><th>Barber</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${appts.map(a => apptRow(a)).join('')}</tbody></table></div>`
       : anyFilter ? `<p class="empty">No visits match these filters. <button type="button" class="link-btn" data-act="schedClear">Clear filters</button></p>` : `<p class="empty">Nothing scheduled ${isToday ? 'today' : 'on this day'}. Online bookings appear here as soon as the deposit is paid.</p>`}
   </section>
+  ${calendarPanel(d)}
   ${d <= today() ? dayCheck(d) : ''}
   ${myRole() === 'desk' ? myRequestsPanel() : ''}`;
 }
@@ -234,7 +236,7 @@ export function vCheckout() {
         : prods.length ? `<div class="tiles">${prods.map(i => `<button type="button" class="tile" data-act="posAdd" data-kind="product" data-ref="${esc(i.id)}" ${i.stock <= 0 ? 'disabled' : ''}><b>${esc(i.name)}</b><small>${i.stock <= 0 ? 'Out of stock' : i.stock + ' in stock'}</small><span>${money(i.price)}</span></button>`).join('')}</div>` : '<p class="empty">No retail products yet. Add them in Inventory with type “Retail”.</p>'}
     </section>
     <section>
-      <div class="ticket">
+      <div class="ticket" id="pos-ticket" tabindex="-1">
         <div class="row" style="justify-content:space-between"><h2>Ticket</h2><span class="muted small num">${fmtDate(today())} · ${fmtTime(nowHM())}</span></div>
         <div class="fgrid">
           ${field('Client', `<input id="pos-name" data-bind="pos.name" data-live data-cust role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cust-pop" value="${esc(p.name)}" placeholder="Walk-in" autocomplete="off">`, 'pos-name')}
@@ -279,7 +281,8 @@ export function vCheckout() {
       </div>
     </section>
   </div>
-  <section class="panel"><div class="panel-h"><h2>Today’s sales</h2><span class="muted small">${recent.length} sale${recent.length === 1 ? '' : 's'} · ${money(sum(recent, netOf))}</span></div>${salesTable(recent.slice(0, 30))}</section>`;
+  <section class="panel fold-panel"><details${(S.salesOpen ?? innerWidth > 860) ? ' open' : ''} data-remember="salesOpen"><summary class="panel-h"><h2>Today’s sales</h2><span class="muted small">${recent.length} sale${recent.length === 1 ? '' : 's'} · ${money(sum(recent, netOf))}${isBoss() ? ' · <a href="#money/sales">All sales</a>' : ''}</span></summary>${salesTable(recent.slice(0, 30))}</details></section>
+  <div class="pos-bar" aria-hidden="false"><span><b>${(p.lines || []).length} item${(p.lines || []).length === 1 ? '' : 's'}</b> · ${money(T.total || 0)}</span><button type="button" class="btn btn-sm btn-primary" data-act="posJump">Ticket ↓</button></div>`;
 }
 export function salesTable(list, more) {
   if (!list.length) return '<p class="empty">No sales yet. Completed checkouts show up here.</p>';

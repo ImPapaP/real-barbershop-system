@@ -5,6 +5,7 @@
 // on the first tab, so nothing can disappear. Toolbars, banners and the page header stay on every tab.
 import { esc } from '../shared.js';
 import { S } from './state.js';
+import { today } from './core.js';
 
 const pending = (list, k = 'status') => (list || []).filter(x => x[k] === 'requested').length;
 // [id, label, panel headings, options]  options: kpis (show the summary cards here), badge()
@@ -15,10 +16,24 @@ export const PAGE_TABS = {
     ['clients', 'Clients & busy times', ['New and returning clients', 'Where clients come from', 'No-shows and cancellations', 'Busiest hours']],
   ],
   team: [
-    ['pay', 'Staff & pay', ['Pay and commissions', 'How each person is paid', 'Pay vs what each person brings in']],
+    ['people', 'Team', ['Team members']],
+    ['pay', 'Pay', ['Pay and commissions']],
+    ['rules', 'Pay plans', ['How each person is paid', 'Pay vs what each person brings in']],
     ['clock', 'Time clock', ['Time in and out']],
     ['schedule', 'Schedule & leave', ['Schedule changes', 'Leave'], { badge: () => pending(S.shiftChanges) }],
     ['payouts', 'Payouts', ['Payout history']],
+  ],
+  schedule: [
+    ['list', 'Day list', ['Paid, but the slot was taken', 'Bookings on a day off', 'GCash screenshots']],
+    ['calendar', 'Calendar', ['Calendar']],
+    ['queue', 'Walk-in queue', ['Walk-in queue', 'Waitlist'], { badge: () => (S.appointments || []).filter(a => a.date === today() && a.status === 'waiting').length }],
+    ['who', 'Who’s in', ['Who’s in']],
+    ['check', 'Day check', ['Day check']],
+  ],
+  clients: [
+    ['all', 'All clients', [], { kpis: true }],
+    ['birthdays', 'Birthdays', ['Birthdays coming up']],
+    ['trim', 'Due for a trim', ['Due for a trim']],
   ],
   money: [
     ['summary', 'Summary', ['Income vs expenses', 'Payments received', 'Top services', 'Where money went', 'Breakdown'], { kpis: true }],
@@ -98,6 +113,7 @@ export function tabify(page, html, label) {
     }
     if (cur !== first) el.remove(); // anything else belongs with the first tab
   });
+  if (![...root.children].some(el => el.matches('section.panel, .panel, [class*=grid], .kpis, .pos'))) { const e = document.createElement('section'); e.className = 'panel'; e.innerHTML = `<p class="empty">Nothing here right now.</p>`; root.appendChild(e); }
   const bar = document.createElement('div'); bar.innerHTML = tabBar(page, label);
   if (barAt) barAt.after(bar.firstElementChild); else root.prepend(bar.firstElementChild);
   return tpl.innerHTML;
