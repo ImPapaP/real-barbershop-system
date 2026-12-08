@@ -11,7 +11,8 @@ const pending = (list, k = 'status') => (list || []).filter(x => x[k] === 'reque
 export const PAGE_TABS = {
   overview: [
     ['today', 'Today', ['GCash screenshots', 'Needs attention', 'Today’s chairs', 'Text to confirm', 'Staff today', 'Today hour by hour', 'Stock running low'], { kpis: true }],
-    ['business', 'Business', ['Sales, last 14 days', 'This month', 'Barbers this week', 'Bookings, next 7 days', 'How clients paid', 'Top services', 'Income vs costs']],
+    ['business', 'Business', ['Sales, last 14 days', 'This month', 'Barbers this week', 'Bookings, next 7 days', 'How clients paid', 'Top services', 'Income vs costs', 'Sales by day of the week', 'Where money went', 'Services and products', 'Average ticket']],
+    ['clients', 'Clients & busy times', ['New and returning clients', 'Where clients come from', 'No-shows and cancellations', 'Busiest hours']],
   ],
   team: [
     ['pay', 'Staff & pay', ['Pay and commissions', 'How each person is paid', 'Pay vs what each person brings in']],

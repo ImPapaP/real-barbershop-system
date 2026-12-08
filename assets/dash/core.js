@@ -339,7 +339,8 @@ export function buckets(r) {
 }
 export function niceScale(v) { if (!(v > 0)) v = 100; const raw = v / 5, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; const n = Math.max(1, Math.ceil(v / step - 1e-9)); return { max: step * n, ticks: Array.from({ length: n + 1 }, (_, i) => i * step) }; }
 export function barChart(bk, series) {
-  const { max, ticks } = niceScale(Math.max(...series.flatMap(s => s.values), 0));
+  const top = Math.max(...series.flatMap(s => s.values), 0);
+  const { max, ticks } = series[0].fmt ? (() => { const st = Math.max(1, Math.ceil(niceScale(top || 5).max / 5)), n = Math.max(1, Math.ceil((top || 1) / st)); return { max: st * n, ticks: Array.from({ length: n + 1 }, (_, i) => i * st) }; })() : niceScale(top); // counts: whole-number steps
   const every = Math.ceil(bk.length / 10);
   const cols = bk.map((b, i) => `<div class="col" data-tip="${esc(b.tip + '\n' + series.map(s => `${s.name}: ${(s.fmt || money)(s.values[i])}`).join('\n'))}">${series.map(s => `<i class="bar ${s.cls}" style="height:${(s.values[i] / max * 100).toFixed(2)}%"></i>`).join('')}</div>`).join('');
   return `${series.length > 1 ? `<div class="legend">${series.map(s => `<span><i style="background:var(--${s.cls})"></i>${esc(s.name)}</span>`).join('')}</div>` : ''}
