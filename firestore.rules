@@ -90,6 +90,7 @@ service cloud.firestore {
     match /proofs/{id} { allow read, write: if front(); }
     match /closings/{id} { allow read, write: if front(); }
     match /held/{id} { allow read, write: if front(); } // parked checkout tickets
+    match /blocks/{id} { allow read, write: if front(); } // blocked time (lunch, training); the server turns it into booked slots
     match /attendance/{id} { allow read: if front() || own('barberId'); allow create: if front() && newOk('date'); allow update: if front() && oldOk('date') && newOk('date'); allow delete: if front() && oldOk('date'); }
     match /sales/{id} { allow read: if front() || own('barberId'); allow create: if front() && newOk('date'); allow update: if front() && oldOk('date') && newOk('date'); allow delete: if can('void') && oldOk('date'); }
     // a front-desk fix to a sale, waiting for the owner

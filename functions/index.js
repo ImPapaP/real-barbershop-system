@@ -837,6 +837,22 @@ async function writeQueue(info) {
   const date = phNow().date, snap = await db.collection('appointments').where('date', '==', date).get();
   await db.doc('public/queue').set(queueItems(snap.docs.map(d => d.data()), info, date));
 }
+// Blocked time (Dashboard → Schedule → Calendar → Block time): claims the barber's slots (or every barber's, for the
+// whole shop) so online booking can't take them; removing the block frees them again. Existing bookings are left alone.
+export const syncBlockSlots = onDocumentWritten({ document: 'blocks/{id}' }, async event => {
+  const id = event.params.id, key = 'block:' + id;
+  const after = event.data.after.exists ? event.data.after.data() : null;
+  const info = (await db.doc('public/info').get()).data() || {}, pol = policyOf(info);
+  const old = await db.collection('slots').where('bookingId', '==', key).get();
+  const who = after ? (after.barberId ? [after.barberId] : (info.barbers || []).map(b => b.id)) : [];
+  const want = after ? who.flatMap(bid => blockTimes(after.time, Number(after.mins) || pol.step, pol.step).map(t => ({ id: slotId(bid, after.date, t), barberId: bid, time: t }))) : [];
+  await db.runTransaction(async tx => {
+    const snaps = want.length ? await tx.getAll(...want.map(x => slotRef(x.id))) : [];
+    old.docs.forEach(d => { if (!want.some(x => x.id === d.id)) tx.delete(d.ref); });
+    const now = Date.now();
+    want.forEach((x, i) => { const cur = snaps[i].exists ? snaps[i].data() : null; if (cur && cur.bookingId !== key && isActiveSlot(cur, now)) return; tx.set(slotRef(x.id), { barberId: x.barberId, date: after.date, time: x.time, state: 'booked', holdUntil: 0, bookingId: key }); });
+  });
+});
 export const syncSlots = onDocumentWritten({ document: 'appointments/{id}', secrets: NOTIFY_SECRETS }, async event => {
   const id = event.params.id;
   const before = event.data.before.exists ? event.data.before.data() : null;

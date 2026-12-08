@@ -39,6 +39,7 @@ export function startWatches() {
   watchCol('inventory', db.collection('inventory'));
   watchCol('leaves', db.collection('leaves'));
   watchCol('held', db.collection('held'));
+  watchCol('blocks', db.collection('blocks').where('date', '>=', addDays(today(), -14))); // blocked time (lunch, training…)
   watchCol('paylocks', db.collection('paylocks'));
   watchCol('shiftChanges', db.collection('shiftChanges').where('date', '>=', addDays(today(), -90)));
   watchCol('expenseRequests', db.collection('expenseRequests').where('at', '>=', Date.now() - 120 * 864e5));

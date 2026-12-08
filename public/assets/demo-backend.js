@@ -247,7 +247,14 @@ function runQuery(path, filters) {
   for (const [f, op, v] of filters) docs = docs.filter(d => { const x = (d.data() || {})[f]; return op === '==' ? x === v : op === '!=' ? x !== v : op === '>=' ? x >= v : op === '>' ? x > v : op === '<=' ? x <= v : op === '<' ? x < v : true; });
   return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false } };
 }
-function afterWrite(path) { const [col, id] = path.split('/'); if (col === 'appointments') { syncSlots(id); writeQueue(); } changed(); }
+function afterWrite(path) { const [col, id] = path.split('/'); if (col === 'appointments') { syncSlots(id); writeQueue(); } if (col === 'blocks') syncBlock(id); changed(); }
+// Mirrors syncBlockSlots: blocked time claims its slots so online booking can't take them
+function syncBlock(id) {
+  for (const [k, v] of [...store]) if (k.startsWith('slots/') && v.bookingId === 'block:' + id) store.delete(k);
+  const k = store.get('blocks/' + id), info = store.get('public/info'); if (!k || !info) return;
+  const pol = policyOf(info), who = k.barberId ? [k.barberId] : (info.barbers || []).map(b => b.id);
+  for (const bid of who) for (const t of blockTimes(k.time, k.mins || pol.step, pol.step)) { const sid = 'slots/' + slotId(bid, k.date, t), cur = store.get(sid); if (cur && cur.bookingId !== 'block:' + id && isActiveSlot(cur, Date.now())) continue; store.set(sid, { barberId: bid, date: k.date, time: t, state: 'booked', holdUntil: 0, bookingId: 'block:' + id }); }
+}
 // Mirrors the server: today's queue without names, for the website's live wait time
 function writeQueue() { const info = store.get('public/info'); if (info) store.set('public/queue', queueItems([...store].filter(([k]) => k.startsWith('appointments/')).map(([, v]) => v), info, phNow().date)); }
 function setDeep(obj, key, val) { const ks = key.split('.'); let o = obj; ks.slice(0, -1).forEach(k => { o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {}; }); o[ks.at(-1)] = val; }

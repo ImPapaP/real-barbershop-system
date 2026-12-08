@@ -211,13 +211,23 @@ export function payRulesPanel(list, r) {
   if (!list.length) return '';
   const typeName = { daily: 'Daily pay + commission', quota: 'Daily minimum or commission', monthly: 'Monthly salary' };
   return `<section class="panel"><div class="panel-h"><h2>How each person is paid</h2><span class="muted small">Change it in Edit → How they’re paid</span></div>
-    <div class="tbl-wrap"><table class="tbl pay-rules"><thead><tr><th>Name</th><th>Pay plan</th><th>Example</th><th class="r">This period</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="tbl pay-rules"><thead><tr><th>Name</th><th>Pay plan</th><th class="r">This period</th><th></th></tr></thead><tbody>
     ${list.map(b => { const P = payFor(b, r), parts = [P.base ? `${money(P.base)} ${P.t === 'quota' ? 'top-up' : P.t === 'monthly' ? 'salary' : 'daily pay'}` : '', P.comm ? `${money(P.comm)} commission` : '', P.dep ? `${money(P.dep)} deposits` : ''].filter(Boolean);
       return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(b)}<div><b>${esc(b.name)}</b><div class="muted small">${esc(b.title || roleName(b))}</div></div></div></td>
-      <td><b>${esc(typeName[payType(b)])}</b><div class="muted small">${esc(payRule(b))}${b.productFee ? `. On services with salon products the shop takes ${money(b.productFee.low)} (under ${money(b.productFee.threshold)}) or ${money(b.productFee.high)} first` : ''}</div></td>
-      <td class="muted small" style="max-width:340px">${esc(payExample(b))}</td>
-      <td class="r"><b>${money(P.pay)}</b><div class="muted small">${parts.length ? esc(parts.join(' + ')) : 'Nothing yet'}</div></td></tr>`; }).join('')}
+      <td><b>${esc(typeName[payType(b)])}</b><div class="muted small">${esc(payRule(b))}${b.productFee ? ' · product fee' : ''}</div></td>
+      <td class="r"><b>${money(P.pay)}</b><div class="muted small">${parts.length ? esc(parts.join(' + ')) : 'Nothing yet'}</div></td>
+      <td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="planView" data-id="${esc(b.id)}">Details</button></div></td></tr>`; }).join('')}
     </tbody></table></div></section>`;
+}
+// Pay plans → Details: the whole pay setup for one person, in the side panel
+export function planModal(b, r = periodRange(S.period)) {
+  const P = payFor(b, r), typeName = { daily: 'Daily pay + commission', quota: 'Daily minimum or commission', monthly: 'Monthly salary' };
+  openModal(`${b.name} · pay plan`, `<div class="stack">
+    <div class="kpis kpis-sm"><div class="kpi"><small>${esc(rangeLabel(r))}</small><b>${money(P.pay)}</b></div><div class="kpi"><small>Days worked</small><b>${P.days}</b></div><div class="kpi"><small>Commission</small><b>${money(P.comm)}</b></div></div>
+    <div class="dc-box"><h3>${esc(typeName[payType(b)])}</h3><p>${esc(payRule(b))}</p>${b.productFee ? `<p class="small">On services that use salon products the shop takes ${money(b.productFee.low)} (services under ${money(b.productFee.threshold)}) or ${money(b.productFee.high)} first, then the rest is split.</p>` : ''}</div>
+    <div class="dc-box"><h3>Example</h3><p class="small">${esc(payExample(b))}</p></div>
+    <div class="totals">${P.base ? `<div><span>${P.t === 'quota' ? 'Top-up to the daily minimum' : P.t === 'monthly' ? 'Salary' : 'Daily pay'}</span><b>${money(P.base)}</b></div>` : ''}<div><span>Commission on ${money(P.svc)} services</span><b>${money(P.comm)}</b></div>${P.dep ? `<div><span>Their half of kept down payments</span><b>${money(P.dep)}</b></div>` : ''}<div class="tot"><span>Pay this period</span><b>${money(P.pay)}</b></div></div>
+    <div class="modal-f"><button type="button" class="btn" data-act="closeModal">Close</button><button type="button" class="btn btn-primary" data-act="editStaff" data-id="${esc(b.id)}">Change pay plan</button></div></div>`, 'side');
 }
 // owed = earned − payouts − cash advances given + advances already taken back on paid payslips
 export function owedFor(id) { const b = staffById(id); const earned = b ? payFor(b, [payStart(b), today()]).total : 0; const paid = sum(S.payouts.filter(p => p.barberId === id), p => p.amount); const adv = sum(S.advances.filter(a => a.staffId === id), a => a.amount), back = sum(S.payslips.filter(p => p.staffId === id), p => sum(p.adv || [], x => x.amount)); return round2(earned - paid - adv + back); }
