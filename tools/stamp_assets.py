@@ -9,8 +9,8 @@ import hashlib, json, pathlib, re, sys
 
 pub = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'public')
 A = pub / 'assets'
-# top-level files plus the dashboard's modules in assets/dash/
-assets = sorted([p for p in A.iterdir() if p.suffix in ('.js', '.css')] + list((A / 'dash').glob('*.js')))
+# top-level files plus the modules in assets/dash/ (dashboard) and assets/site/ (customer website)
+assets = sorted([p for p in A.iterdir() if p.suffix in ('.js', '.css')] + list((A / 'dash').glob('*.js')) + list((A / 'site').glob('*.js')))
 ver = {p.relative_to(A).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()[:10] for p in assets}
 
 # Guard: an unclosed { in the stylesheet silently breaks every style after it, so stop the publish instead

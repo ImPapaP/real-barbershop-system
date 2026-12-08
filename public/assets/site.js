@@ -6,25 +6,10 @@ import { worksOn,
   availableTimes, bookableDates, timeChips, initials, canServe, comboError, TIERS, STARTER, STARTER_STAFF, publicBarber, revealOnScroll, morph, brand, LOGO_LG, dur, isServiceStaff, toMin, fromMin, addDays, blockTimes, slotId, messengerLink, defaultFaq, monthGrid, shiftMonth, BACK_IC, bdaySelects, cleanBday, BDAY_TITLE, BDAY_HINT, queueEstimate, resizeImage, depositFor
 } from './shared.js';
 import { paintBanners } from './banner.js';
+import { S, info, cur, m, svcs } from './site/state.js';
+import { ic } from './site/icons.js';
+import { reduced, syncHeader, syncScrollFx, GAL, layoutGallery, kinetic, syncNav } from './site/fx.js';
 
-const S = {
-  info: null, loaded: false, slow: false, menuTab: 'him', painted: false, drawn: new Set(), menuLit: false, teamTab: 'senior', bkOpen: 1, bkEnter: 0, lbShown: -1, counted: false,
-  slots: {}, slotsDate: '', slotsLoaded: false, unsub: null,
-  bk: { group: 'him', tier: '', svc: {}, barber: '', date: '', time: '', name: '', phone: '', email: '', bm: '', bd: '', ref: '', refBusy: false, notes: '', consent: false, remember: true, guest: { on: false, mode: '', name: '', own: false, group: 'him', tier: '', svc: {}, date: '', time: '', barber: '' } },
-  touched: {}, tried: false, pay: 'online',
-  promo: { open: false, code: '', applied: null, err: '', busy: false },
-  walkin: new URLSearchParams(location.search).get('walkin') === '1',
-  q: { name: '', phone: '', bm: '', bd: '', ref: '', refBusy: false, pick: '', barber: '', err: '', busy: false, done: null },
-  galTag: 'all', profile: '',
-  me: null, byBarber: false, range: { slots: {}, at: 0, loading: false }, urlApplied: false,
-  err: '', busy: false, last: null, lb: -1,
-  wl: { open: false, window: 'any', consent: false, done: '', err: '', busy: false }
-};
-const PREVIEW = { ...STARTER, barbers: STARTER_STAFF.filter(isServiceStaff).map(publicBarber) };
-const info = () => S.info || PREVIEW;
-const cur = () => info().shop.currency || '₱';
-const m = n => money(n, cur());
-const svcs = () => (info().services || []).filter(s => s.active !== false);
 // A service can have options that change the price, e.g. polish on a manicure (+₱30 regular, +₱50 L’Oréal/Orly).
 // The pick is kept in S.bk.opt { serviceId: optionId } and folded into the name and price here.
 const withOpt = s => { const o = (s.options || []).find(x => x.id === (S.bk.opt || {})[s.id]); return o ? { ...s, price: s.price + (Number(o.add) || 0), name: `${s.name} + ${o.name}`, opt: o.id } : s; };
@@ -50,25 +35,8 @@ const galAll = () => { const I = info(), fb = I.fbShow === false ? [] : (I.fbPho
 const happenings = () => { const t = phNow().date; return (info().happenings || []).filter(h => h.title && (!h.end || h.end >= t) && (h.kind === 'event' || !h.start || h.start <= t))
   .sort((a, b) => (a.kind === 'promo' ? 0 : 1) - (b.kind === 'promo' ? 0 : 1) || String(a.start || a.end || '').localeCompare(String(b.start || b.end || ''))); };
 const gallery = () => galAll().filter(g => S.galTag === 'all' || g.style === S.galTag).slice(0, 12);
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 try { S.last = JSON.parse(localStorage.getItem('lastBooking') || 'null'); } catch (_) {}
 
-const ICON = {
-  star: '<path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.6.9 5.2L10 14.3l-4.6 2.5.9-5.2L2.5 8l5.2-.7z" fill="currentColor" stroke="none"/>',
-  pin: '<path d="M10 18s6-5.3 6-10a6 6 0 10-12 0c0 4.7 6 10 6 10z"/><circle cx="10" cy="8" r="2.2"/>',
-  phone: '<path d="M4 3h3l1.5 4-2 1.3a10 10 0 005.2 5.2L13 11.5l4 1.5v3a1.5 1.5 0 01-1.6 1.5A14.5 14.5 0 012.5 4.6 1.5 1.5 0 014 3z"/>',
-  clock: '<circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/>',
-  arrow: '<path d="M4 10h12M11 5l5 5-5 5"/>',
-  check: '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',
-  scissors: '<circle cx="6" cy="14.5" r="2.5"/><circle cx="14" cy="14.5" r="2.5"/><path d="M7.6 12.6L15 3M12.4 12.6L5 3"/>',
-  camera: '<rect x="2.5" y="2.5" width="15" height="15" rx="4.5"/><circle cx="10" cy="10" r="3.3"/><circle cx="14.6" cy="5.4" r=".6" fill="currentColor"/>',
-  user: '<circle cx="10" cy="6.5" r="3.2"/><path d="M3.5 17.5a6.5 6.5 0 0113 0"/>',
-  chat: '<path d="M10 2.8c-4.3 0-7.5 3-7.5 6.9 0 2.1 1 4 2.6 5.2V18l3-1.6c.6.2 1.3.2 1.9.2 4.3 0 7.5-3 7.5-6.9S14.3 2.8 10 2.8z"/><path d="M6 11.2l2.7-2.8 1.8 1.8 3-2.9" />',
-  plus: '<path d="M10 4v12M4 10h12"/>',
-  calendar: '<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/>',
-  close: '<path d="M5 5l10 10M15 5L5 15"/>', left: '<path d="M12.5 4.5L7 10l5.5 5.5"/>', right: '<path d="M7.5 4.5L13 10l-5.5 5.5"/>'
-};
-const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
 // ---------- drawing ----------
 let raf = 0;
@@ -936,33 +904,6 @@ function pickService(id) {
 }
 
 // ---------- header, sticky bar, lightbox ----------
-function syncHeader() { const h = $('#site-head'); if (h) h.classList.toggle('scrolled', scrollY > 10); }
-// Scroll progress bar under the header and a slow parallax on the hero badge
-function syncScrollFx() {
-  const r = document.documentElement, max = r.scrollHeight - innerHeight;
-  r.style.setProperty('--sp', max > 0 ? Math.min(1, scrollY / max).toFixed(4) : 0);
-  if (reduced()) return;
-  r.style.setProperty('--py', Math.min(scrollY, 900).toFixed(0));
-  document.querySelectorAll('.kinetic').forEach(k => { const b = k.getBoundingClientRect(); if (b.bottom < -200 || b.top > innerHeight + 200) return; k.style.setProperty('--kp', ((innerHeight - b.top) / (innerHeight + b.height)).toFixed(4)); });
-  const pin = $('.gal-pin'), tr = $('.gal-track'), bar = $('.gal-prog i');
-  if (pin && tr) {
-    let p;
-    if (GAL.pinned) { const b = pin.getBoundingClientRect(), span = pin.offsetHeight - innerHeight; p = span > 0 ? Math.min(1, Math.max(0, -b.top / span)) : 0; tr.style.transform = `translate3d(${(-p * GAL.dist).toFixed(1)}px,0,0)`; }
-    else { tr.style.transform = ''; const max = tr.scrollWidth - tr.clientWidth; p = max > 0 ? tr.scrollLeft / max : 0; }
-    if (bar) bar.style.transform = `scaleX(${Math.max(0.04, p).toFixed(4)})`;
-  }
-}
-// Gallery: on wide screens the section holds still while the photos slide sideways; on phones it's a swipe strip
-const GAL = { pinned: false, dist: 0 };
-function layoutGallery() {
-  const pin = $('.gal-pin'), tr = $('.gal-track'); if (!pin || !tr) { GAL.pinned = false; return; }
-  GAL.pinned = matchMedia('(min-width: 900px) and (hover: hover)').matches && !reduced();
-  pin.classList.toggle('pinned', GAL.pinned);
-  if (!GAL.pinned) { pin.style.height = ''; tr.onscroll = syncScrollFx; return; }
-  tr.onscroll = null;
-  GAL.dist = Math.max(0, tr.scrollWidth - innerWidth);
-  pin.style.height = `${Math.round(innerHeight + GAL.dist)}px`;
-}
 // Hero numbers count up once, after the opening screen
 function countUp() {
   if (S.counted || !S.loaded) return;
@@ -989,37 +930,6 @@ function watchFx() {
     colorIO = colorIO || new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('in-color', e.isIntersecting)), { rootMargin: '-30% 0px -30% 0px' });
     document.querySelectorAll('.member').forEach(el => colorIO.observe(el));
   }
-}
-// Kinetic text: big outlined words that slide sideways with the scroll
-function kinetic(a, b) {
-  const row = (words, dir) => `<div class="k-row" style="--dir:${dir}">${Array.from({ length: 4 }, () => words.map((w, i) => `<span class="${i % 2 ? '' : 'o'}">${esc(w)}</span>${ic('scissors', 'k-sep')}`).join('')).join('')}</div>`;
-  return `<div class="kinetic" aria-hidden="true">${row(a, -1)}${row(b, 1)}</div>`;
-}
-// Spotlight that follows the mouse on the hero, and a 3D tilt with glare on the team cards
-let tiltEl = null;
-const untilt = el => { el.classList.remove('tilting'); ['--rx', '--ry'].forEach(v => el.style.removeProperty(v)); };
-document.addEventListener('pointermove', e => {
-  if (e.pointerType !== 'mouse' || reduced()) return;
-  const t = e.target instanceof Element ? e.target : null, hero = t && t.closest('.hero-x'), root = document.documentElement;
-  if (hero) { const b = hero.getBoundingClientRect(); root.style.setProperty('--mx', `${(e.clientX - b.left).toFixed(0)}px`); root.style.setProperty('--my', `${(e.clientY - b.top).toFixed(0)}px`); root.classList.add('spot-on'); }
-  else root.classList.remove('spot-on');
-  const card = t && t.closest('.member');
-  if (card !== tiltEl) { if (tiltEl) untilt(tiltEl); tiltEl = card; }
-  if (card) {
-    const b = card.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
-    card.classList.add('tilting');
-    card.style.setProperty('--rx', `${((0.5 - y) * 9).toFixed(2)}deg`); card.style.setProperty('--ry', `${((x - 0.5) * 11).toFixed(2)}deg`);
-    card.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`); card.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
-  }
-}, { passive: true });
-document.addEventListener('pointerleave', () => { document.documentElement.classList.remove('spot-on'); if (tiltEl) { untilt(tiltEl); tiltEl = null; } });
-// Highlights the nav link for the section on screen
-const NAV_IDS = ['services', 'promos', 'products', 'gallery', 'book', 'team', 'visit'];
-function syncNav() {
-  let cur = '';
-  for (const id of NAV_IDS) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < innerHeight * 0.35) cur = id; }
-  if (cur === 'book') cur = '';
-  document.querySelectorAll('.site-nav .lnk[data-to]').forEach(b => b.classList.toggle('on', b.dataset.to === cur));
 }
 function syncStickyBar() {
   const bar = $('#mbar'), bk = $('#book'); if (!bar || !bk) return;

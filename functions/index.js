@@ -1235,6 +1235,19 @@ export const setClockPin = onCall(async req => {
   return { ok: true };
 });
 
+// =============== scheduled backups (Google Cloud Storage) ===============
+// Every night at 3 AM, a full copy of the database goes to the bucket in BACKUP_BUCKET (gs://…), one folder per day.
+// Set up once: create the bucket, give the Functions service account "Cloud Datastore Import Export Admin" and
+// "Storage Admin" on it, and set BACKUP_BUCKET. Keep 30 days with a bucket lifecycle rule. docs/GO-LIVE.md has the steps,
+// including a practice restore into a test project.
+const BACKUP_BUCKET = defineString('BACKUP_BUCKET', { default: '', description: 'gs:// bucket for nightly database backups (blank = off)' });
+export const nightlyBackup = onSchedule({ schedule: '0 3 * * *', timeZone: 'Asia/Manila' }, async () => {
+  const bucket = BACKUP_BUCKET.value(); if (!bucket) return;
+  const { v1 } = await import('@google-cloud/firestore');
+  const client = new v1.FirestoreAdminClient(), project = process.env.GCLOUD_PROJECT || process.env.GCP_PROJECT;
+  const [op] = await client.exportDocuments({ name: client.databasePath(project, '(default)'), outputUriPrefix: `${bucket.replace(/\/+$/, '')}/${phNow().date}`, collectionIds: [] });
+  logger.info('Backup started', op.name);
+});
 // =============== texts to staff (Dashboard → Staff → Team → Texts to staff) ===============
 // Off until the owner turns each one on (info.policy.staffTexts); a staff member can be left out (staff.textMe false).
 async function textStaffMember(info, staffId, message) {

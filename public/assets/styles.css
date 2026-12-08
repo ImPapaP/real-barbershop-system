@@ -1,3 +1,16 @@
+/* CONTENTS (search for the heading text to jump; order matters, later rules override earlier ones)
+   1. Tokens and dark mode ............ :root, prefers-color-scheme
+   2. Base pieces ..................... barber pole, buttons, inputs, chips
+   3. Public site (first pass) ........ ---------- public site ----------
+   4. Dashboard shell ................. ---------- admin ----------, charts, checkout, modal
+   5. Website redesign ................ ---------- REAL Barbers website ----------, hero, gallery, team, reviews, booking
+   6. Booking page and dashboard polish  booking page, dashboard polish
+   7. Signage theme ................... the brick wall, slab lettering, stamp badges
+   8. Booking flow extras ............. returning customers, payment, walk-in queue, FAQ, map
+   9. Menu, promos, products .......... services menu, promos & events, our products
+  10. Dashboard features .............. schedule filters, page tabs, side panel, calendar, bills, packages, targets
+  11. Phone layouts ................... @media (max-width: ...) blocks near each feature
+*/
 /* Layout: public shop site (signboard header, menu-board price list, booking) + admin app shell (sidebar, KPI row, panels, receipt-style checkout). Barber-pole red/white/blue is the signature, used sparingly. */
 /* REAL Barbers: black and white like the shop's signage, one electric-blue accent from its neon. */
 :root{
@@ -47,11 +60,7 @@ a{color:inherit}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* barber pole */
-.pole{position:relative;display:inline-block;width:12px;height:30px;border-radius:7px;overflow:hidden;flex:none;box-shadow:inset 0 0 0 1.5px var(--ink)}
-.pole::before{content:"";position:absolute;left:0;right:0;top:-40px;bottom:0;background:repeating-linear-gradient(135deg,var(--red) 0 8px,var(--pole-white) 8px 14px,var(--blue) 14px 22px,var(--pole-white) 22px 28px);animation:spin 2.6s linear infinite}
-.band{height:8px;background:repeating-linear-gradient(135deg,var(--red) 0 10px,var(--pole-white) 10px 16px,var(--blue) 16px 26px,var(--pole-white) 26px 32px)}
 @keyframes spin{to{transform:translateY(39.598px)}}
-@media (prefers-reduced-motion: reduce){.pole::before{animation:none}}
 
 /* buttons, inputs */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 14px/1 var(--f-body);padding:10px 14px;border-radius:8px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);cursor:pointer;text-decoration:none;white-space:nowrap}
@@ -107,7 +116,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .site-nav .lnk:hover{color:var(--ink);background:var(--surface-2)}
 @media (max-width:640px){.site-nav .lnk{display:none}}
 .hero{padding-block:56px 48px}
-.hero-in{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:40px;align-items:start}
 .hero h1{font:800 clamp(44px,7.4vw,92px)/.92 var(--f-display);text-transform:uppercase;letter-spacing:.005em;margin-top:14px}
 .hero .lede{font-size:18px;color:var(--ink-2);max-width:52ch;margin-top:18px}
 .hero-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
@@ -116,13 +124,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .facts dt{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .facts dd{margin:0;font:800 30px/1 var(--f-display)}
 .today{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
-.today-b{padding:20px;display:grid;gap:16px}
 .today h2{font:800 30px/1 var(--f-display);text-transform:uppercase}
 .today .hrs{font-size:17px;font-weight:600}
 .chairs{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .chairs li{display:flex;align-items:center;gap:10px;font-size:14px}
-.chair-no{font:800 15px/1 var(--f-display);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2)}
-.addr{display:grid;gap:6px;padding-top:14px;border-top:1px dashed var(--line-2);font-size:14px}
 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sec{padding-block:56px}
 .sec.alt{background:var(--surface);border-block:1px solid var(--line)}
@@ -153,12 +158,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hours tr.now td{font-weight:700}
 .hours tr.now td:first-child::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:8px;vertical-align:middle}
 .book{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:start}
-.book-form{background:var(--bg);border:1px solid var(--line);border-radius:var(--r);padding:22px}
 .note{background:var(--surface-2);border-radius:10px;padding:14px 16px;font-size:14px}
 .msg{white-space:pre-wrap;font:500 13.5px/1.6 var(--f-mono);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;margin:10px 0;user-select:all}
 .site-foot{padding-block:28px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 .site-foot .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-@media (max-width:860px){.hero-in,.visit,.book{grid-template-columns:1fr}.hero{padding-block:36px}}
+@media (max-width:860px){.visit,.book{grid-template-columns:1fr}.hero{padding-block:36px}}
 
 /* ---------- admin ---------- */
 .admin{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh;transition:grid-template-columns .2s}
@@ -340,20 +344,11 @@ details.tbl-view summary{cursor:pointer;color:var(--ink-2);font-weight:600}
 /* ---------- REAL Barbers website ---------- */
 .wordmark{font:800 25px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:10px}
 .wordmark .mark{width:30px;height:30px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-size:13px;letter-spacing:0}
-.hero-dark{background:var(--hero);color:var(--hero-ink);padding-block:64px 56px;position:relative;overflow:hidden}
-.hero-dark::after{content:"";position:absolute;right:-120px;top:-120px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 45%,transparent),transparent 70%);opacity:.55;pointer-events:none}
-.hero-dark .wrap{position:relative;z-index:1}
-.hero-dark h1{font:800 clamp(52px,9vw,116px)/.88 var(--f-display);text-transform:uppercase;letter-spacing:.005em;margin-top:18px;max-width:11ch}
-.hero-dark .lede{color:var(--hero-muted);font-size:18px;max-width:52ch;margin-top:18px}
-.hero-dark .chip{background:rgba(255,255,255,.1);color:var(--hero-ink)}
-.hero-dark .btn-ghost{color:var(--hero-ink);border-color:rgba(255,255,255,.35)}
-.hero-dark .btn-ghost:hover{background:rgba(255,255,255,.08)}
-.hero-dark .facts dt{color:var(--hero-muted)}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;align-items:end}
 .hero-card{border:1px solid rgba(255,255,255,.14);border-radius:var(--r);padding:20px;display:grid;gap:12px;background:rgba(255,255,255,.04)}
 .hero-card .row{color:var(--hero-muted)}
 .hero-card b{color:var(--hero-ink)}
-@media (max-width:860px){.hero-grid{grid-template-columns:1fr}.hero-dark{padding-block:40px}}
+@media (max-width:860px){.hero-grid{grid-template-columns:1fr}}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
 .tabs button{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
@@ -382,13 +377,6 @@ details.tbl-view summary{cursor:pointer;color:var(--ink-2);font-weight:600}
 .pickcard small{color:var(--muted);font-size:12.5px}
 .pickcard .p{font:800 18px/1 var(--f-display);margin-top:2px}
 .dates{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
-.dchip{flex:none;display:grid;justify-items:center;gap:2px;width:62px;padding:9px 0;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);cursor:pointer}
-.dchip small{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
-.dchip b{font:800 22px/1 var(--f-display)}
-.dchip span{font-size:11px;color:var(--muted)}
-.dchip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
-.dchip[aria-pressed="true"] small,.dchip[aria-pressed="true"] span{color:inherit;opacity:.75}
-.dchip:disabled{opacity:.4;cursor:not-allowed}
 .tgroup{display:grid;gap:6px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .tchip{padding:9px 12px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;min-width:92px}
@@ -408,10 +396,8 @@ details.tbl-view summary{cursor:pointer;color:var(--ink-2);font-weight:600}
 .status-hero{display:grid;gap:10px;justify-items:start}
 .status-hero h1{font:800 clamp(36px,6vw,56px)/.95 var(--f-display);text-transform:uppercase}
 .code{font:500 15px/1 var(--f-mono);letter-spacing:.12em;background:var(--surface-2);padding:6px 10px;border-radius:6px}
-.setup-note{background:var(--accent-soft);border:1px solid var(--accent);border-radius:10px;padding:14px 16px;font-size:14px}
 .demo-bar{background:var(--accent-soft);border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));font-size:13px}
 .demo-bar .wrap{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-block:8px}
-.admin-page .demo-bar .wrap{max-width:none}
 
 /* =========================================================
    v2: photos, motion and polish
@@ -430,10 +416,6 @@ details.tbl-view summary{cursor:pointer;color:var(--ink-2);font-weight:600}
 .hero-x .wrap{position:relative;z-index:2}
 .hero-photo{position:absolute;inset:0;z-index:0;background-size:cover;background-position:center;animation:kenburns 18s var(--ease) both}
 .hero-x.has-photo::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(5,7,11,.94) 0%,rgba(5,7,11,.72) 48%,rgba(5,7,11,.35) 100%),linear-gradient(0deg,rgba(5,7,11,.7),transparent 40%)}
-.hero-glow{position:absolute;inset:0;z-index:0;pointer-events:none}
-.hero-glow i{position:absolute;border-radius:50%;filter:blur(60px);opacity:.55}
-.hero-glow i:first-child{width:460px;height:460px;right:-120px;top:-160px;background:var(--accent);animation:drift 14s ease-in-out infinite alternate}
-.hero-glow i:last-child{width:320px;height:320px;right:22%;bottom:-200px;background:#7c3aed;opacity:.28;animation:drift 18s ease-in-out infinite alternate-reverse}
 .hero-x::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.025) 0 2px,transparent 2px 14px)}
 .hero-x h1{font:800 clamp(54px,9.5vw,124px)/.86 var(--f-display);text-transform:uppercase;letter-spacing:.005em;margin-top:18px;max-width:11ch;text-shadow:0 2px 30px rgba(0,0,0,.35)}
 .hero-x .lede{color:var(--hero-muted);font-size:18px;max-width:50ch;margin-top:18px}
@@ -536,8 +518,6 @@ a.rating:hover{border-color:var(--star)}
 .review figcaption{font-size:13px;color:var(--muted)}
 
 /* visit & policy */
-.vrow{display:flex;gap:14px;align-items:flex-start}
-.vrow>.ic{width:22px;height:22px;color:var(--accent);margin-top:18px;flex:none}
 .big{font-size:18px;font-weight:600;margin-top:4px}
 .policy .pic{width:26px;height:26px;color:var(--accent)}
 .site-foot .wrap{align-items:center}
@@ -574,8 +554,6 @@ a.rating:hover{border-color:var(--star)}
 .tchip{transition:background .15s,border-color .15s,transform .15s}
 .tchip:hover:not(:disabled){border-color:var(--accent)}
 .tchip[aria-pressed="true"]{animation:pop .3s var(--ease)}
-.dchip{transition:background .15s,border-color .15s,transform .15s}
-.dchip:hover:not(:disabled){border-color:var(--ink-2)}
 .consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--ink-2);background:var(--surface-2);border-radius:10px;padding:12px}
 .consent input{margin-top:2px;flex:none}
 .summary{border-radius:16px;box-shadow:var(--shadow)}
@@ -656,7 +634,7 @@ a.rating:hover{border-color:var(--star)}
   .marquee .track{animation:none}
 }
 
-/* batch 1: waitlist, loyalty card */
+/* booking: waitlist, loyalty card */
 .wl-link{border:0;background:none;padding:6px 0;color:var(--accent);font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;justify-self:start}
 .wl-link .ic{width:14px;height:14px}
 .wl-strong{background:var(--accent-soft);padding:12px 16px;border-radius:10px;width:100%;justify-content:center}
@@ -691,12 +669,6 @@ a.rating:hover{border-color:var(--star)}
 .substep:first-of-type{margin-top:4px}
 .substep span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:12px}
 .substep small{font-weight:500;color:var(--muted);font-size:12.5px}
-.tier-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px}
-.tier-col{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--surface-2);transition:border-color .2s,background .2s;min-width:0}
-.tier-col.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent-soft) 60%,var(--surface-2))}
-.tier-h{display:grid;gap:2px;margin:2px 4px 10px}
-.tier-h b{font:800 20px/1 var(--f-display);text-transform:uppercase;letter-spacing:.04em}
-.tier-h small{color:var(--muted);font-size:12.5px}
 .pick.one{grid-template-columns:1fr}
 .pickcard.radio .tick{border-radius:50%}
 .pickcard:disabled{opacity:.5;cursor:not-allowed}
@@ -716,14 +688,9 @@ a.rating:hover{border-color:var(--star)}
 
 /* ---------- earns his keep ---------- */
 .keep{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end;white-space:nowrap}
-.keep-bar{display:inline-block;width:64px;height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden}
-.keep-bar i{display:block;height:100%;border-radius:99px}
-.keep-bar i.ok{background:var(--good)} .keep-bar i.bad{background:var(--bad)}
 .chip-good{color:var(--good-ink)} .chip-bad{color:var(--bad-ink)}
 .keep-cards{display:none;list-style:none;margin:0;padding:0;gap:10px}
 .keep-cards li{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px}
-.keep-line{display:flex;align-items:center;gap:10px}
-.keep-bar.wide{flex:1;width:auto}
 @media (max-width:760px){.keep-tbl{display:none}.keep-cards{display:grid}}
 /* pay vs brings in */
 .vs{display:grid;gap:4px;min-width:120px}
@@ -773,8 +740,6 @@ html{font-synthesis-weight:none}
 /* hero */
 .hero-x h1{font:400 clamp(40px,6.6vw,86px)/.98 var(--f-slab);letter-spacing:.01em;max-width:12ch;text-shadow:0 3px 0 #000,0 0 40px rgba(0,0,0,.6)}
 .hero-side{display:grid;gap:22px;justify-items:center;align-self:center}
-.hero-logo{width:min(100%,400px);height:auto;aspect-ratio:1;max-width:100%;filter:drop-shadow(0 0 28px rgba(255,255,255,.28)) drop-shadow(0 18px 30px rgba(0,0,0,.6));transform:rotate(-2deg)}
-.hero-anim .hero-logo{animation:stamp .9s var(--ease) both .15s}
 @keyframes stamp{0%{opacity:0;transform:scale(1.25) rotate(-8deg)}60%{opacity:1;transform:scale(.97) rotate(-1deg)}100%{transform:scale(1) rotate(-2deg)}}
 .hero-side .hero-card{width:100%}
 .hero-x .btn-accent{box-shadow:0 0 0 1px #fff,0 8px 24px rgba(255,255,255,.12)}
@@ -782,13 +747,11 @@ html{font-synthesis-weight:none}
 @media (max-width:860px){
   .hero-grid{display:flex;flex-direction:column;align-items:stretch;gap:26px}
   .hero-side{display:contents}
-  .hero-logo{order:-1;width:min(64vw,250px);align-self:center;margin-bottom:-6px}
   .hero-x{padding-block:36px 44px}
 }
-@media (prefers-reduced-motion:reduce){.hero-anim .hero-logo{animation:none}}
 
 /* slab lettering for headings and labels, like the badge */
-.sec-title,.board h3,.tier-h b,.step-h h3,.ticket h1,.ticket h2,.center h1,.login h1,.login h2{font-family:var(--f-slab);font-weight:400;letter-spacing:.01em}
+.sec-title,.board h3,.step-h h3,.ticket h1,.ticket h2,.center h1,.login h1,.login h2{font-family:var(--f-slab);font-weight:400;letter-spacing:.01em}
 .sec-title{font-size:clamp(28px,4.2vw,44px);line-height:1.05}
 .board h3{font-size:19px;color:var(--ink)!important;border-bottom:3px double var(--ink)!important}
 .promo h3{border-bottom-style:double!important}
@@ -929,7 +892,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink);box
 .guest-when .times-in{margin-top:-4px}
 .booker>*,.steps>*,.step>*,.guest-box>*,.guest-box>div{min-width:0}
 
-/* ================= Round: payment, on the day, after the visit, website, contact ================= */
+/* ================= payment, on the day, after the visit, website, contact ================= */
 /* header: open badge */
 .head-open{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--surface-2);color:var(--ink-2);margin-inline:4px}
 .head-open b{color:var(--muted);font-size:10px}
@@ -1015,14 +978,11 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink);box
 .faq details p{padding:0 0 16px;color:var(--ink-2);line-height:1.65;max-width:68ch}
 
 /* map */
-.map-card{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);margin-top:28px}
 .map{width:100%;height:100%;min-height:300px;border:0;display:block;background:var(--surface-2)}
-.map-side{display:grid;gap:10px;align-content:start;padding:22px}
 .map-open{display:flex;align-items:center;gap:7px;font-weight:700;font-size:14px}
 .map-open b{color:var(--muted);font-size:10px}
 .map-open.on b{color:var(--good)}
-.map-side .btn{justify-self:start}
-@media (max-width:760px){.map-card{grid-template-columns:1fr}.map{min-height:240px}}
+@media (max-width:760px){.map{min-height:240px}}
 
 /* Messenger button */
 .msgr{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(18px,env(safe-area-inset-bottom,0px));z-index:29;display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--surface);text-decoration:none;font-weight:700;font-size:14px;padding:12px 16px 12px 13px;border-radius:999px;box-shadow:var(--shadow)}
@@ -1598,9 +1558,6 @@ input[data-cust][aria-expanded="true"]{background-image:url("data:image/svg+xml,
 .si-head .si-h{margin:-4px 0 0;font-size:clamp(38px,5vw,48px);line-height:.98}
 .si-dot{color:#c8102e}
 .si-head .si-sub{margin:0;font-size:16px;color:var(--ink);font-weight:500}
-.si-roles{display:flex;flex-wrap:wrap;gap:6px}
-.si-roles span{padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;font-weight:600;color:var(--muted);background:var(--surface)}
-.si-note{margin:0 0 4px;font-size:13px;color:var(--muted);line-height:1.5}
 .si-main{position:relative;overflow:hidden;isolation:isolate}
 /* barber-pole stripes drifting slowly, and soft red / blue light moving behind the form */
 .si-main::before{content:"";position:absolute;inset:-40%;z-index:-2;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink) 5%,transparent) 0 16px,transparent 16px 56px);animation:si-stripes 14s linear infinite}
@@ -1743,7 +1700,6 @@ input[data-cust][aria-expanded="true"]{background-image:url("data:image/svg+xml,
 .ev-q{scroll-margin:90px 0 110px} /* keep the question clear of the sticky header and the send bar when focused */
 .ev-scale label{scroll-margin:90px 0 110px}
 html:has(.ev-submit){scroll-padding-block:84px 96px} /* keyboard focus never lands under the sticky send bar */
-.hours .hol-h td{padding-top:14px;font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2)}
 .hours .hol td{font-size:14px}
 /* weekly shifts in the staff form */
 .shift-grid{display:grid;gap:6px}

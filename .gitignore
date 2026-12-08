@@ -5,3 +5,4 @@ functions/.env.*
 .firebase/
 *.log
 .DS_Store
+tests/rules/node_modules/
