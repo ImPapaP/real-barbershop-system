@@ -3,12 +3,12 @@
 import {
   windowOfTime, STARTER, STARTER_STAFF, STARTER_PRODUCTS, publicBarber, comboError, commissionFor, isServiceStaff, rebookLink, slotId, blockTimes, isActiveSlot, availableTimes, policyOf,
   startMs, phNow, addDays, sum, promoCheck, cleanCode, cleanBday, queueItems, accountView, depositFor, cleanOptions, withOption, lateLimit, refundOnCancel,
-  lateFine, lateRateOf, shiftStartOf, shiftOf, roleOf, ACCESS, CLOCK_START, hoursFor, loyaltyPlan, loyaltyReward
+  lateFine, lateRateOf, shiftStartOf, shiftOf, roleOf, ACCESS, cleanPerms, CLOCK_START, hoursFor, loyaltyPlan, loyaltyReward
 } from './shared.js';
 
 // The saved demo is keyed by a fingerprint of the starter data, so changing the menu or team
 // (or a browser briefly mixing old and new files) never leaves stale sample data behind.
-const SEED_REV = 39; // bump when seed() itself changes
+const SEED_REV = 40; // bump when seed() itself changes
 const fingerprint = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const KEY = `rb-demo-${SEED_REV}-${fingerprint(JSON.stringify([STARTER, STARTER_STAFF]))}`, USER_KEY = 'rb-demo-user';
 try { Object.keys(localStorage).filter(k => k.startsWith('rb-demo-') && k !== KEY && k !== USER_KEY).forEach(k => localStorage.removeItem(k)); } catch (_) {}
@@ -126,6 +126,10 @@ function seed() {
     web: true, webDesc: `${p.size} · ${p.desc}`, webTag: p.tag, photo: p.photo }));
   [['i4', 'Razor blades (100 pcs)', 'Supply', 1, 2, 450, 0, 'boxes'], ['i5', 'Neck strips', 'Supply', 14, 5, 60, 0, 'rolls'], ['i6', 'Aloe vera gel', 'Supply', 4, 2, 180, 0, 'tubs']]
     .forEach(([id, name, cat, stock, reorder, cost, price, unit]) => m.set('inventory/' + id, { name, cat, stock, reorder, cost, price, unit, log: [], supplierId: 'sup1', orderQty: { i4: 3, i5: 10, i6: 4 }[id] }));
+  // supplies that services use up (sample): Hair Color uses a color tube and half a bottle of developer, Hair Spa a quarter tub of cream
+  [['i7', 'L’Oréal color tube', 6, 3, 180, 'tubes'], ['i8', 'Developer 1L', 3, 1, 260, 'bottles'], ['i9', 'Hair spa cream', 2, 1, 420, 'tubs']]
+    .forEach(([id, name, stock, reorder, cost, unit]) => m.set('inventory/' + id, { name, cat: 'Supply', stock, reorder, cost, price: 0, unit, log: [], supplierId: 'sup1', orderQty: 6 }));
+  { const I = m.get('public/info'); m.set('public/info', { ...I, services: I.services.map(v => v.id === 'h4' ? { ...v, uses: [{ id: 'i7', qty: 1 }, { id: 'i8', qty: 0.5 }] } : v.id === 'h2' ? { ...v, uses: [{ id: 'i9', qty: 0.25 }] } : v) }); }
   // suppliers (sample) and a past purchase order
   m.set('suppliers/sup1', { name: 'Barber Supply PH (sample)', contact: 'Ms. Joy Santos', phone: '0917 555 0101', email: 'orders@barbersupply.example', messenger: 'facebook.com/barbersupplyph', viber: '', address: 'Unit 4, Ortigas Ave. Extension, Cainta, Rizal', terms: 'cod', leadDays: 2, notes: 'Free delivery in Antipolo for orders over ₱2,000', createdAt: Date.now() - 90 * 864e5 });
   m.set('suppliers/sup2', { name: 'R3AL Products (sample)', contact: 'Production team', phone: '0918 555 0202', email: 'products@r3al.example', messenger: '', viber: '0918 555 0202', address: 'Antipolo City, Rizal', terms: '15', leadDays: 5, notes: 'The shop’s own pomade and spray', createdAt: Date.now() - 90 * 864e5 });
@@ -482,6 +486,14 @@ const FUNCS = {
     if (/^(\d)\1{3}$/.test(pin) || ['1234', '4321', '0123'].includes(pin)) fail('invalid-argument', 'Pick a PIN that’s harder to guess.');
     store.set('clockPins/' + staffId, { pin, fails: 0, lockUntil: 0, at: Date.now() }); const b = store.get('staff/' + staffId); if (b) store.set('staff/' + staffId, { ...b, clockPin: true });
     actLog(u, 'clock', `${staffId === me.staffId ? 'Set their own' : `Set ${(b || {}).name || 'a staff member'}'s`} time clock PIN`); changed(); return { ok: true };
+  },
+  setAccess(d, u) {
+    const me = adminDoc(u); if (!me || !isBossNow(u)) fail('permission-denied', 'Only the owner can change access.');
+    const b = store.get('staff/' + String(d.staffId || '')); if (!b || !b.login) fail('failed-precondition', 'Give them a sign-in first.');
+    if (b.login.role !== 'desk') fail('failed-precondition', 'Extra access is for receptionist sign-ins. Change their access to Receptionist first.');
+    const { perms, discMax } = cleanPerms(d.perms, d.discMax), a = store.get('admins/' + b.login.uid) || {};
+    store.set('admins/' + b.login.uid, { ...a, perms, discMax }); store.set('staff/' + d.staffId, { ...b, login: { ...b.login, perms, discMax } });
+    actLog(u, 'login', `Set ${b.name}'s extra access: ${perms.length ? perms.join(', ') : 'none'}`); changed(); return { ok: true, perms, discMax };
   },
   emailPayslip(d, u) {
     const me = adminDoc(u); if (!me || !isBossNow(u)) fail('permission-denied', 'Only the owner can send payslips.');

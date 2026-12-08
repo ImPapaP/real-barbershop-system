@@ -29,6 +29,8 @@ service cloud.firestore {
     function front() { return boss() || desk(); }
     function staff() { return isAdmin() && role() == 'staff'; }
     function own(field) { return staff() && resource.data[field] == me().staffId; }
+    // extra access the owner gave this one person (Cloud Function setAccess): stock, money, reports, void, editSale
+    function can(p) { return boss() || (desk() && p in me().get('perms', [])); }
 
     match /public/{doc} {
       allow read: if true;
@@ -79,20 +81,22 @@ service cloud.firestore {
     match /closings/{id} { allow read, write: if front(); }
     match /held/{id} { allow read, write: if front(); } // parked checkout tickets
     match /attendance/{id} { allow read: if front() || own('barberId'); allow write: if front(); }
-    match /sales/{id} { allow read: if front() || own('barberId'); allow create, update: if front(); allow delete: if boss(); }
-    match /inventory/{id} { allow read: if front(); allow update: if front(); allow create, delete: if boss(); }
+    match /sales/{id} { allow read: if front() || own('barberId'); allow create, update: if front(); allow delete: if can('void'); }
+    // a front-desk fix to a sale, waiting for the owner
+    match /saleEdits/{id} { allow read: if front(); allow create: if front() && request.resource.data.status == 'requested' && request.resource.data.by == request.auth.uid; allow update, delete: if boss(); }
+    match /inventory/{id} { allow read: if front(); allow update: if front(); allow create, delete: if can('stock'); }
     match /promos/{id} { allow read: if front(); allow write: if boss(); }
     match /timeclock/{id} { allow read: if front() || own('staffId'); allow write: if boss(); }
     match /leaves/{id} { allow read: if front() || own('staffId'); allow write: if boss(); }
     match /staff/{id} { allow read: if front() || (staff() && id == me().staffId); allow write: if boss(); }
 
     // Owner only
-    match /expenses/{id} { allow read: if front(); allow write: if boss(); }
+    match /expenses/{id} { allow read: if front(); allow write: if can('money'); }
     match /payouts/{id} { allow read: if boss() || own('barberId'); allow write: if boss(); }
     match /payslips/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
     match /advances/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
     match /paylocks/{id} { allow read: if front(); allow write: if boss(); } // locked payroll cutoffs
-    match /suppliers/{id} { allow read, write: if boss(); }
+    match /suppliers/{id} { allow read, write: if can('stock'); }
     // one-day schedule changes: staff and the desk ask (status "requested"), the owner approves
     match /shiftChanges/{id} {
       allow read: if front() || own('staffId') || own('withId');
@@ -118,7 +122,7 @@ service cloud.firestore {
       allow delete: if isAdmin() && resource.data.uid == request.auth.uid;
       allow read: if false;
     } // time clock PIN hashes (Cloud Functions setClockPin, kioskPunch)
-    match /orders/{id} { allow read, write: if boss(); } // purchase orders to suppliers
+    match /orders/{id} { allow read, write: if can('stock'); } // purchase orders to suppliers
     match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, receipt numbers ...
   }
 }

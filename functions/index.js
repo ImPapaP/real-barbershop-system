@@ -41,7 +41,7 @@ import {
   verifyPaymongoSignature, rebookLink, newToken, tokenMatches, bookingCode, smsText, emailContent, eligibleBarbers,
   servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches, poEmail, poSms, poLines, payslipEmail,
   maskEmail, maskPhone, cleanEvaluation, googleReviewsView, promoCheck, cleanCode, validProofImage, cleanBday, receiptView, receiptSms, receiptEmail, queueItems, accountView, depositFor, cleanOptions, withOption, hasDeposit, lateLimit, refundOnCancel,
-  lateFine, lateRateOf, shiftStartOf, shiftOf, roleOf, ACCESS, loyaltyFor, hoursFor
+  lateFine, lateRateOf, shiftStartOf, shiftOf, roleOf, ACCESS, PERMS, cleanPerms, loyaltyFor, hoursFor
 } from './src/core.js';
 import { createCheckout, expireCheckout, sendSms, sendEmail } from './src/providers.js';
 
@@ -1177,6 +1177,19 @@ export const kioskPunch = onCall(async req => {
   }
   if (p.fails) await pref.update({ fails: 0 });
   return punch(actor, staffId, d, true);
+});
+// Per-person access: extra pages and abilities on top of the role, saved on their admins/ record (the security rules read it)
+export const setAccess = onCall(async req => {
+  const me = await bossOf(req); if (!me) throw new HttpsError('permission-denied', 'Only the owner can change access.');
+  const d = req.data || {}, staffId = String(d.staffId || ''); if (!staffId || staffId.includes('/')) throw new HttpsError('invalid-argument', 'Who?');
+  const st = await db.doc(`staff/${staffId}`).get(), b = st.exists ? st.data() : null;
+  if (!b || !b.login || !b.login.uid) throw new HttpsError('failed-precondition', 'Give them a sign-in first.');
+  if (b.login.role !== 'desk') throw new HttpsError('failed-precondition', 'Extra access is for receptionist sign-ins. Change their access to Receptionist first.');
+  const { perms, discMax } = cleanPerms(d.perms, d.discMax);
+  await db.doc(`admins/${b.login.uid}`).update({ perms, discMax });
+  await st.ref.update({ 'login.perms': perms, 'login.discMax': discMax });
+  await logActivity(me, 'login', `Set ${b.name}'s extra access: ${perms.length ? perms.map(k => PERMS[k]).join(', ') : 'none'}${discMax != null ? `; discounts up to ${discMax}%` : ''}`);
+  return { ok: true, perms, discMax };
 });
 // A staff member sets their own time clock PIN (My day); the owner can set anyone's (Staff → Edit)
 export const setClockPin = onCall(async req => {

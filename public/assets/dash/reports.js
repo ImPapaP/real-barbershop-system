@@ -12,6 +12,7 @@ import { call } from '../fb.js';
 import { saveInfo } from './forms.js';
 import { FEATURES, MIN_NOSHOWS, MIN_ROWS, featuresOf, fitNoShow, predict, reasons, scoreForecasts, startOf } from './ml.js';
 import { evalPanel } from './survey.js';
+import { serviceMarginPanel } from './supplies.js';
 
 // ================= NO-SHOW RISK =================
 // From each client's past bookings (not walk-ins): how many they missed. Shown on upcoming bookings so the shop
@@ -124,6 +125,7 @@ export function vReports() {
   ${forecastPanel()}
   ${accuracyPanel()}
   ${chairPanel(D.sales)}
+  ${serviceMarginPanel(D.sales)}
   <section class="panel rep" data-rep="month"><div class="panel-h"><h2>This month vs last month</h2>${exportBtns('month')}</div>
     <p class="muted small">Days 1–${dToday}: <b>${money(cmTo)}</b> this month vs <b>${money(pmTo)}</b> last month ${dPct(cmTo, pmTo)}</p>
     ${barChart(bk, [{ name: 'This month', cls: 's1', values: cm }, { name: 'Last month', cls: 's2', values: pm }])}</section>

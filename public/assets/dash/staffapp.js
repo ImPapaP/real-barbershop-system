@@ -1,7 +1,7 @@
 // Dashboard · Time clock, My day / My pay, closing the day, owner PIN and sign-in settings.
 import { guardLock } from './payroll.js';
 import { clockPinForm, myRequestsPanel } from './teamx.js';
-import { ACCESS, CLOCK_START, esc, fmtTime, lateFine, lateRateOf, pad, shiftStartOf, startMs, sum } from '../shared.js';
+import { ACCESS, CLOCK_START, esc, fmtTime, lateFine, lateRateOf, pad, shiftStartOf, startMs, sum , PERMS } from '../shared.js';
 import { call, db, demo, login } from '../fb.js';
 import { qrSvg } from '../qr.js';
 import { ACT, APPT, CHG, FORM, METHODS, S, TAB_VIEWS } from './state.js';
@@ -199,6 +199,11 @@ export function loginFields(b) {
   return `<fieldset class="field login-set"><legend>Sign-in</legend>
     ${L ? `<p class="small">Signs in as <b>${esc(L.email)}</b> · ${esc(ACCESS[L.role] || '')}</p>` : '<p class="muted small">No sign-in yet. Give them one so they can time in and see their own day and pay.</p>'}
     <div class="fgrid three">${field('Email', `<input id="m-lgemail" type="email" value="${esc(L ? L.email : '')}" autocomplete="off">`, 'm-lgemail')}${field(L ? 'New password (optional)' : 'Password (8+ characters)', `<input id="m-lgpass" type="text" autocomplete="new-password" placeholder="${L ? 'Leave empty to keep' : ''}">`, 'm-lgpass')}${field('Access', `<select id="m-lgrole">${Object.entries(ACCESS).map(([k, l]) => opt(k, l, (L ? L.role : (b.role === 'reception' ? 'desk' : 'staff')) === k)).join('')}</select>`, 'm-lgrole')}</div>
+    ${L && L.role === 'desk' ? `<details class="perm-set"${(L.perms || []).length || L.discMax != null ? ' open' : ''}><summary><b>Extra access</b> <span class="muted small">${(L.perms || []).length ? (L.perms || []).length + ' on' : 'none'}</span></summary>
+      <p class="muted small">On top of the receptionist pages. It applies the next time they open the dashboard.</p>
+      <div class="perm-grid">${Object.entries(PERMS).map(([k, l]) => `<label class="check"><input type="checkbox" name="perm" value="${k}" ${(L.perms || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
+      ${field('Biggest discount they can give without the owner (%)', `<input id="m-discmax" type="number" min="0" max="100" value="${esc(L.discMax ?? '')}" placeholder="No limit">`, 'm-discmax')}
+      <button type="button" class="btn btn-sm" data-act="saveAccess" data-id="${esc(b.id)}">Save extra access</button></details>` : L && L.role === 'staff' ? '<p class="muted small">To give extra access (inventory, reports, voiding sales…), change their access to Receptionist.</p>' : ''}
     <div class="row"><button type="button" class="btn btn-sm btn-primary" data-act="saveLogin" data-id="${esc(b.id)}">${L ? 'Update sign-in' : 'Create sign-in'}</button>${L ? `<button type="button" class="btn btn-sm btn-ghost" data-act="removeLogin" data-id="${esc(b.id)}">Remove sign-in</button>` : ''}<span class="muted small" id="m-lgmsg"></span></div></fieldset>`;
 }
 
@@ -224,6 +229,11 @@ Object.assign(ACT, {
     catch (e) { toast(e.message || 'Couldn’t send the text.', 'bad'); }
     el.disabled = false;
   },
+  async saveAccess(el) {
+    const b = staffById(el.dataset.id), box = el.closest('.perm-set'); if (!b || !box) return;
+    const perms = [...box.querySelectorAll('input[name=perm]:checked')].map(x => x.value), discMax = box.querySelector('#m-discmax').value;
+    el.disabled = true; try { await call('setAccess', { staffId: b.id, perms, discMax }); toast(`Access saved for ${b.name}`); } catch (e) { toast(e.message || 'Couldn’t save the access.', 'bad'); } el.disabled = false;
+  },
   async saveLogin(el) {
     const b = staffById(el.dataset.id), msg = $('#m-lgmsg'); if (!b) return;
     const data = { staffId: b.id, email: $('#m-lgemail').value.trim(), password: $('#m-lgpass').value, role: $('#m-lgrole').value };
@@ -242,7 +252,7 @@ Object.assign(FORM, {
     const pin = String(new FormData(f).get('pin') || '').trim(), err = f.querySelector('.err');
     if (!/^\d{4}$/.test(pin)) { if (err) { err.textContent = 'The PIN is 4 digits.'; err.hidden = false; } return; }
     S.pinBusy = true; render();
-    try { const r = await call('pinUnlock', { pin, why: f.dataset.why || '' }); S.elevUntil = r.until; if (!$('#modal').hidden && $('#modal').contains(f)) closeModal(); bossWatches(); toast('Unlocked. Tap Lock when the owner is done.'); }
+    try { const r = await call('pinUnlock', { pin, why: f.dataset.why || '' }); S.elevUntil = r.until; if (!$('#modal').hidden && $('#modal').contains(f)) closeModal(); bossWatches(); if (S.afterPin) { const go = S.afterPin; S.afterPin = null; setTimeout(go, 50); } toast('Unlocked. Tap Lock when the owner is done.'); }
     catch (e) { const er = document.querySelector('form[data-form="pin"] .err'); if (er) { er.textContent = e.message || 'Wrong PIN.'; er.hidden = false; } const i = document.querySelector('form[data-form="pin"] input[name=pin]'); if (i) { i.value = ''; i.focus(); } }
     S.pinBusy = false; render();
   },

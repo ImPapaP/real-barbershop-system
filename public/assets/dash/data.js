@@ -6,7 +6,7 @@ import { saveInfo } from './forms.js';
 import { checkAlerts, resetAlerts } from './alerts.js';
 import { watchLow } from './stockorders.js';
 import { watchRequests } from './teamx.js';
-import { bossWatches, isBoss, myRole, startOwnWatches, stopBossWatches } from './access.js';
+import { bossWatches, can, isBoss, myRole, startOwnWatches, stopBossWatches } from './access.js';
 
 // ================= DATA =================
 // Products on the website: retail items marked "Show on website". Only name, price, description, photo and
@@ -44,6 +44,8 @@ export function startWatches() {
   watchCol('expenseRequests', db.collection('expenseRequests').where('at', '>=', Date.now() - 120 * 864e5));
   watchCol('timeclock', db.collection('timeclock').where('date', '>=', addDays(today(), -120)));
   bossWatches();
+  if (!isBoss() && can('stock')) { watchCol('suppliers', db.collection('suppliers')); watchCol('orders', db.collection('orders')); }
+  watchCol('saleEdits', db.collection('saleEdits').where('at', '>=', Date.now() - 60 * 864e5));
   watchCol('attendance', db.collection('attendance'));
   watchCol('promos', db.collection('promos'));
   watchCol('closings', db.collection('closings'));

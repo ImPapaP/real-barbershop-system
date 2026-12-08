@@ -328,6 +328,12 @@ Each phone or tablet turns them on in the side menu (📵 / 📲). The server se
 
 **Help & training** (side menu, every role) has short step-by-step guides for each job, with a search box. Each person ticks off what they've learned; the owner sees the team's progress.
 
+## Supplies per service, fixing a sale, extra access
+
+- **Supplies per service** (Shop setup → Services → Edit → Supplies it uses): e.g. Hair Color uses 1 color tube and 0.5 bottle of developer. Checkout takes them off Inventory with the retail products, so low stock and “Order now?” come on time. A void puts them back. **Reports → What each service leaves** shows each service's sales minus supplies and commission. Inventory shows which services use each item.
+- **Fix a sale** (Fix on any sale or receipt): change the client, barber, items, prices, discount, tip or payment method. The time and receipt number stay; commission, fees, VAT, the cash drawer and stock follow the change, and the sale keeps who changed what, why, and who approved it. The owner saves it straight away. A receptionist either has the owner type the PIN on the spot, or sends it to the owner, who approves it on Income & expenses (`saleEdits/`).
+- **Extra access** (Staff → Edit → Sign-in, receptionists): on top of the receptionist pages, tick Inventory and orders, Income & expenses, Reports, Void sales, or Fix sales without asking, and set the biggest discount they can give without the owner. Saved on their sign-in by `setAccess`; the security rules check it (`can()` in firestore.rules).
+
 ## Payroll, payslips and cash advances (Payroll page, owner)
 
 - **Cutoffs.** Pay periods are the 1st–15th and the 16th to the end of the month. Payroll opens on the last cutoff that has ended. Use ‹ › or the list to change it.
@@ -549,6 +555,8 @@ public/
     importer.js             import from Excel / CSV
     push.js                 phone notifications
     help.js                 Help & training
+    supplies.js             supplies each service uses, what each service leaves
+    saleedit.js             fixing a sale, with the owner's approval
   r3al-hq-7m2k/sw.js       keeps the dashboard's files on the device so it opens offline
 tests/unit · tests/e2e    money math tests and browser tests (see Tests)
 .github/workflows/pages.yml   publishes public/ to GitHub Pages

@@ -377,6 +377,37 @@ async def help_page_every_role(c):
         check(await pg.locator('.guide').count() == n, f'{email}: {n} guides')
         await pg.close()
 
+@t
+async def supplies_fix_sale_and_access(c):
+    pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers')
+    st = lambda: store_get(pg, 'inventory/')
+    b0 = {i['_id']: i['stock'] for i in await st()}
+    await pg.goto(D + '#checkout'); await pg.wait_for_timeout(900)
+    await pg.click('[data-act=posAdd][data-ref=h9]'); await pg.click('[data-act=posAdd][data-ref=h4]'); await pg.select_option('#pos-barber', 'reymart')
+    await pg.click('[data-act=posComplete]'); await pg.wait_for_timeout(1300)
+    b1 = {i['_id']: i['stock'] for i in await st()}
+    check(b1['i7'] == b0['i7'] - 1 and abs(b1['i8'] - (b0['i8'] - 0.5)) < 1e-9, 'Hair Color took its tube and half a developer')
+    s = await latest_sale(pg)
+    await pg.click('.modal [data-act=editSale]'); await pg.wait_for_timeout(400)
+    await pg.locator('#se-lines [data-act=seDel]').nth(1).click(); await pg.select_option('#se-method', 'GCash'); await pg.fill('#se-why', 'Client skipped the color')
+    await pg.click('form[data-form=saleEdit] button[value=save]'); await pg.wait_for_timeout(1300)
+    s2 = [x for x in await store_get(pg, 'sales/') if x['_id'] == s['_id']][0]; b2 = {i['_id']: i['stock'] for i in await st()}
+    check(s2['total'] == 249 and s2['method'] == 'GCash' and len(s2['edits']) == 1 and s2.get('orNo', '') == s.get('orNo', ''), 'the sale is fixed in place')
+    check(b2['i7'] == b0['i7'], 'removing the color put the tube back')
+    p2 = await c.new_page(); await sign_in(p2, 'airyl@demo.realbarbers'); await p2.goto(D + '#checkout'); await p2.wait_for_timeout(900)
+    await p2.locator('[data-act=editSale]').first.click(); await p2.wait_for_timeout(300)
+    await p2.select_option('#se-method', 'Maya'); await p2.fill('#se-why', 'Paid by Maya')
+    await p2.click('form[data-form=saleEdit] button[value=ask]'); await p2.wait_for_timeout(800)
+    req = await store_get(p2, 'saleEdits/'); check(len(req) == 1 and req[0]['status'] == 'requested', 'the receptionist’s fix waits for the owner')
+    await pg.goto(D + '#money'); await pg.wait_for_timeout(1000); await pg.click('[data-act=seApprove]'); await pg.wait_for_timeout(1100)
+    s3 = [x for x in await store_get(pg, 'sales/') if x['_id'] == req[0]['saleId']][0]; check(s3['method'] == 'Maya', 'the owner approved it')
+    await pg.goto(D + '#team'); await pg.wait_for_timeout(900); await pg.click('[data-act=editStaff][data-id=airyl]'); await pg.wait_for_timeout(400)
+    await pg.locator('.perm-set summary').click(); await pg.locator('input[name=perm][value=stock]').check(); await pg.fill('#m-discmax', '10'); await pg.click('[data-act=saveAccess]'); await pg.wait_for_timeout(700)
+    p3 = await c.new_page(); await sign_in(p3, 'airyl@demo.realbarbers'); await p3.goto(D + '#stock'); await p3.wait_for_timeout(1000)
+    check(await p3.locator('.locked-page').count() == 0 and await p3.locator('[data-act=stockView]').count() >= 3, 'extra access opens Inventory for her')
+    await p3.goto(D + '#checkout'); await p3.wait_for_timeout(700); await p3.click('[data-act=posAdd][data-ref=h9]'); await p3.select_option('#pos-barber', 'reymart'); await p3.click('[data-act=posDisc][data-v=sc]'); await p3.click('[data-act=posComplete]'); await p3.wait_for_timeout(500)
+    check(await p3.locator('form[data-form=pin]').count() == 1, 'a discount over her limit needs the owner')
+
 async def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ''
     async with async_playwright() as p:
