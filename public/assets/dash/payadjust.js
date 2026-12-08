@@ -2,7 +2,7 @@
 // Pag-IBIG, tax, extra pay or deductions), set the 13th month by hand, and set the shop's holiday pay rates.
 // slipAdjust/{cutoff}_{staffId} and slipAdjust/13_{year}_{staffId}; rates in info.policy.payRates.
 import { ACT, FORM, S } from './state.js';
-import { del, info, num, pol, put, round2, staffById, toast } from './core.js';
+import { armed, del, info, num, pol, put, round2, staffById, toast } from './core.js';
 import { closeModal, modalErr } from './modals.js';
 import { logAct, meName } from './access.js';
 import { saveInfo } from './forms.js';
@@ -21,10 +21,10 @@ Object.assign(ACT, {
   slipAdjust(el) { const b = staffById(el.dataset.id), c = el.dataset.c || S.cutoff; if (b && canChange(c, b.id)) adjustModal(b, c); },
   ajAdd() { const box = document.getElementById('aj-extras'); if (!box) return; box.innerHTML = extrasRows([...keepRows(), { kind: 'earn' }]); const l = box.querySelectorAll('[name=exLabel]'); l[l.length - 1]?.focus(); },
   ajDel(el) { const row = el.closest('.aj-row'), box = document.getElementById('aj-extras'); if (!row || !box) return; row.remove(); box.innerHTML = extrasRows(keepRows()); },
-  async ajClear(el) { const f = el.closest('form'); if (!f) return; const id = `${f.dataset.c}_${f.dataset.id}`; if (await del('slipAdjust', id)) { logAct('money', `Put ${staffById(f.dataset.id)?.name || 'a'} payslip for ${cutoffLabel(f.dataset.c)} back to the worked-out amounts`); closeModal(); toast('Back to the worked-out amounts'); } },
+  async ajClear(el) { if (!armed(el)) return; const f = el.closest('form'); if (!f) return; const id = `${f.dataset.c}_${f.dataset.id}`; if (await del('slipAdjust', id)) { logAct('money', `Put ${staffById(f.dataset.id)?.name || 'a'} payslip for ${cutoffLabel(f.dataset.c)} back to the worked-out amounts`); closeModal(); toast('Back to the worked-out amounts'); } },
   edit13(el) { const b = staffById(el.dataset.id); if (!b) return; if (S.payouts.find(x => x.bonus13 === `${el.dataset.y}_${b.id}`)) { toast('Already paid. Undo the payment first.', 'bad'); return; } adj13Modal(b, el.dataset.y); },
-  async a13Clear(el) { const f = el.closest('form'); if (f && await del('slipAdjust', `13_${f.dataset.y}_${f.dataset.id}`)) { logAct('money', `Put ${staffById(f.dataset.id)?.name}'s ${f.dataset.y} 13th month back to the worked-out amount`); closeModal(); toast('Back to the worked-out amount'); } },
-  async ratesReset() { if (await saveInfo({ policy: { ...(info().policy || {}), payRates: null } })) { logAct('money', 'Set holiday and overtime pay back to the DOLE rates'); toast('Back to the DOLE rates'); } },
+  async a13Clear(el) { if (!armed(el)) return; const f = el.closest('form'); if (f && await del('slipAdjust', `13_${f.dataset.y}_${f.dataset.id}`)) { logAct('money', `Put ${staffById(f.dataset.id)?.name}'s ${f.dataset.y} 13th month back to the worked-out amount`); closeModal(); toast('Back to the worked-out amount'); } },
+  async ratesReset(el) { if (!armed(el)) return; if (await saveInfo({ policy: { ...(info().policy || {}), payRates: null } })) { logAct('money', 'Set holiday and overtime pay back to the DOLE rates'); toast('Back to the DOLE rates'); } },
 });
 
 Object.assign(FORM, {

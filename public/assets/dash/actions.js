@@ -38,7 +38,7 @@ Object.assign(ACT, {
       <div class="totals" style="font-size:14px"><div><span>Expected</span><b>${money((a.deposit && a.deposit.amount || pol().deposit) * ppl)}</b></div>${a.proof && a.proof.ref ? `<div><span>Reference no.</span><b>${esc(a.proof.ref)}</b></div>` : ''}<div><span>Booking</span><span>${fmtDate(a.date)} · ${fmtTime(a.time)} · ${esc(staffName(a.barberId))}</span></div><div><span>Sent</span><span>${a.proof ? ago(a.proof.at) : ''}</span></div></div>
       ${review ? `<p class="muted small">Check your GCash app for a payment with this amount and reference number before approving.</p><div class="modal-f"><button type="button" class="btn btn-danger" data-act="rejectProof" data-id="${esc(a.id)}" style="margin-right:auto">Reject</button><button type="button" class="btn" data-act="closeModal">Close</button><button type="button" class="btn btn-primary" data-act="approveProof" data-id="${esc(a.id)}">Approve and confirm booking</button></div>` : ''}</div>`, true);
   },
-  async approveProof(el) {
+  async approveProof(el) { if (!armed(el)) return;
     const a = S.appointments.find(x => x.id === el.dataset.id); if (!a) return;
     const now = Date.now(), dep = x => ({ ...(x.deposit || {}), amount: (x.deposit && x.deposit.amount) || pol().deposit, status: 'paid', method: 'gcash', paidAt: now, ref: (a.proof && a.proof.ref) || '', ...(x.id !== a.id ? { paidWith: a.id } : {}) });
     let ok = true;
@@ -146,8 +146,8 @@ Object.assign(ACT, {
   },
   newLeave() { leaveModal(); },
   editLeave(el) { const l = (S.leaves || []).find(x => x.id === el.dataset.id); if (l) leaveModal(l); },
-  async delLeave(el) { const l = (S.leaves || []).find(x => x.id === el.dataset.id); if (!l || guardLock(l.from, 'its leave')) return; if (await del('leaves', l.id)) { logAct('staff', `Removed ${l.paid ? 'paid' : 'unpaid'} leave for ${staffName(l.staffId)} (${fmtDate(l.from)})`); toast('Leave removed'); setTimeout(syncPublicBarbers, 400); } },
-  async markRefunded(el) { const a = S.appointments.find(x => x.id === el.dataset.id); if (a && await patch('appointments', a.id, { deposit: { ...a.deposit, status: 'refunded', refundedAt: Date.now() } })) { logAct('void', `Marked ${money(a.deposit.amount)} down payment refunded to ${a.name}`); toast('Marked as refunded'); } },
+  async delLeave(el) { if (!armed(el)) return; const l = (S.leaves || []).find(x => x.id === el.dataset.id); if (!l || guardLock(l.from, 'its leave')) return; if (await del('leaves', l.id)) { logAct('staff', `Removed ${l.paid ? 'paid' : 'unpaid'} leave for ${staffName(l.staffId)} (${fmtDate(l.from)})`); toast('Leave removed'); setTimeout(syncPublicBarbers, 400); } },
+  async markRefunded(el) { if (!armed(el)) return; const a = S.appointments.find(x => x.id === el.dataset.id); if (a && await patch('appointments', a.id, { deposit: { ...a.deposit, status: 'refunded', refundedAt: Date.now() } })) { logAct('void', `Marked ${money(a.deposit.amount)} down payment refunded to ${a.name}`); toast('Marked as refunded'); } },
   checkoutAppt(el) {
     const a = S.appointments.find(x => x.id === el.dataset.id); if (!a) return;
     const p = blankPos(); p.apptId = a.id; p.name = a.name || ''; p.phone = a.phone || ''; p.barberId = a.barberId || ''; p.email = a.email || (custById(a.customerId) || {}).email || '';

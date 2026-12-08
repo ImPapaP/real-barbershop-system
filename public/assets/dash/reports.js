@@ -303,10 +303,10 @@ Object.assign(ACT, {
     staffAll().filter(b => b.wtax).forEach(b => { const sl = cuts.map(x => payslip(b, x)); rows.push([b.name, (ids[b.id] || {}).tin || '', b.mwe ? 'Yes' : 'No', ...months.map(m => round2(sum(sl.filter(s => s.cutoff.startsWith(m)), s => s.wtax || 0))), round2(sum(sl, s => (s.base || 0) + (s.comm || 0) + (s.dep || 0) + (s.holidayPay || 0) + (s.otPay || 0) - govEE(s))), round2(sum(sl, s => govEE(s))), round2(sum(sl, s => s.wtax || 0))]); });
     saveBlob(buildXlsx([{ name: 'Withholding tax', cols: [18, 18, 12, ...months.map(() => 14), 18, 18, 16], rows, freeze: 'A2' }]), `withholding-tax-${y}.xlsx`);
   },
-  async payLock(el) { const c = S.cutoff; if (await put('paylocks', c, { at: Date.now(), by: meName() })) { logAct('money', `Locked payroll for ${cutoffLabel(c)}`); toast(`Payroll for ${cutoffLabel(c)} locked`); } },
+  async payLock(el) { if (!armed(el)) return; const c = S.cutoff; if (await put('paylocks', c, { at: Date.now(), by: meName() })) { logAct('money', `Locked payroll for ${cutoffLabel(c)}`); toast(`Payroll for ${cutoffLabel(c)} locked`); } },
   async payUnlock(el) { if (!armed(el)) return; const c = S.cutoff; if (await del('paylocks', c)) { logAct('money', `Unlocked payroll for ${cutoffLabel(c)}`); toast('Payroll unlocked. Lock it again when you’re done.'); } },
   slipEmail(el) { const b = staffById(el.dataset.id); if (b) emailSlip(b, el.dataset.c || S.cutoff); },
-  async slipEmailAll(el) {
+  async slipEmailAll(el) { if (!armed(el)) return;
     const c = S.cutoff, list = staffAll().filter(b => slipFor(c, b.id)), to = list.filter(slipTo), skip = list.length - to.length; if (!to.length) { toast('No one with a paid payslip has an email. Add it in Staff → Edit.', 'bad'); return; }
     el.disabled = true; let n = 0; for (const b of to) if (await emailSlip(b, c, true)) n++; el.disabled = false;
     toast(`${n} payslip${n === 1 ? '' : 's'} emailed${skip ? ` · ${skip} without an email` : ''}`);

@@ -47,6 +47,9 @@ async def sign_in(pg, email):
         await pg.click('[data-act=tfSend][data-via=email]'); await pg.wait_for_timeout(300)
         code = re.search(r'(\d{6})', await pg.locator('#tf-help').inner_text()).group(1)
         await pg.fill('#tf-code', code); await pg.click('#tf-form button[type=submit]'); await pg.wait_for_timeout(1600)
+async def yes(pg):
+    await pg.wait_for_selector('.rb-confirm:not([hidden]) [data-rbc=yes]', timeout=3000); await pg.click('.rb-confirm [data-rbc=yes]'); await pg.wait_for_timeout(150)
+
 async def ring_up(pg, n_items=1):
     await pg.goto(D + '#checkout'); await pg.wait_for_timeout(900)
     for i in range(n_items): await pg.locator('[data-act=posAdd]').nth(i).click(); await pg.wait_for_timeout(150)
@@ -211,7 +214,7 @@ async def evaluation_survey_and_results(c):
     sec = d.locator('[data-rep=evaluation]'); check(await sec.count(), 'no evaluation panel on Reports')
     await d.select_option('#ev-g', 'staff'); await d.wait_for_timeout(400)
     check('staff' in (await sec.locator('.kpi').nth(1).inner_text()), 'group filter did not apply')
-    btn = sec.locator('[data-act=evClearSamples]'); await btn.click(); await btn.click(); await d.wait_for_timeout(1200)
+    btn = sec.locator('[data-act=evClearSamples]'); await btn.click(); await yes(d); await d.wait_for_timeout(1200)
     left = await store_get(d, 'evaluations/'); check(len(left) == 1 and not left[0].get('sample'), f'samples not removed: {len(left)} left')
     await d.select_option('#ev-g', ''); await d.wait_for_timeout(300)
     k = await d.locator('[data-rep=evaluation] .kpi').first.inner_text(); check('4.00' in k and 'Agree (Very good)' in k, f'overall mean wrong: {k}')
@@ -328,7 +331,7 @@ async def supplier_order_and_receive(c):
     await pg.locator('.order-banner [data-act=poNew]').first.click(); await pg.wait_for_timeout(500)
     check(await pg.locator('.po-tbl tbody tr').count() >= 1, 'the low items are filled in')
     await pg.click('button[type=submit][value=send]'); await pg.wait_for_timeout(700)
-    await pg.locator('[data-act=poSend]').first.click(); await pg.wait_for_timeout(700)
+    await pg.locator('[data-act=poSend]').first.click(); await yes(pg); await pg.wait_for_timeout(700)
     o = sorted(await store_get(pg, 'orders/'), key=lambda x: x.get('createdAt', 0))[-1]
     check(o['status'] == 'sent' and o['no'].startswith('PO-'), f"order sent: {o.get('status')}")
     item = [i for i in await store_get(pg, 'inventory/') if i['_id'] == o['items'][0]['itemId']][0]
@@ -356,7 +359,7 @@ async def contributions_and_payroll_lock(c):
     check(await pg.locator('#modal :text("Staff pay from the drawer")').count() == 1, 'Close the day subtracts staff pay taken from the drawer')
     await pg.keyboard.press('Escape'); await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
     check(lyn['gov']['ee'] > 0 and lyn.get('wtax', 0) > 0 and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'] - lyn.get('wtax', 0))) < 0.02, 'contributions and withholding tax come off the net pay')
-    await pg.click('[data-act=payLock]'); await pg.wait_for_timeout(700)
+    await pg.click('[data-act=payLock]'); await yes(pg); await pg.wait_for_timeout(700)
     check(await pg.locator('.lock-banner').count() == 1, 'payroll locked')
     cut = (await store_get(pg, 'paylocks/'))[0]['_id']; d = cut[:8] + ('05' if cut.endswith('-1') else '20')
     await store_edit(pg, f"m.set('expenses/lk1', {{ date: '{d}', cat: 'Supplies', desc: 'Locked test', amount: 10, method: 'Cash' }})")
@@ -430,7 +433,7 @@ async def day_off_conflicts_partial_delivery_13th(c):
     await pg.goto(D + '#stock'); await pg.wait_for_timeout(800)
     await pg.locator('.order-banner [data-act=poNew]').first.click(); await pg.wait_for_timeout(400)
     await pg.locator('#po-q0').fill('10'); await pg.click('button[type=submit][value=send]'); await pg.wait_for_timeout(700)
-    await pg.locator('[data-act=poSend]').first.click(); await pg.wait_for_timeout(600)
+    await pg.locator('[data-act=poSend]').first.click(); await yes(pg); await pg.wait_for_timeout(600)
     await pg.click('[data-act=poReceive]'); await pg.wait_for_timeout(300); await pg.fill('#rc-q0', '6')
     await pg.click('form[data-form=poReceive] button[type=submit]'); await pg.wait_for_timeout(1000)
     orders = await store_get(pg, 'orders/'); rest = [o for o in orders if o.get('parentId')]
