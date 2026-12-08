@@ -76,7 +76,7 @@ export const PH_HOLIDAYS = {
 };
 export function holidayOf(info, date) {
   const o = (((info || {}).policy || {}).holidays || {})[date];
-  if (o) return o.type === 'none' ? null : { type: o.type, label: o.label || (PH_HOLIDAYS[date] || [])[1] || 'Holiday' };
+  if (o) return o.type === 'none' ? null : { type: o.type, label: o.label || (PH_HOLIDAYS[date] || [])[1] || (o.type === 'event' ? 'Shop event' : 'Holiday'), ...(o.type === 'event' ? { workedPct: +o.workedPct || 100, offPct: +o.offPct || 0 } : {}) };
   const h = PH_HOLIDAYS[date]; return h ? { type: h[0], label: h[1] } : null;
 }
 // staff.shifts: { 0: ['11:00', '20:00'], 1: ['09:00', '18:00'], ... } (0 = Sunday). A weekday without a shift is a day off.

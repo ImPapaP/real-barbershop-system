@@ -35,7 +35,7 @@ export function cutoffRange(c) { const ym = c.slice(0, 7), half = c.slice(8); co
 export function cutoffShift(c, n) { let [y, m] = c.slice(0, 7).split('-').map(Number), h = +c.slice(8); let k = (y * 12 + m - 1) * 2 + (h - 1) + n; return `${Math.floor(k / 24)}-${pad(Math.floor(k / 2) % 12 + 1)}-${k % 2 + 1}`; }
 export const cutoffIdx = c => { const [y, m] = c.slice(0, 7).split('-').map(Number); return (y * 12 + m - 1) * 2 + (+c.slice(8) - 1); };
 // what's left to pay on a payslip
-export const slipNet = ({ base = 0, comm = 0, dep = 0, tips = 0, hol = 0, ot = 0, fines = 0, adv = [], gov = 0, tax = 0 }) => { const gross = round2(base + comm + dep + tips + hol + ot); return { gross, net: round2(gross - fines - round2(sum(adv, x => x.amount || 0)) - (gov || 0) - (tax || 0)) }; };
+export const slipNet = ({ base = 0, comm = 0, dep = 0, tips = 0, hol = 0, ot = 0, fines = 0, adv = [], gov = 0, tax = 0, extra = 0, less = 0 }) => { const gross = round2(base + comm + dep + tips + hol + ot + extra); return { gross, net: round2(gross - fines - round2(sum(adv, x => x.amount || 0)) - (gov || 0) - (tax || 0) - less) }; };
 
 // ---------- payment fees ----------
 // rates: { Card: { pct: 3.125, fixed: 13.39, client: false }, GCash: {...} }. client: true adds the fee to the client's bill.
@@ -106,9 +106,19 @@ export function wtaxSemi(taxable) {
 // Regular holiday: worked = 200% of the day's pay (so +100% on top), not worked = 100% if they'd normally work.
 // Special non-working day: worked = 130% (+30%), not worked = no pay. Overtime past the shift: +25% an hour on a normal
 // day; on a holiday the hour is the holiday rate +30% (regular 200% × 130%, special 130% × 130%).
-export const HOLIDAY_RATE = { regular: { worked: 1.0, off: 1.0, ot: 2.6 }, special: { worked: 0.3, off: 0, ot: 1.69 }, normal: { ot: 1.25 } };
-export const holidayExtra = (type, worked, daily) => { const r = HOLIDAY_RATE[type]; return r ? round2((worked ? r.worked : r.off) * (Number(daily) || 0)) : 0; };
-export const otPay = (mins, daily, type) => { const hours = Math.floor(Math.max(0, mins) / 30) / 2; return { hours, pay: round2(hours * (Number(daily) || 0) / 8 * (HOLIDAY_RATE[type] || HOLIDAY_RATE.normal).ot) }; };
+// The owner can change these in Payroll → Holidays for pay → Pay rates (policy.payRates, in percent of a normal day).
+export const PAY_RATES = { regWorked: 200, regOff: 100, spWorked: 130, spOff: 0, ot: 125, holOt: 130 };
+export function rateTable(r = {}) {
+  const R = { ...PAY_RATES, ...Object.fromEntries(Object.entries(r || {}).filter(([, v]) => Number.isFinite(+v) && v !== '')) }, p = k => (+R[k]) / 100;
+  return { regular: { worked: p('regWorked') - 1, off: p('regOff'), ot: p('regWorked') * p('holOt') }, special: { worked: p('spWorked') - 1, off: p('spOff'), ot: p('spWorked') * p('holOt') }, normal: { ot: p('ot') } };
+}
+export const HOLIDAY_RATE = rateTable();
+// h: a holiday type ('regular' | 'special') or a custom event { worked: %, off: % } set by the owner
+export function holidayExtra(type, worked, daily, rates = HOLIDAY_RATE, h = null) {
+  if (h && (h.workedPct != null || h.offPct != null)) { const pct = worked ? (h.workedPct ?? 100) - 100 : (h.offPct ?? 0); return round2(Math.max(0, pct) / 100 * (Number(daily) || 0)); }
+  const r = rates[type]; return r ? round2(Math.max(0, worked ? r.worked : r.off) * (Number(daily) || 0)) : 0;
+}
+export const otPay = (mins, daily, type, rates = HOLIDAY_RATE, h = null) => { const hours = Math.floor(Math.max(0, mins) / 30) / 2, mult = h && h.workedPct != null ? (h.workedPct / 100) * (rates.regular.ot / (rates.regular.worked + 1)) : (rates[type] || rates.normal).ot; return { hours, pay: round2(hours * (Number(daily) || 0) / 8 * mult) }; };
 // a monthly salary as a day's pay (6-day week: 313 working days a year)
 export const dailyOfMonthly = m => round2((Number(m) || 0) * 12 / 313);
 // ---------- 13th month pay: one twelfth of the basic pay earned in the year (due by December 24) ----------

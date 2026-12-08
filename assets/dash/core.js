@@ -90,6 +90,7 @@ export function depositChip(a) {
 
 export const ICONS = {
   back: '<path d="M12.5 4.5 7 10l5.5 5.5"/>',
+  search: '<circle cx="8.5" cy="8.5" r="5.5"/><path d="m12.6 12.6 4.4 4.4"/>',
   overview: '<path d="M3 3h6v6H3zM11 3h6v4h-6zM11 9h6v8h-6zM3 11h6v6H3z"/>',
   schedule: '<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/>',
   checkout: '<path d="M5 2h10v16l-2.5-1.5L10 18l-2.5-1.5L5 18z"/><path d="M8 6h4M8 9h4M8 12h2"/>',
@@ -170,11 +171,12 @@ export function inner() {
   const navBadge = tabs.reduce((n, [id, , locked]) => n + (!locked && badges[id] ? badges[id] : 0), 0);
   return `<div class="admin${S.navMini ? ' mini' : ''}${S.navOpen ? ' nav-open' : ''}">
     <header class="topbar"><button type="button" class="btn btn-sm btn-ghost nav-burger" data-act="navOpen" aria-controls="side" aria-expanded="${!!S.navOpen}" aria-label="Open the menu">${icon('menu')}${navBadge ? `<span class="badge dot" aria-hidden="true">${navBadge}</span>` : ''}</button>
-      <a href="#${allowedTabs()[0]}" class="topbar-brand" aria-label="Dashboard home">${mark()}</a><span class="topbar-page">${esc(label)}</span></header>
+      <a href="#${allowedTabs()[0]}" class="topbar-brand" aria-label="Dashboard home">${mark()}</a><span class="topbar-page">${esc(label)}</span><button type="button" class="btn btn-sm btn-ghost topbar-search" data-act="navSearch" aria-label="Search the dashboard">${icon('search')}</button></header>
     <div class="side-scrim" data-act="navClose" aria-hidden="true"></div>
     <aside class="side" id="side" aria-label="Menu">
       <div class="side-top"><a href="#${allowedTabs()[0]}" class="side-brand" aria-label="Dashboard home">${mark()}</a>
         <button type="button" class="btn btn-sm btn-ghost side-close" data-act="navClose" aria-label="Close the menu">${icon('x')}</button></div>
+      <div class="nav-search side-search" role="search">${S.navMini ? `<button type="button" class="btn btn-sm btn-ghost ns-mini" data-act="navSearch" title="Search (/ or Ctrl+K)" aria-label="Search the dashboard">${icon('search')}</button>` : `<span class="ns-ic" aria-hidden="true">${icon('search')}</span><label class="sr" for="nav-q">Search the dashboard</label><input id="nav-q" type="search" autocomplete="off" spellcheck="false" placeholder="Search…" value="${esc(S.navQ || '')}" role="combobox" aria-controls="nav-results" aria-expanded="false" aria-autocomplete="list" aria-describedby="nav-q-hint"><kbd class="ns-key" id="nav-q-hint" aria-label="Shortcut: slash">/</kbd>`}<span class="sr" id="nav-live" aria-live="polite"></span></div>
       <nav class="side-nav" aria-label="Dashboard">${links}</nav>
       <div class="side-foot"><div class="foot-who">${whoChip()}<button class="btn btn-sm btn-ghost foot-out" data-act="logout" title="Sign out" aria-label="Sign out">${icon('out')}</button></div>
         <div class="foot-row">${themeBtn('btn btn-sm btn-ghost', true)}${alertBtn()}${pushBtn()}<a class="btn btn-sm btn-ghost" href="../" target="_blank" rel="noopener" title="Open the website">${icon('site')}<span class="lbl">Website</span></a><button type="button" class="btn btn-sm btn-ghost side-mini" data-act="navMini" aria-pressed="${!!S.navMini}" aria-label="${S.navMini ? 'Show the full menu' : 'Shrink the menu to icons'}" title="${S.navMini ? 'Show the full menu' : 'Shrink the menu'}">${icon(S.navMini ? 'expand' : 'collapse')}</button></div></div>

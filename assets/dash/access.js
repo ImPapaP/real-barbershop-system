@@ -55,6 +55,7 @@ export function bossWatches() {
   w('payouts', db.collection('payouts'));
   w('activity', db.collection('activity').where('at', '>=', Date.now() - 90 * 864e5));
   w('payslips', db.collection('payslips'));
+  w('slipAdj', db.collection('slipAdjust'));
   w('advances', db.collection('advances'));
   w('evaluations', db.collection('evaluations'));
   w('suppliers', db.collection('suppliers'));
