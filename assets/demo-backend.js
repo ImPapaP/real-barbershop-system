@@ -529,6 +529,7 @@ const FUNCS = {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.email || ''))) fail('invalid-argument', 'Check the email address.');
     store.set('sales/' + d.id, { ...s, email: d.email }); actLog(u, 'sale', `Emailed the receipt for ${s.name || 'a walk-in'} to ${d.email}`); changed(); return { ok: true, demo: true };
   },
+  smsBalance(d, u) { return { credits: 1840 }; }, // demo: a sample balance
   sendDaySummary(d, u) {
     const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the shop can do this.');
     const to = String((info().shop || {}).ownerPhone || '').replace(/\D/g, ''); if (!to) fail('failed-precondition', 'Add the owner’s mobile number in Shop setup → End-of-day summary.');

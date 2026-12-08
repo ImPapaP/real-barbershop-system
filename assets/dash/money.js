@@ -12,6 +12,8 @@ import { filterDD } from './tables.js';
 import { taxPanel } from './paytax.js';
 import { requestsPanel, shiftPanel } from './teamx.js';
 import { saleEditsPanel } from './saleedit.js';
+import { isBoss } from './access.js';
+import { billsPanel, budgetPanel, smsPanel } from './money2.js';
 
 // ---------- tab: money ----------
 export const ICON_DL = '<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.5L10 13l4.5-4.5M4 16.5h12"/></svg>';
@@ -129,6 +131,7 @@ export function vMoney() {
   return `${pageHead(rangeLabel(r), 'Income & expenses', `<button class="btn" data-act="exportXlsx">${ICON_DL}Download Excel</button><button class="btn btn-ghost" data-act="exportCsv">CSV</button><button class="btn btn-primary" data-act="newExpense">+ Expense</button>`)}
   ${saleEditsPanel()}
   ${requestsPanel()}
+  ${isBoss() ? billsPanel() + smsPanel() + budgetPanel() : ''}
   ${periodBar()}
   <section class="kpis">
     ${kpi('Income', money(s.income), `<span class="d">${s.count} clients · avg ticket ${money(s.avg)}</span>`)}

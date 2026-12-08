@@ -11,6 +11,7 @@ import { onOrder, orderPrompts } from './stockorders.js';
 import { conflictsPanel, myRequestsPanel, offConflicts } from './teamx.js';
 import { shiftBar, shiftsPanel } from './drawer.js';
 import { moreOverview } from './overview2.js';
+import { billState, billsDue, overBudget, smsLow } from './money2.js';
 import { feesOf, posTotals, splitOf as splitCalc, surchargeOf, vatOf } from './calc.js';
 export { posTotals };
 export const splitOf = (p, T) => splitCalc(p, T, n => money(n, 1));
@@ -83,6 +84,9 @@ export function vOverview() {
         ${(S.expenseRequests || []).filter(r => r.status === 'requested').length ? `<li><span class="grow"><b>${(S.expenseRequests || []).filter(r => r.status === 'requested').length} expense request${(S.expenseRequests || []).filter(r => r.status === 'requested').length > 1 ? 's' : ''} to approve</b><span class="sub" style="display:block">From staff, for money spent on the shop</span></span><a class="btn btn-sm btn-primary" href="#money/expenses">Review</a></li>` : ''}
         ${(S.shiftChanges || []).filter(c => c.status === 'requested').length ? `<li><span class="grow"><b>Schedule change request${(S.shiftChanges || []).filter(c => c.status === 'requested').length > 1 ? 's' : ''}</b><span class="sub" style="display:block">${esc((S.shiftChanges || []).filter(c => c.status === 'requested').map(c => staffName(c.staffId)).join(', '))}</span></span><a class="btn btn-sm btn-primary" href="#team/schedule">Review</a></li>` : ''}
         ${offConflicts().length ? `<li><span class="grow"><b>${offConflicts().length} booking${offConflicts().length > 1 ? 's' : ''} on a barber’s day off</b><span class="sub" style="display:block">Move them in Schedule</span></span><a class="btn btn-sm btn-primary" href="#schedule">Open</a></li>` : ''}
+        ${billsDue().map(b => { const st = billState(b); return `<li><span class="grow"><b>${esc(b.name)}</b><span class="sub" style="display:block">${esc(st.label)} · ${money(b.amount)}${b.varies ? ' (usual)' : ''}</span></span><a class="btn btn-sm btn-primary" href="#money/bills">Pay</a></li>`; }).join('')}
+        ${overBudget().length ? `<li><span class="grow"><b>Over budget: ${esc(overBudget().join(', '))}</b><span class="sub" style="display:block">This month’s spending is above the budget you set</span></span><a class="btn btn-sm" href="#money/expenses">See</a></li>` : ''}
+        ${smsLow() ? `<li><span class="grow"><b>Text credits running low</b><span class="sub" style="display:block">${Number(S.smsBal).toLocaleString('en-PH')} left on Semaphore. Booking confirmations and reminders stop when they run out.</span></span><a class="btn btn-sm" href="#money/bills">See</a></li>` : ''}
         ${orderPrompts(true)}
         ${low.filter(i => onOrder(i.id)).slice(0, 4).map(i => `<li><span class="grow"><b>${esc(i.name)}</b><span class="sub" style="display:block">${i.stock} ${esc(i.unit || 'left')} · reorder at ${i.reorder}</span></span>${chip(i.stock <= 0 ? { kind: 'bad', icon: '✕', label: 'Out' } : { kind: 'warn', icon: '!', label: 'Low' })}</li>`).join('')}
         ${!issues.length && !low.length && !lates.length && !S.appointments.some(a => needsBarber(a) && a.date >= today()) ? '<li class="muted">All clear. No booking problems and nothing to restock.</li>' : ''}
