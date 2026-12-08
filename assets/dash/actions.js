@@ -202,8 +202,8 @@ Object.assign(ACT, {
   },
   async posResume(el) {
     const h = (S.held || []).find(x => x.id === el.dataset.id); if (!h) return;
-    if (S.pos && S.pos.lines.length && S.pos.heldId !== h.id) await ACT.posHold(); // don't lose the ticket that was open
-    S.pos = { ...blankPos(), ...h.pos, heldId: h.id }; render(); window.scrollTo(0, 0);
+    if (S.pos && S.pos.lines.length) await ACT.posHold(); // don't lose the ticket that was open
+    S.pos = { ...blankPos(), ...h.pos }; await del('held', h.id); render(); window.scrollTo(0, 0); // off the list, so another desk can't open it too
   },
   async posHeldDel(el) { if (!armed(el)) return; const h = (S.held || []).find(x => x.id === el.dataset.id); if (await del('held', el.dataset.id)) { if (S.pos && S.pos.heldId === el.dataset.id) S.pos.heldId = ''; logAct('sale', `Deleted a held sale for ${h ? h.name : 'a walk-in'}${h ? ` (${money(h.total || 0, 1)})` : ''}`); toast('Held sale deleted'); } },
   async posComplete(el) {
