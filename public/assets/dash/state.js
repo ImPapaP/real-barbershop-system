@@ -23,7 +23,7 @@ export const METHOD_NAMES = { gcash: 'GCash', paymaya: 'Maya', card: 'Card', qrp
 
 // ---------- state ----------
 export const S = {
-  ready: false, user: null, canAdmin: false, loginErr: '', loginBusy: false, loginMsg: '',
+  ready: false, user: null, navOpen: false, navMini: (() => { try { return localStorage.getItem('rb-nav-mini') === '1'; } catch (_) { return false; } })(), canAdmin: false, loginErr: '', loginBusy: false, loginMsg: '',
   info: null, infoMissing: false, slow: false,
   staff: [], appointments: [], sales: [], expenses: [], customers: [], inventory: [], payouts: [], waitlist: [], attendance: [], promos: [], closings: [], leaves: [], timeclock: [], activity: [], evaluations: [], payslips: [], advances: [], cutoff: '', loaded: {}, me: null, elevUntil: 0, lockOn: false, reminding: '',
   proofImgs: {}, cutImgs: {}, refImgs: {},
@@ -33,6 +33,8 @@ export const S = {
 export const unsubs = [];
 // Who sees what: the owner everything; the receptionist Schedule, Checkout and Clients; staff only their own day and pay.
 // Owner pages show a lock screen on other sign-ins (and on the owner's own shared device when locked): the owner PIN opens them until someone taps Lock or signs out.
+// the side menu's headings (staff accounts only have two pages, so theirs has none)
+export const NAV_GROUPS = [['Today', ['overview', 'schedule', 'checkout']], ['Clients & team', ['clients', 'team']], ['Money', ['money', 'payroll', 'reports']], ['Shop', ['stock', 'website', 'setup', 'activity']]];
 export const OWNER_TABS = ['overview', 'money', 'team', 'payroll', 'reports', 'stock', 'website', 'setup', 'activity'];
 export const DESK_TABS = ['schedule', 'checkout', 'clients'], STAFF_TABS = ['me', 'mypay'];
 export const OWNER_ACTS = { voidSale: 'void a sale', markRefunded: 'mark a down payment as refunded', delClient: 'delete a client', delAppt: 'delete a visit' };
