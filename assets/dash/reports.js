@@ -10,6 +10,7 @@ import { logAct, meName } from './access.js';
 import { thirteenthOf, advanceModal, cutoffLabel, cutoffOf, cutoffShift, govEE, lockOf, nodeToPng, payslip, printNode, slipFor, slipModal, vPayroll } from './payroll.js';
 import { call, db } from '../fb.js';
 import { saveInfo } from './forms.js';
+import { drawerAdd, drawerDel, methodFields, methodLabel, methodRows, readMethod, readRow, syncHow } from './payout.js';
 import { FEATURES, MIN_NOSHOWS, MIN_ROWS, featuresOf, fitNoShow, predict, reasons, scoreForecasts, startOf } from './ml.js';
 import { evalPanel } from './survey.js';
 import { serviceMarginPanel } from './supplies.js';
@@ -257,41 +258,40 @@ Object.assign(ACT, {
   cutPrev() { S.cutoff = cutoffShift(S.cutoff, -1); render(); },
   cutNext() { S.cutoff = cutoffShift(S.cutoff, 1); render(); },
   viewSlip(el) { const b = staffById(el.dataset.id); if (b) slipModal(b, el.dataset.c || S.cutoff); },
-  async paySlip(el) {
-    const b = staffById(el.dataset.id), c = S.cutoff; if (!b) return;
-    const s = payslip(b, c); if (!s.draft) return;
-    const rec = { ...s, draft: false, paidOn: today(), paidAt: Date.now(), paidBy: meName(), method: 'Cash' }; delete rec.id;
-    if (await put('payslips', `${c}_${b.id}`, rec)) {
-      await put('payouts', `ps_${c}_${b.id}`, { barberId: b.id, amount: rec.net, date: today(), note: `Payslip ${cutoffLabel(c)}`, payslip: `${c}_${b.id}`, createdAt: Date.now() });
-      logAct('money', `Paid ${b.name}'s payslip for ${cutoffLabel(c)}: ${money(rec.net, 1)} net${rec.fines ? `, −${money(rec.fines)} late` : ''}${(rec.adv || []).length ? `, −${money(sum(rec.adv, x => x.amount))} cash advance` : ''}${govEE(rec) ? `, −${money(govEE(rec))} SSS/PhilHealth/Pag-IBIG` : ''}`);
-      if (MODAL.cur) closeModal(); toast(`${b.name}: payslip marked paid`);
-      if (pol().emailSlips && slipTo(b)) emailSlip(b, c, true);
-    }
+  // Mark paid: asks how (cash or online), then saves the payslip, the payout and any cash taken from the drawer
+  paySlip(el) {
+    const b = staffById(el.dataset.id), c = S.cutoff; if (!b) return; const s = payslip(b, c); if (!s.draft) return;
+    openModal(`Pay ${b.name}`, `<form class="stack" data-form="paySlip" data-id="${esc(b.id)}" data-c="${esc(c)}"><p>${esc(cutoffLabel(c))} · net pay <b>${money(s.net, 1)}</b></p>${methodFields(b)}<p class="err" id="m-err" hidden></p>
+      <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="closeModal">Cancel</button><button class="btn btn-primary" type="submit">Mark paid</button></div></form>`);
+    syncHow();
   },
-  async payAll(el) {
-    if (!armed(el)) return; const c = S.cutoff; let n = 0;
-    for (const b of staffAll().filter(x => x.active !== false)) { const s = payslip(b, c); if (!s.draft) continue; const rec = { ...s, draft: false, paidOn: today(), paidAt: Date.now(), paidBy: meName(), method: 'Cash' }; delete rec.id;
-      if (await put('payslips', `${c}_${b.id}`, rec)) { await put('payouts', `ps_${c}_${b.id}`, { barberId: b.id, amount: rec.net, date: today(), note: `Payslip ${cutoffLabel(c)}`, payslip: `${c}_${b.id}`, createdAt: Date.now() }); n++; if (pol().emailSlips && slipTo(b)) emailSlip(b, c, true); } }
-    logAct('money', `Marked ${n} payslips paid for ${cutoffLabel(c)}`); toast(`${n} payslip${n === 1 ? '' : 's'} marked paid`);
+  payAll() {
+    const c = S.cutoff, list = staffAll().filter(x => x.active !== false).map(b => ({ b, s: payslip(b, c) })).filter(x => x.s.draft).map(x => ({ b: x.b, net: x.s.net }));
+    if (!list.length) { toast('Everyone is already paid'); return; }
+    openModal(`Mark all paid · ${cutoffLabel(c)}`, `<form class="stack" data-form="payAll" data-c="${esc(c)}"><p class="muted small">Each person starts with their usual way of being paid (Staff → Edit). Change any row before saving. Total <b>${money(sum(list, x => x.net), 1)}</b>.</p>${methodRows(list)}<p class="err" id="m-err" hidden></p>
+      <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="closeModal">Cancel</button><button class="btn btn-primary" type="submit">Mark ${list.length} paid</button></div></form>`, true);
+    syncHow();
   },
   async unpaySlip(el) {
     if (lockOf(S.cutoff)) { toast('This payroll is locked. Unlock it first.', 'bad'); return; }
-    if (!armed(el)) return; const b = staffById(el.dataset.id), c = S.cutoff, id = `${c}_${b.id}`;
-    if (await del('payslips', id)) { await del('payouts', `ps_${id}`); logAct('money', `Undid ${b.name}'s paid payslip for ${cutoffLabel(c)}`); toast('Payslip back to not paid'); }
+    if (!armed(el)) return; const b = staffById(el.dataset.id), c = S.cutoff, id = `${c}_${b.id}`, was = slipFor(c, b.id);
+    if (await del('payslips', id)) { await del('payouts', `ps_${id}`); if (was && was.fromDrawer) await drawerDel(was.paidOn, `ps_${id}`); logAct('money', `Undid ${b.name}'s paid payslip for ${cutoffLabel(c)}`); toast('Payslip back to not paid'); }
   },
   async slipImg(el) { const n = $('#payslip'); if (!n) return; el.disabled = true; try { await nodeToPng(n, `payslip-${el.dataset.c}-${el.dataset.id}.png`); } catch (e) { toast(e.message || 'Couldn’t make the image.', 'bad'); } el.disabled = false; },
   slipPrint(el) { const n = $('#payslip'); if (n) printNode(n, `Payslip ${el.dataset.id} ${el.dataset.c}`); },
   exportPayroll() {
-    const c = S.cutoff, rows = [['Name', 'Days', 'Base pay', 'Commission', 'Kept down payments', 'Tips', 'Paid leave days', 'Unpaid leave days', 'Late deductions', 'Cash advance', 'Gross', 'Net pay', 'Status']];
-    staffAll().filter(b => b.active !== false || slipFor(c, b.id)).forEach(b => { const s = payslip(b, c); rows.push([b.name, s.days, s.base, s.comm, s.dep, s.tips, s.paidLeave, s.unpaidLeave, s.fines, round2(sum(s.adv || [], x => x.amount)), s.gross, s.net, s.draft ? 'Not paid' : 'Paid ' + s.paidOn]); });
-    saveBlob(buildXlsx([{ name: 'Payroll', cols: [18, 7, 11, 11, 12, 9, 10, 10, 11, 11, 11, 11, 14], rows, freeze: 'A2' }]), `payroll-${c}.xlsx`);
+    const c = S.cutoff, rows = [['Name', 'Days', 'Base pay', 'Commission', 'Kept down payments', 'Tips', 'Paid leave days', 'Unpaid leave days', 'Late deductions', 'Cash advance', 'Gross', 'Net pay', 'Status', 'Paid by', 'Reference']];
+    staffAll().filter(b => b.active !== false || slipFor(c, b.id)).forEach(b => { const s = payslip(b, c); rows.push([b.name, s.days, s.base, s.comm, s.dep, s.tips, s.paidLeave, s.unpaidLeave, s.fines, round2(sum(s.adv || [], x => x.amount)), s.gross, s.net, s.draft ? 'Not paid' : 'Paid ' + s.paidOn, s.draft ? '' : (s.method || ''), s.draft ? '' : (s.ref || '')]); });
+    saveBlob(buildXlsx([{ name: 'Payroll', cols: [18, 7, 11, 11, 12, 9, 10, 10, 11, 11, 11, 11, 14, 13, 16], rows, freeze: 'A2' }]), `payroll-${c}.xlsx`);
   },
   newAdvance() { advanceModal(); },
-  async pay13(el) {
+  pay13(el) {
     const b = staffById(el.dataset.id), y = el.dataset.y; if (!b) return; const t = thirteenthOf(b, y); if (!(t.amount > 0)) return;
-    if (await put('payouts', `b13_${y}_${b.id}`, { barberId: b.id, amount: t.amount, date: today(), note: `13th month pay ${y}`, bonus13: `${y}_${b.id}`, basic: t.basic, createdAt: Date.now() })) { logAct('money', `Paid ${b.name}'s ${y} 13th month pay: ${money(t.amount, 1)}`); toast(`${b.name}: 13th month marked paid`); }
+    openModal(`13th month · ${b.name}`, `<form class="stack" data-form="pay13" data-id="${esc(b.id)}" data-y="${esc(y)}"><p>${y} 13th month pay: <b>${money(t.amount, 1)}</b></p>${methodFields(b, 'p13')}<p class="err" id="m-err" hidden></p>
+      <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="closeModal">Cancel</button><button class="btn btn-primary" type="submit">Mark paid</button></div></form>`);
+    syncHow();
   },
-  async unpay13(el) { if (!armed(el)) return; const b = staffById(el.dataset.id), y = el.dataset.y; if (b && await del('payouts', `b13_${y}_${b.id}`)) { logAct('money', `Undid ${b.name}'s ${y} 13th month payment`); toast('Back to not paid'); } },
+  async unpay13(el) { if (!armed(el)) return; const b = staffById(el.dataset.id), y = el.dataset.y, id = `b13_${y}_${b.id}`, p = S.payouts.find(x => x.id === id); if (b && await del('payouts', id)) { if (p && p.fromDrawer) await drawerDel(p.date, id); logAct('money', `Undid ${b.name}'s ${y} 13th month payment`); toast('Back to not paid'); } },
   exp13(el) {
     const y = el.dataset.y, rows = [['Name', `Basic pay earned in ${y}`, '13th month pay', 'Paid on']];
     staffAll().filter(b => !b.no13).forEach(b => { const t = thirteenthOf(b, y), p = S.payouts.find(x => x.bonus13 === `${y}_${b.id}`); if (t.basic || p) rows.push([b.name, t.basic, p ? p.amount : t.amount, p ? p.date : '']); });
@@ -330,6 +330,38 @@ Object.assign(ACT, {
   async markConfirmed(el) { const a = S.appointments.find(x => x.id === el.dataset.id); if (a && await patch('appointments', a.id, { confirmed: Date.now() })) { logAct('visit', `${a.name} confirmed their booking (${fmtDate(a.date)} ${fmtTime(a.time)})`); closeModal(); toast('Marked as confirmed'); } },
   repCsv(el) { const rows = REP[el.dataset.k]; if (!rows) return; const csv = rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n'); saveBlob(new Blob(['﻿' + csv], { type: 'text/csv' }), `${el.dataset.k}-${periodRange(S.period).join('_')}.csv`); },
   async repImg(el) { const p = el.closest('.rep'); if (!p) return; el.disabled = true; p.classList.add('snap'); try { await nodeToPng(p, `${el.dataset.k}-${today()}.png`); } catch (e) { toast(e.message || 'Couldn’t make the image.', 'bad'); } p.classList.remove('snap'); el.disabled = false; }
+});
+// saving a paid payslip: the payslip itself, the payout, the drawer note for cash from the drawer, and the email
+async function savePaid(b, c, how) {
+  const s = payslip(b, c); if (!s.draft) return false;
+  const rec = { ...s, draft: false, paidOn: how.paidOn, paidAt: Date.now(), paidBy: meName(), method: how.method, ref: how.ref, fromDrawer: how.fromDrawer }; delete rec.id;
+  if (!await put('payslips', `${c}_${b.id}`, rec)) return false;
+  await put('payouts', `ps_${c}_${b.id}`, { barberId: b.id, amount: rec.net, date: how.paidOn, note: `Payslip ${cutoffLabel(c)}`, payslip: `${c}_${b.id}`, method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() });
+  if (how.fromDrawer) await drawerAdd(how.paidOn, `ps_${c}_${b.id}`, rec.net);
+  if (pol().emailSlips && slipTo(b)) emailSlip(b, c, true);
+  return rec;
+}
+Object.assign(FORM, {
+  async paySlip(f) {
+    const b = staffById(f.dataset.id), c = f.dataset.c; if (!b) return; if (lockOf(c)) return modalErr(f, 'This payroll is locked. Unlock it first.');
+    const how = readMethod(new FormData(f)), rec = await savePaid(b, c, how); if (!rec) return;
+    logAct('money', `Paid ${b.name}'s payslip for ${cutoffLabel(c)}: ${money(rec.net, 1)} net by ${methodLabel(how)}${rec.fines ? `, −${money(rec.fines)} late` : ''}${(rec.adv || []).length ? `, −${money(sum(rec.adv, x => x.amount))} cash advance` : ''}${govEE(rec) ? `, −${money(govEE(rec))} SSS/PhilHealth/Pag-IBIG` : ''}`);
+    closeModal(); toast(`${b.name}: paid by ${how.method}`);
+  },
+  async payAll(f) {
+    const c = f.dataset.c, fd = new FormData(f); if (lockOf(c)) return modalErr(f, 'This payroll is locked. Unlock it first.');
+    const by = {}; let n = 0;
+    for (const id of fd.getAll('id')) { const b = staffById(String(id)); if (!b) continue; const how = readRow(fd, b.id); if (await savePaid(b, c, how)) { n++; by[how.method] = (by[how.method] || 0) + 1; } }
+    logAct('money', `Marked ${n} payslips paid for ${cutoffLabel(c)} (${Object.entries(by).map(([m, k]) => `${k} by ${m}`).join(', ')})`); closeModal(); toast(`${n} payslip${n === 1 ? '' : 's'} marked paid`);
+  },
+  async pay13(f) {
+    const b = staffById(f.dataset.id), y = f.dataset.y; if (!b) return; const t = thirteenthOf(b, y); if (!(t.amount > 0)) return;
+    const how = readMethod(new FormData(f)), id = `b13_${y}_${b.id}`;
+    if (await put('payouts', id, { barberId: b.id, amount: t.amount, date: how.paidOn, note: `13th month pay ${y}`, bonus13: `${y}_${b.id}`, basic: t.basic, method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() })) {
+      if (how.fromDrawer) await drawerAdd(how.paidOn, id, t.amount);
+      logAct('money', `Paid ${b.name}'s ${y} 13th month pay: ${money(t.amount, 1)} by ${methodLabel(how)}`); closeModal(); toast(`${b.name}: 13th month paid by ${how.method}`);
+    }
+  },
 });
 Object.assign(CHG, {
   cutPick(el) { S.cutoff = el.value; render(); },

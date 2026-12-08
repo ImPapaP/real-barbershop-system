@@ -2333,3 +2333,12 @@ html.intro-on,html.intro-on body{overflow:hidden}
 .aj-row select{width:auto}
 .hol-form > .row:first-child > :is(input,select){flex:1 1 170px;width:auto;min-width:0}
 .hol-form .ph-event .num-in{width:90px;flex:none}
+/* how staff are paid: cash / GCash / Maya / bank */
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.seg-opt{position:relative}
+.seg-opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg-opt span{display:block;padding:7px 14px;border-radius:7px;font-weight:600;font-size:14px}
+.seg-opt input:checked + span{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.18);color:var(--ink)}
+.seg-opt input:focus-visible + span{outline:2px solid var(--ink-2);outline-offset:1px}
+.pay-how .fgrid{margin-top:10px;align-items:end}
+.pay-rows select{width:auto}

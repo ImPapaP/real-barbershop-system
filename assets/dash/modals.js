@@ -1,4 +1,5 @@
 // Dashboard · Pop-up forms (modals).
+import { PAY_METHODS, methodFields, syncHow, usualMethod } from './payout.js';
 import { bdayDays, DAYS, esc, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
 import { db, demo } from '../fb.js';
 import { clockPinForm } from './teamx.js';
@@ -129,6 +130,7 @@ export function staffModal(b) {
       <label class="check"><input type="checkbox" name="wtax" ${c.wtax ? 'checked' : ''}> Withhold income tax from their payslips (BIR)</label>
       <label class="check"><input type="checkbox" name="mwe" ${c.mwe ? 'checked' : ''}> Minimum wage earner (their basic pay, holiday pay and overtime aren’t taxed)</label>
       <label class="check"><input type="checkbox" name="no13" ${c.no13 ? 'checked' : ''}> No 13th month pay (owner, or paid purely by commission)</label>
+      ${field('Usually paid by', `<select id="m-payby" name="payBy">${PAY_METHODS.map(m => `<option value="${m}" ${usualMethod(c) === m ? 'selected' : ''}>${m}</option>`).join('')}</select>`, 'm-payby')}<p class="hint">Marking a payslip paid starts with this. Keep their GCash, Maya or bank account numbers in your own app, not here.</p>
       ${b ? `<details class="field"><summary>ID numbers (only the owner sees these)</summary><div class="fgrid">${field('SSS number', '<input id="m-gsss" name="idSss" inputmode="numeric" maxlength="20" placeholder="34-1234567-8">', 'm-gsss')}${field('PhilHealth number', '<input id="m-gph" name="idPh" inputmode="numeric" maxlength="20" placeholder="12-345678901-2">', 'm-gph')}</div><div class="fgrid">${field('Pag-IBIG (MID) number', '<input id="m-ghdmf" name="idHdmf" inputmode="numeric" maxlength="20" placeholder="1234-5678-9012">', 'm-ghdmf')}${field('TIN', '<input id="m-gtin" name="idTin" inputmode="numeric" maxlength="20" placeholder="123-456-789-000">', 'm-gtin')}</div><p class="hint">Used in the contributions and tax exports. Kept apart from the staff list, so the front desk can’t see them.</p></details>` : ''}</fieldset>
     <fieldset class="field"><legend>Weekly schedule</legend>
       <div class="shift-grid">${[1, 2, 3, 4, 5, 6, 0].map(d => { const sh = shiftOfDay(c, d); return `<div class="shift-row"><label class="check"><input type="checkbox" name="in-${d}" ${sh ? 'checked' : ''}><b>${DAYS[d]}</b></label><input type="time" name="start-${d}" value="${esc(sh ? sh[0] : '09:00')}" aria-label="${DAYS[d]} starts"><span aria-hidden="true">–</span><input type="time" name="end-${d}" value="${esc(sh ? sh[1] : '18:00')}" aria-label="${DAYS[d]} ends"></div>`; }).join('')}</div>
@@ -216,9 +218,10 @@ export function payModal(b) {
   const owed = owedFor(b.id);
   openModal(`Pay ${b.name}`, `<form class="stack" data-form="payout" data-id="${esc(b.id)}">
     <p class="muted">Owed now: <b style="color:var(--ink)">${money(owed, 1)}</b> (daily pay, commission and tips, minus earlier payouts)</p>
-    <div class="fgrid">${field('Amount (' + cur() + ')', `<input id="m-pamt" name="amount" inputmode="decimal" value="${owed > 0 ? owed : ''}" required>`, 'm-pamt')}${field('Date paid', `<input type="date" id="m-pdate" name="date" value="${today()}">`, 'm-pdate')}</div>
-    ${field('Note', `<input id="m-pnote" name="note" placeholder="e.g. Weekly pay, cash">`, 'm-pnote')}
-    <p class="err" id="m-err" hidden></p>${mFoot('Record payout')}</form>`);
+    <div class="fgrid">${field('Amount (' + cur() + ')', `<input id="m-pamt" name="amount" inputmode="decimal" value="${owed > 0 ? owed : ''}" required>`, 'm-pamt')}</div>
+    ${field('Note', `<input id="m-pnote" name="note" placeholder="e.g. Weekly pay">`, 'm-pnote')}
+    ${methodFields(b, 'po')}
+    <p class="err" id="m-err" hidden></p>${mFoot('Record payout')}</form>`); syncHow();
 }
 export const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(15)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 24);
 export const receiptUrl = s => new URL(`../receipt.html?id=${encodeURIComponent(s.id)}&t=${encodeURIComponent(s.rtoken)}`, location.href).href;

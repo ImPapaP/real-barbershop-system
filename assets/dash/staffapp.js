@@ -1,4 +1,5 @@
 // Dashboard · Time clock, My day / My pay, closing the day, owner PIN and sign-in settings.
+import { drawerOutSum, methodLabel } from './payout.js';
 import { guardLock, otMinsOf } from './payroll.js';
 import { clockPinForm, myRequestsPanel } from './teamx.js';
 import { ACCESS, CLOCK_START, esc, fmtTime, lateFine, lateRateOf, pad, shiftStartOf, startMs, sum , PERMS } from '../shared.js';
@@ -110,7 +111,7 @@ export function vMyPay() {
   ${(() => { const mine = S.payslips.slice().sort((a, b) => b.cutoff.localeCompare(a.cutoff)), cur0 = cutoffOf(today()), prev = cutoffShift(cur0, -1), advLeft = round2(sum(S.advances, a => a.amount) - sum(S.payslips, p => sum(p.adv || [], x => x.amount)));
     return `<section class="panel"><div class="panel-h"><h2>Payslips</h2>${advLeft > 0 ? `<span class="muted small">Cash advance still to pay back: <b>${money(advLeft)}</b></span>` : ''}</div><ul class="list pg">
       ${mine.some(x => x.cutoff === prev) ? '' : `<li><span class="grow"><b>${esc(cutoffLabel(prev))}</b><span class="sub" style="display:block">Not paid yet · preview</span></span><b>${money(payslip(b, prev).net)}</b><button class="btn btn-sm" data-act="viewSlip" data-id="${esc(b.id)}" data-c="${prev}">View</button></li>`}
-      ${mine.map(x => `<li><span class="grow"><b>${esc(cutoffLabel(x.cutoff))}</b><span class="sub" style="display:block">Paid ${fmtDate(x.paidOn)}</span></span><b>${money(x.net)}</b><button class="btn btn-sm" data-act="viewSlip" data-id="${esc(b.id)}" data-c="${x.cutoff}">View</button></li>`).join('')}</ul></section>`; })()}
+      ${mine.map(x => `<li><span class="grow"><b>${esc(cutoffLabel(x.cutoff))}</b><span class="sub" style="display:block">Paid ${fmtDate(x.paidOn)}${x.method ? ' · ' + esc(methodLabel(x)) : ''}</span></span><b>${money(x.net)}</b><button class="btn btn-sm" data-act="viewSlip" data-id="${esc(b.id)}" data-c="${x.cutoff}">View</button></li>`).join('')}</ul></section>`; })()}
   <section class="panel"><div class="panel-h"><h2>How you’re paid</h2></div><p>${esc(payRule(b))}.</p><p class="muted small">${esc(payExample(b))}${lateRateOf(b) ? ` Late (after ${fmtTime(shiftStartOf(b, pol(), today()))}): ${money(lateRateOf(b))} for each started 15 minutes.` : ''}</p></section>
   <section class="panel"><div class="panel-h"><h2>Your clients</h2><span class="muted small">${sales.length} · ${money(P.svc)} in services</span></div>
     ${sales.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Client</th><th>Services</th><th class="r">Commission</th><th class="r">Tip</th></tr></thead><tbody>${sales.map(x => `<tr><td class="nowrap">${shortDate(x.date)} <span class="muted small">${x.time ? fmtTime(x.time) : ''}</span></td><td>${esc(x.name || 'Walk-in')}</td><td class="muted small">${esc((x.lines || []).filter(l => l.kind === 'service').map(l => l.name).join(', '))}</td><td class="r">${money(x.commission || 0)}</td><td class="r">${x.tip ? money(x.tip) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No clients in this period.</p>'}</section>
@@ -127,7 +128,7 @@ export function dayData(d) {
   const atShop = s => (s.total || 0) - (s.depositCredit || 0);
   const methods = METHODS.map(m => [m, round2(sum(sales, s => paidIn(s, m)))]).filter(x => x[1]);
   const online = round2(sum(sales, s => s.depositCredit || 0));
-  const cashIn = round2(sum(sales, s => paidIn(s, 'Cash'))), cashOut = round2(sum(exps.filter(e => e.method === 'Cash'), e => e.amount || 0));
+  const cashIn = round2(sum(sales, s => paidIn(s, 'Cash'))), cashExp = round2(sum(exps.filter(e => e.method === 'Cash'), e => e.amount || 0)), payOut = drawerOutSum(d), cashOut = round2(cashExp + payOut);
   const c = S.closings.find(x => x.id === d) || {}, expected = round2((c.float || 0) + cashIn - cashOut), diff = c.counted == null ? null : round2(c.counted - expected);
   const barbers = activeStaff().map(b => { const x = sales.filter(s => s.barberId === b.id), tc = clockOf(b, d);
     return { b, clients: x.length, sales: round2(sum(x, s => (s.svcTotal || 0) + (s.prodTotal || 0) - (s.discount || 0))), tips: round2(sum(x, s => s.tip || 0)), noshow: appts.filter(a => a.barberId === b.id && a.status === 'noshow').length, tc }; })
@@ -135,7 +136,7 @@ export function dayData(d) {
   const total = round2(sum(sales, s => (s.total || 0) - (s.tip || 0))), tips = round2(sum(sales, s => s.tip || 0));
   const visits = { served: sales.length, walk: appts.filter(a => a.source === 'walk-in' && a.status === 'done').length, noshow: appts.filter(a => a.status === 'noshow').length, cancelled: appts.filter(a => a.status === 'cancelled').length, unpaid: appts.filter(a => a.status === 'done' && !a.saleId).length };
   const late = barbers.filter(r => r.tc && r.tc.lateMin), noOut = barbers.filter(r => r.tc && !r.tc.outHM);
-  return { d, sales, methods, online, cashIn, cashOut, c, expected, diff, barbers, total, tips, visits, late, noOut, expTotal: round2(sum(exps, e => e.amount || 0)) };
+  return { d, sales, methods, online, cashIn, cashOut, cashExp, payOut, c, expected, diff, barbers, total, tips, visits, late, noOut, expTotal: round2(sum(exps, e => e.amount || 0)) };
 }
 // Plain text for the owner's SMS (P instead of ₱ keeps it a normal-length text)
 export function daySummaryText(D) {
@@ -143,7 +144,7 @@ export function daySummaryText(D) {
   const lines = [`${sh.name} · ${fmtDate(D.d)}`, `Sales ${P(D.total)}${D.methods.length ? ' (' + D.methods.map(([m, v]) => `${m} ${P(v)}`).join(', ') + ')' : ''}${D.online ? ` + ${P(D.online)} paid online earlier` : ''}`,
     `Clients ${D.visits.served} · No-shows ${D.visits.noshow} · Cancelled ${D.visits.cancelled}${D.visits.unpaid ? ` · ${D.visits.unpaid} done but not paid` : ''}`,
     D.diff == null ? `Drawer should have ${P(D.expected)} (not counted yet)` : `Drawer ${P(D.expected)} expected, ${P(D.c.counted)} counted${D.diff ? ` (${D.diff > 0 ? 'extra' : 'short'} ${P(Math.abs(D.diff))})` : ' (matches)'}`,
-    `Tips ${P(D.tips)}${D.expTotal ? ` · Expenses ${P(D.expTotal)}` : ''}`,
+    `Tips ${P(D.tips)}${D.expTotal ? ` · Expenses ${P(D.expTotal)}` : ''}${D.payOut ? ` · Staff pay from drawer ${P(D.payOut)}` : ''}`,
     D.barbers.filter(r => r.clients).length ? 'Per barber: ' + D.barbers.filter(r => r.clients).map(r => `${r.b.name} ${r.clients}/${P(r.sales)}${r.noshow ? ` ${r.noshow}NS` : ''}`).join(', ') : '',
     D.late.length ? 'Late: ' + D.late.map(r => `${r.b.name} ${r.tc.lateMin}m${r.tc.fine && !r.tc.waived ? ` (-${P(r.tc.fine)})` : ''}`).join(', ') : 'Late: nobody',
     D.noOut.length && D.d < today() ? 'No time out: ' + D.noOut.map(r => r.b.name).join(', ') : ''];
@@ -159,7 +160,7 @@ export function closeDayModal(d = today()) {
       <form class="dc-box" data-form="closing" data-date="${d}" data-close="1"><h3>Cash drawer</h3>
         <div class="fgrid">${field('Starting cash', `<input id="cd-float" name="float" inputmode="decimal" value="${esc(D.c.float ?? '')}" placeholder="0">`, 'cd-float')}${field('Cash counted now', `<input id="cd-count" name="counted" inputmode="decimal" value="${esc(D.c.counted ?? '')}" placeholder="Count the drawer">`, 'cd-count')}</div>
         <input type="hidden" name="note" value="${esc(D.c.note || '')}">
-        <div class="totals">${row('+ Cash sales', money(D.cashIn))}${row('− Cash expenses', money(D.cashOut))}${row('Should be in the drawer', money(D.expected), 'tot')}${D.diff == null ? '' : row(D.diff === 0 ? 'Matches' : D.diff > 0 ? 'Extra cash' : 'Short', D.diff === 0 ? '✓' : money(Math.abs(D.diff)), D.diff === 0 ? 'ok' : 'bad')}</div>
+        <div class="totals">${row('+ Cash sales', money(D.cashIn))}${row('− Cash expenses', money(D.cashExp))}${D.payOut ? row('− Staff pay from the drawer', money(D.payOut)) : ''}${row('Should be in the drawer', money(D.expected), 'tot')}${D.expected < 0 ? `<p class="hint bad-hint small">More cash went out than came in. Check the starting cash${D.payOut ? ' and the staff pay marked “from the drawer”' : ''}.</p>` : ''}${D.diff == null ? '' : row(D.diff === 0 ? 'Matches' : D.diff > 0 ? 'Extra cash' : 'Short', D.diff === 0 ? '✓' : money(Math.abs(D.diff)), D.diff === 0 ? 'ok' : 'bad')}</div>
         <button class="btn btn-sm btn-primary" type="submit">${D.c.at ? 'Update the count' : 'Save the count'}</button></form>
     </div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Staff</th><th>Time</th><th class="r">Clients</th><th class="r">Sales</th><th class="r">Tips</th><th class="r">No-shows</th></tr></thead><tbody>

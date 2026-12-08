@@ -1,4 +1,5 @@
 // Dashboard · Income & expenses and Staff pages.
+import { methodLabel } from './payout.js';
 import { buildXlsx, colName, xlDate, xlTime } from '../xlsx.js';
 import { esc, isServiceStaff, sum } from '../shared.js';
 import { EXP_CATS, METHODS, PERIODS, S } from './state.js';
@@ -239,5 +240,5 @@ export function vTeam() {
   ${payRulesPanel(list.filter(b => b.active !== false), r)}
   ${keepPanel(list.filter(b => b.active !== false && isServiceStaff(b)), r)}
   <section class="panel"><div class="panel-h"><h2>Payout history</h2></div>
-    ${pays.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paid on</th><th>Name</th><th>Note</th><th class="r">Amount</th><th></th></tr></thead><tbody>${pays.map(p => `<tr><td class="num">${fmtDate(p.date)}</td><td>${esc(staffName(p.barberId))}</td><td>${esc(p.note || '')}</td><td class="r"><b>${money(p.amount, 1)}</b></td><td><div class="acts"><button class="btn btn-sm btn-danger" data-act="delPayout" data-id="${esc(p.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No payouts recorded yet.</p>'}</section>`;
+    ${pays.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Paid on</th><th>Name</th><th>Note</th><th>Paid by</th><th class="r">Amount</th><th></th></tr></thead><tbody>${pays.map(p => `<tr><td class="num">${fmtDate(p.date)}</td><td>${esc(staffName(p.barberId))}</td><td>${esc(p.note || '')}</td><td class="small">${esc(methodLabel(p))}</td><td class="r"><b>${money(p.amount, 1)}</b></td><td><div class="acts"><button class="btn btn-sm btn-danger" data-act="delPayout" data-id="${esc(p.id)}">Delete</button></div></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No payouts recorded yet.</p>'}</section>`;
 }
