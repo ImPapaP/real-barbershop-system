@@ -4,13 +4,13 @@
 // (no names), because the receptionist can see the closing record.
 import { esc } from '../shared.js';
 import { S } from './state.js';
-import { field, money, put, round2, today } from './core.js';
+import { field, info, money, put, round2, today } from './core.js';
 
 export const PAY_METHODS = ['Cash', 'GCash', 'Maya', 'Bank transfer'];
 export const isOnline = m => m && m !== 'Cash';
 const opt = (v, sel) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(v)}</option>`;
 // the usual way a person is paid (Staff → Edit), default Cash
-export const usualMethod = b => PAY_METHODS.includes(b && b.payBy) ? b.payBy : 'Cash';
+export const usualMethod = b => PAY_METHODS.includes(b && b.payBy) ? b.payBy : PAY_METHODS.includes((info().policy || {}).payBy) ? info().policy.payBy : 'Cash';
 // label like "GCash · ref 1234" or "Cash from drawer"
 export const methodLabel = p => !p || !p.method ? '' : p.method === 'Cash' ? (p.fromDrawer ? 'Cash from the drawer' : 'Cash') : `${p.method}${p.ref ? ' · ref ' + p.ref : ''}`;
 

@@ -1235,6 +1235,51 @@ export const setClockPin = onCall(async req => {
   return { ok: true };
 });
 
+// =============== texts to staff (Dashboard → Staff → Team → Texts to staff) ===============
+// Off until the owner turns each one on (info.policy.staffTexts); a staff member can be left out (staff.textMe false).
+async function textStaffMember(info, staffId, message) {
+  if (!staffId) return false;
+  const snap = await db.doc(`staff/${staffId}`).get(); const b = snap.exists ? snap.data() : null;
+  const num = b && b.active !== false && b.textMe !== false && normalizePhone(b.phone || ''); if (!num) return false;
+  return sendSms({ apiKey: SEMAPHORE_API_KEY.value(), sender: SMS_SENDER_NAME.value() }, num, `${(info.shop && info.shop.name) || 'REAL Barbers'}: ${message}`);
+}
+const ST = info => ({ booking: false, schedule: false, payslip: false, ...((info.policy || {}).staffTexts || {}) });
+export const textStaffBookings = onDocumentWritten({ document: 'appointments/{id}', secrets: NOTIFY_SECRETS }, async event => {
+  const b = event.data.before.exists ? event.data.before.data() : null, a = event.data.after.exists ? event.data.after.data() : null;
+  if (!a || a.source === 'walk-in' || !a.barberId || !a.date || a.date < phNow().date) return;
+  const info = await loadInfo(); if (!ST(info).booking) return;
+  const live = x => x && ['booked', 'waiting'].includes(x.status), when = `${fmtDatePH(a.date)} ${fmt12(a.time)}`, what = `${a.name || 'a client'}${a.serviceIds ? ', ' + servicesById(info, a.serviceIds).map(s => s && s.name).filter(Boolean).join(' + ') : ''}`;
+  if (live(a) && (!live(b) || b.barberId !== a.barberId)) await textStaffMember(info, a.barberId, `New booking for you: ${when} with ${what}.`);
+  else if (live(a) && live(b) && b.barberId === a.barberId && (b.date !== a.date || b.time !== a.time)) await textStaffMember(info, a.barberId, `Booking moved: ${what} is now ${when}.`);
+  else if (b && live(b) && a.status === 'cancelled' && b.barberId === a.barberId) await textStaffMember(info, a.barberId, `Booking cancelled: ${what} on ${when}.`);
+  if (live(b) && live(a) && b.barberId && b.barberId !== a.barberId) await textStaffMember(info, b.barberId, `${b.name || 'A booking'} on ${fmtDatePH(b.date)} ${fmt12(b.time)} was moved to another barber.`);
+});
+export const textStaffSchedule = onDocumentWritten({ document: 'shiftChanges/{id}', secrets: NOTIFY_SECRETS }, async event => {
+  const b = event.data.before.exists ? event.data.before.data() : null, a = event.data.after.exists ? event.data.after.data() : null;
+  if (!a || !b || b.status !== 'requested' || !['approved', 'declined'].includes(a.status)) return;
+  const info = await loadInfo(); if (!ST(info).schedule) return;
+  await textStaffMember(info, a.staffId, `Your schedule change for ${fmtDatePH(a.date)} was ${a.status}.`);
+});
+export const textStaffPayslip = onDocumentCreated({ document: 'payslips/{id}', secrets: NOTIFY_SECRETS }, async event => {
+  const s = event.data && event.data.data(); if (!s || s.draft) return;
+  const info = await loadInfo(); if (!ST(info).payslip) return;
+  await textStaffMember(info, s.staffId, `Your payslip is ready: P${Math.round(s.net || 0).toLocaleString('en-PH')} net${s.method ? ` by ${s.method}` : ''}. See it in My pay on the dashboard.`);
+});
+const fmt12 = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+
+// =============== nightly email summary to the owner (Shop setup → Access & security) ===============
+export const nightlySummary = onSchedule({ schedule: '30 21 * * *', timeZone: 'Asia/Manila', secrets: NOTIFY_SECRETS }, async () => {
+  const info = await loadInfo(); if (!(info.policy || {}).nightEmail) return;
+  const to = (info.shop && info.shop.ownerEmail) || SHOP_EMAIL.value(); if (!to) return;
+  const d = phNow().date, P = n => 'P' + Math.round(n || 0).toLocaleString('en-PH');
+  const [sales, appts, exps] = await Promise.all(['sales', 'appointments', 'expenses'].map(c => db.collection(c).where('date', '==', d).get()));
+  const S = sales.docs.map(x => x.data()).filter(x => !x.voided), A = appts.docs.map(x => x.data()), E = exps.docs.map(x => x.data());
+  const tot = S.reduce((t, x) => t + (x.total || 0) - (x.tip || 0), 0), tips = S.reduce((t, x) => t + (x.tip || 0), 0), byM = {};
+  S.forEach(x => { const m = x.method || 'Cash'; byM[m] = (byM[m] || 0) + (x.total || 0); });
+  const lines = [`Sales: ${P(tot)} from ${S.length} client${S.length === 1 ? '' : 's'}${Object.keys(byM).length ? ' (' + Object.entries(byM).map(([m, v]) => `${m} ${P(v)}`).join(', ') + ')' : ''}`, `Tips: ${P(tips)}`, `No-shows: ${A.filter(a => a.status === 'noshow').length} · Cancelled: ${A.filter(a => a.status === 'cancelled').length}`, `Expenses today: ${P(E.reduce((t, e) => t + (e.amount || 0), 0))}`, `Tomorrow: ${(await db.collection('appointments').where('date', '==', addDays(d, 1)).get()).docs.filter(x => ['booked', 'pending_payment'].includes(x.data().status)).length} bookings`];
+  const name = (info.shop && info.shop.name) || 'REAL Barbers';
+  await sendEmail({ user: SHOP_EMAIL.value(), pass: GMAIL_APP_PASSWORD.value(), fromName: name }, to, { subject: `${name} · ${fmtDatePH(d)}: ${P(tot)} from ${S.length} clients`, text: `${name} — ${fmtDatePH(d)}\n\n${lines.join('\n')}\n\nOpen the dashboard: ${site()}/r3al-hq-7m2k/#overview`, html: `<h2 style="font-family:sans-serif">${name} · ${fmtDatePH(d)}</h2><ul style="font-family:sans-serif;font-size:15px;line-height:1.6">${lines.map(l => `<li>${l.replace(/[<>&]/g, '')}</li>`).join('')}</ul><p style="font-family:sans-serif"><a href="${site()}/r3al-hq-7m2k/#overview">Open the dashboard</a></p>` });
+});
 // =============== text a group of clients (Dashboard → Clients → Text a group, owner) ===============
 // One message to many clients; {name} becomes each first name. Skips clients who turned off reminder texts and
 // duplicate numbers; at most 300 per send so a mistake can't empty the credits.

@@ -1,4 +1,5 @@
 // Dashboard · Time clock, My day / My pay, closing the day, owner PIN and sign-in settings.
+import { myTargetPanel } from './staff2.js';
 import { drawerOutSum, methodLabel } from './payout.js';
 import { guardLock, otMinsOf } from './payroll.js';
 import { clockPinForm, myRequestsPanel } from './teamx.js';
@@ -92,6 +93,7 @@ export function vMe() {
   const lv = leaveOn(b, t), first = b.name.split(' ')[0];
   const row = a => `<li><span class="act-time tnum">${a.source === 'walk-in' ? '#' + esc(a.queueNo || '') : fmtTime(a.time)}</span><div class="grow"><b>${esc(a.name || 'Walk-in')}</b>${refChip(a)}<div class="sub">${esc(svcNames(a.serviceIds, a.options) || 'Not set')}${a.notes ? ' · ' + esc(a.notes) : ''}</div></div>${chip(APPT[a.status] || APPT.booked)}</li>`;
   return `${pageHead(fmtDate(t, true), `Hi, ${first}`, '')}
+  ${myTargetPanel(b)}
   <section class="panel me-clock"><div class="panel-h"><h2>Time clock</h2>${tc ? (tc.lateMin && !tc.waived ? chip({ kind: 'bad', icon: '◷', label: `${tc.lateMin} min late` }) : chip({ kind: 'good', icon: '✓', label: 'On time' })) : ''}</div>
     ${lv ? `<p>You’re on ${lv.paid ? 'paid' : 'unpaid'} leave today${lv.note ? ` (${esc(lv.note)})` : ''}.</p>` : tc ? `<p class="clock-big">${esc(clockLine(tc))}</p>${tc.outHM ? '' : '<p class="muted small">Scan the time clock QR again when you leave.</p>'}` : `<p class="clock-big muted">Not timed in yet</p><p class="muted small">Scan the time clock QR by the door with your phone camera. Time in by ${fmtTime(shiftStartOf(b, pol(), today()))}; each started 15 minutes late is ${money(lateRateOf(b))} off your pay.</p>`}</section>
   <section class="panel"><div class="panel-h"><h2>Today</h2><span class="muted small">${todays.length} client${todays.length === 1 ? '' : 's'}</span></div>${todays.length ? `<ul class="list">${todays.map(row).join('')}</ul>` : '<p class="empty">No bookings with you today yet. Walk-ins show here when the front desk assigns them to you.</p>'}</section>
