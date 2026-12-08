@@ -19,7 +19,7 @@ import { logAct } from './access.js';
 // ---------- backups ----------
 // Download everything now (a JSON file that holds every record, and an Excel file of clients, sales and bookings).
 // The server also saves a copy every Sunday at 3 AM (see weeklyBackup); the last one shows here.
-export const BACKUP_COLS = ['staff', 'appointments', 'sales', 'expenses', 'customers', 'inventory', 'payouts', 'waitlist', 'attendance', 'promos', 'closings', 'leaves', 'timeclock', 'activity', 'payslips', 'advances', 'suppliers', 'orders', 'paylocks', 'shiftChanges', 'expenseRequests', 'held', 'training'];
+export const BACKUP_COLS = ['staff', 'appointments', 'sales', 'expenses', 'customers', 'inventory', 'payouts', 'waitlist', 'attendance', 'promos', 'closings', 'leaves', 'timeclock', 'activity', 'payslips', 'advances', 'suppliers', 'orders', 'paylocks', 'shiftChanges', 'expenseRequests', 'held', 'training', 'saleEdits', 'staffPrivate'];
 export function backupPanel() {
   if (S.backupInfo === undefined) { S.backupInfo = null; db.doc('private/backup').get().then(d => { S.backupInfo = d.exists ? d.data() : false; schedule(); }).catch(() => { S.backupInfo = false; }); }
   const b = S.backupInfo;

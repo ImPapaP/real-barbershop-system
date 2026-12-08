@@ -12,6 +12,7 @@ import { extrasOf } from './ops.js';
 import { posTotals } from './calc.js';
 import { moveStock, supplyCostOf } from './supplies.js';
 import { guardLock } from './payroll.js';
+import { call } from '../fb.js';
 
 const mayFix = () => isBoss() || can('editSale');
 export function editSaleModal(s) {
@@ -63,6 +64,9 @@ export async function applyFix(saleId, form, approvedBy, requestId) {
   if (!await patch('sales', s.id, rec)) return false;
   await moveStock(n.lines, 1, `Fixed sale for ${n.name}`, s.stockMoved ? s.lines : (s.lines || []).filter(l => l.kind === 'product'));
   if (!s.stockMoved) await patch('sales', s.id, { stockMoved: true });
+  if ((s.phone || s.email) && (round2(s.total) !== round2(n.total) || JSON.stringify((s.lines || []).map(l => [l.name, l.qty, l.price])) !== JSON.stringify(n.lines.map(l => [l.name, l.qty, l.price])))) { // the client gets the corrected receipt
+    call('resendReceipt', { id: s.id }).then(r => { const to = [r && r.to && r.to.phone, r && r.to && r.to.email].filter(Boolean).join(' and '); if (to) toast(`${r.demo ? 'Demo: the corrected receipt would go to' : 'Corrected receipt sent to'} ${to}`); }).catch(() => {});
+  }
   if (requestId) await patch('saleEdits', requestId, { status: 'approved', decidedBy: meName(), decidedAt: Date.now() });
   logAct('sale', `Fixed a sale for ${n.name} (${fmtDate(s.date)}${s.orNo ? ', ' + s.orNo : ''}): ${change}${form.why ? ` · why: ${form.why}` : ''}${approvedBy && approvedBy !== (form.byName || meName()) ? ` · approved by ${approvedBy}` : ''}`, { amount: n.total, ref: s.id });
   return true;

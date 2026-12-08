@@ -164,7 +164,7 @@ Object.assign(ACT, {
     const c = (S.shiftChanges || []).find(x => x.id === el.dataset.id); if (!c) return; const v = el.dataset.v;
     if (await patch('shiftChanges', c.id, { status: v, decidedBy: meName(), decidedAt: Date.now() })) {
       logAct('staff', `${v === 'approved' ? 'Approved' : 'Declined'} ${staffName(c.staffId)}'s schedule change: ${changeLine(c)}`);
-      if (v === 'approved') { S.shiftChanges = S.shiftChanges.map(x => x.id === c.id ? { ...x, status: v, decidedAt: Date.now() } : x); await syncDates([c.staffId, c.withId]); }
+      if (v === 'approved') { S.shiftChanges = S.shiftChanges.map(x => x.id === c.id ? { ...x, status: v, decidedAt: Date.now() } : x); await syncDates([c.staffId, c.withId]); warnConflicts([c.staffId], [c.date]); }
       toast(v === 'approved' ? 'Approved. The calendar and time clock are updated.' : 'Declined');
     }
   },
@@ -216,7 +216,7 @@ Object.assign(FORM, {
     const boss = isBoss() && !mine, rec = { staffId, type, date, start, end, toDate, withId, note: String(fd.get('note') || '').trim(), status: boss ? 'approved' : 'requested', by: (S.user && S.user.uid) || '', byName: meName(), at: Date.now(), ...(boss ? { decidedBy: meName(), decidedAt: Date.now() } : {}) };
     const id = newId(); if (!await put('shiftChanges', id, rec)) return;
     logAct('staff', `${boss ? 'Changed' : 'Asked to change'} ${b ? b.name + "'s" : 'their'} schedule: ${changeLine(rec)}`);
-    if (boss) { S.shiftChanges = [...(S.shiftChanges || []), { id, ...rec }]; await syncDates([staffId, withId]); }
+    if (boss) { S.shiftChanges = [...(S.shiftChanges || []), { id, ...rec }]; await syncDates([staffId, withId]); warnConflicts([staffId], [date]); }
     closeModal(); toast(boss ? 'Saved. The calendar and time clock are updated.' : 'Request sent to the owner');
   },
   async expReq(f) {
@@ -228,3 +228,17 @@ Object.assign(FORM, {
   },
 });
 Object.assign(TAB_VIEWS, { kiosk: vKiosk });
+
+// Bookings that now fall on the barber's day off (leave, a day swap, a covered shift, or a changed weekly schedule).
+export function offConflicts(ids, dates) {
+  const t = today();
+  return S.appointments.filter(a => a.date >= t && a.barberId && ['booked', 'pending_payment'].includes(a.status) && a.source !== 'walk-in' && (!ids || ids.includes(a.barberId)) && (!dates || dates.includes(a.date)))
+    .filter(a => { const b = staffById(a.barberId); return b && (!shiftOf(b, a.date, info()) || (S.leaves || []).some(l => l.staffId === b.id && l.from <= a.date && a.date <= (l.to || l.from))); })
+    .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
+}
+export function conflictsPanel() {
+  const list = offConflicts(); if (!list.length) return '';
+  return `<section class="panel req-panel"><div class="panel-h"><h2>Bookings on a day off</h2><span class="muted small">The barber is off or on leave that day. Move them to someone else or another time.</span></div><ul class="list">
+    ${list.map(a => `<li>${av(staffById(a.barberId))}<div class="grow"><b>${esc(a.name || 'Client')}</b> <span class="muted small">${esc(a.phone || '')}</span><div class="sub">${fmtDate(a.date)} ${fmtTime(a.time)} with ${esc(staffName(a.barberId))} · off that day</div></div><button class="btn btn-sm btn-primary" data-act="editAppt" data-id="${esc(a.id)}">Move</button></li>`).join('')}</ul></section>`;
+}
+export const warnConflicts = (ids, dates) => { const n = offConflicts(ids, dates).length; if (n) setTimeout(() => toast(`${n} booking${n > 1 ? 's are' : ' is'} on that day off. Move ${n > 1 ? 'them' : 'it'} in Schedule → Bookings on a day off.`, 'bad'), 900); };

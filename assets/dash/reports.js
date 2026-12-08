@@ -7,8 +7,8 @@ import { periodBar, saveBlob } from './money.js';
 import { stars } from './setup.js';
 import { MODAL, closeModal, modalErr, openModal } from './modals.js';
 import { logAct, meName } from './access.js';
-import { advanceModal, cutoffLabel, cutoffOf, cutoffShift, govEE, lockOf, nodeToPng, payslip, printNode, slipFor, slipModal, vPayroll } from './payroll.js';
-import { call } from '../fb.js';
+import { thirteenthOf, advanceModal, cutoffLabel, cutoffOf, cutoffShift, govEE, lockOf, nodeToPng, payslip, printNode, slipFor, slipModal, vPayroll } from './payroll.js';
+import { call, db } from '../fb.js';
 import { saveInfo } from './forms.js';
 import { FEATURES, MIN_NOSHOWS, MIN_ROWS, featuresOf, fitNoShow, predict, reasons, scoreForecasts, startOf } from './ml.js';
 import { evalPanel } from './survey.js';
@@ -287,6 +287,22 @@ Object.assign(ACT, {
     saveBlob(buildXlsx([{ name: 'Payroll', cols: [18, 7, 11, 11, 12, 9, 10, 10, 11, 11, 11, 11, 14], rows, freeze: 'A2' }]), `payroll-${c}.xlsx`);
   },
   newAdvance() { advanceModal(); },
+  async pay13(el) {
+    const b = staffById(el.dataset.id), y = el.dataset.y; if (!b) return; const t = thirteenthOf(b, y); if (!(t.amount > 0)) return;
+    if (await put('payouts', `b13_${y}_${b.id}`, { barberId: b.id, amount: t.amount, date: today(), note: `13th month pay ${y}`, bonus13: `${y}_${b.id}`, basic: t.basic, createdAt: Date.now() })) { logAct('money', `Paid ${b.name}'s ${y} 13th month pay: ${money(t.amount, 1)}`); toast(`${b.name}: 13th month marked paid`); }
+  },
+  async unpay13(el) { if (!armed(el)) return; const b = staffById(el.dataset.id), y = el.dataset.y; if (b && await del('payouts', `b13_${y}_${b.id}`)) { logAct('money', `Undid ${b.name}'s ${y} 13th month payment`); toast('Back to not paid'); } },
+  exp13(el) {
+    const y = el.dataset.y, rows = [['Name', `Basic pay earned in ${y}`, '13th month pay', 'Paid on']];
+    staffAll().filter(b => !b.no13).forEach(b => { const t = thirteenthOf(b, y), p = S.payouts.find(x => x.bonus13 === `${y}_${b.id}`); if (t.basic || p) rows.push([b.name, t.basic, p ? p.amount : t.amount, p ? p.date : '']); });
+    saveBlob(buildXlsx([{ name: '13th month', cols: [18, 20, 16, 14], rows, freeze: 'A2' }]), `13th-month-${y}.xlsx`);
+  },
+  async expTax(el) {
+    const y = el.dataset.y, ids = await privateIds(), cuts = Array.from({ length: 24 }, (_, i) => `${y}-${String(Math.floor(i / 2) + 1).padStart(2, '0')}-${i % 2 + 1}`).filter(x => x <= cutoffOf(today()));
+    const months = [...new Set(cuts.map(x => x.slice(0, 7)))], rows = [['Name', 'TIN', 'Minimum wage earner', ...months.map(m => `Tax withheld ${m}`), 'Taxable pay (year so far)', 'SSS/PhilHealth/Pag-IBIG (employee)', 'Tax withheld (year so far)']];
+    staffAll().filter(b => b.wtax).forEach(b => { const sl = cuts.map(x => payslip(b, x)); rows.push([b.name, (ids[b.id] || {}).tin || '', b.mwe ? 'Yes' : 'No', ...months.map(m => round2(sum(sl.filter(s => s.cutoff.startsWith(m)), s => s.wtax || 0))), round2(sum(sl, s => (s.base || 0) + (s.comm || 0) + (s.dep || 0) + (s.holidayPay || 0) + (s.otPay || 0) - govEE(s))), round2(sum(sl, s => govEE(s))), round2(sum(sl, s => s.wtax || 0))]); });
+    saveBlob(buildXlsx([{ name: 'Withholding tax', cols: [18, 18, 12, ...months.map(() => 14), 18, 18, 16], rows, freeze: 'A2' }]), `withholding-tax-${y}.xlsx`);
+  },
   async payLock(el) { const c = S.cutoff; if (await put('paylocks', c, { at: Date.now(), by: meName() })) { logAct('money', `Locked payroll for ${cutoffLabel(c)}`); toast(`Payroll for ${cutoffLabel(c)} locked`); } },
   async payUnlock(el) { if (!armed(el)) return; const c = S.cutoff; if (await del('paylocks', c)) { logAct('money', `Unlocked payroll for ${cutoffLabel(c)}`); toast('Payroll unlocked. Lock it again when you’re done.'); } },
   slipEmail(el) { const b = staffById(el.dataset.id); if (b) emailSlip(b, el.dataset.c || S.cutoff); },
@@ -295,10 +311,11 @@ Object.assign(ACT, {
     el.disabled = true; let n = 0; for (const b of to) if (await emailSlip(b, c, true)) n++; el.disabled = false;
     toast(`${n} payslip${n === 1 ? '' : 's'} emailed${skip ? ` · ${skip} without an email` : ''}`);
   },
-  govExport(el) {
-    const ym = el.dataset.m, rows = [['Name', 'Monthly pay', 'SSS MSC', 'SSS employee', 'SSS employer + EC', 'PhilHealth employee', 'PhilHealth employer', 'Pag-IBIG employee', 'Pag-IBIG employer', 'Total']];
-    staffAll().filter(b => b.gov).forEach(b => { const a = payslip(b, `${ym}-1`).gov || {}, z = payslip(b, `${ym}-2`).gov || {}, g = k => round2((a[k] || 0) + (z[k] || 0)); rows.push([b.name, z.monthPay || a.monthPay || 0, z.msc || a.msc || 0, g('sss'), g('erSss'), g('ph'), g('erPh'), g('hdmf'), g('erHdmf'), round2(['sss', 'erSss', 'ph', 'erPh', 'hdmf', 'erHdmf'].reduce((t, k) => t + g(k), 0))]); });
-    saveBlob(buildXlsx([{ name: 'Contributions', cols: [18, 12, 10, 12, 14, 14, 14, 13, 13, 12], rows, freeze: 'A2' }]), `contributions-${ym}.xlsx`);
+  async govExport(el) {
+    const ids = await privateIds();
+    const ym = el.dataset.m, rows = [['Name', 'SSS no.', 'PhilHealth no.', 'Pag-IBIG no.', 'Monthly pay', 'SSS MSC', 'SSS employee', 'SSS employer + EC', 'PhilHealth employee', 'PhilHealth employer', 'Pag-IBIG employee', 'Pag-IBIG employer', 'Total']];
+    staffAll().filter(b => b.gov).forEach(b => { const a = payslip(b, `${ym}-1`).gov || {}, z = payslip(b, `${ym}-2`).gov || {}, g = k => round2((a[k] || 0) + (z[k] || 0)); rows.push([b.name, (ids[b.id] || {}).sss || '', (ids[b.id] || {}).philhealth || '', (ids[b.id] || {}).pagibig || '', z.monthPay || a.monthPay || 0, z.msc || a.msc || 0, g('sss'), g('erSss'), g('ph'), g('erPh'), g('hdmf'), g('erHdmf'), round2(['sss', 'erSss', 'ph', 'erPh', 'hdmf', 'erHdmf'].reduce((t, k) => t + g(k), 0))]); });
+    saveBlob(buildXlsx([{ name: 'Contributions', cols: [18, 16, 16, 16, 12, 10, 12, 14, 14, 14, 13, 13, 12], rows, freeze: 'A2' }]), `contributions-${ym}.xlsx`);
   },
   async govExpense(el) {
     const ym = el.dataset.m; if (S.expenses.some(e => e.govMonth === ym)) return;
@@ -316,9 +333,12 @@ Object.assign(ACT, {
 });
 Object.assign(CHG, {
   cutPick(el) { S.cutoff = el.value; render(); },
+  async comm13(el) { if (await saveInfo({ policy: { ...(info().policy || {}), comm13: el.checked } })) toast(el.checked ? 'Commission now counts toward the 13th month' : 'Only basic pay counts toward the 13th month'); },
   async slipAuto(el) { if (await saveInfo({ policy: { ...(info().policy || {}), emailSlips: el.checked } })) toast(el.checked ? 'Payslips will be emailed when marked paid' : 'Payslips won’t be emailed automatically'); },
   async govTiming(el) { if (await saveInfo({ policy: { ...(info().policy || {}), govTiming: el.value === 'end' ? 'end' : 'split' } })) toast('Saved. Unpaid payslips use the new setting.'); },
 });
+// SSS, PhilHealth, Pag-IBIG and TIN numbers (owner only, staffPrivate/)
+async function privateIds() { const out = {}; await Promise.all(staffAll().map(b => db.doc(`staffPrivate/${b.id}`).get().then(d => { if (d.exists) out[b.id] = d.data(); }).catch(() => {}))); return out; }
 // who gets a payslip by email: the email set in Staff → Edit, or their dashboard sign-in
 const slipTo = b => String(b.slipEmail || (b.login && b.login.email) || '').trim();
 async function emailSlip(b, c, quiet) {

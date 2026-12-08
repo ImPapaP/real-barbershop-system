@@ -7,7 +7,7 @@ import { clockLine } from './staffapp.js';
 import { cpLabel, filterDD, liveCoupons } from './tables.js';
 import { riskOf } from './reports.js';
 import { onOrder, orderPrompts } from './stockorders.js';
-import { myRequestsPanel } from './teamx.js';
+import { conflictsPanel, myRequestsPanel, offConflicts } from './teamx.js';
 import { shiftBar, shiftsPanel } from './drawer.js';
 import { feesOf, posTotals, splitOf as splitCalc, surchargeOf, vatOf } from './calc.js';
 export { posTotals };
@@ -80,6 +80,7 @@ export function vOverview() {
         ${(S.saleEdits || []).filter(r => r.status === 'requested').length ? `<li><span class="grow"><b>${(S.saleEdits || []).filter(r => r.status === 'requested').length} sale fix${(S.saleEdits || []).filter(r => r.status === 'requested').length > 1 ? 'es' : ''} to approve</b><span class="sub" style="display:block">From the front desk</span></span><a class="btn btn-sm btn-primary" href="#money">Review</a></li>` : ''}
         ${(S.expenseRequests || []).filter(r => r.status === 'requested').length ? `<li><span class="grow"><b>${(S.expenseRequests || []).filter(r => r.status === 'requested').length} expense request${(S.expenseRequests || []).filter(r => r.status === 'requested').length > 1 ? 's' : ''} to approve</b><span class="sub" style="display:block">From staff, for money spent on the shop</span></span><a class="btn btn-sm btn-primary" href="#money">Review</a></li>` : ''}
         ${(S.shiftChanges || []).filter(c => c.status === 'requested').length ? `<li><span class="grow"><b>Schedule change request${(S.shiftChanges || []).filter(c => c.status === 'requested').length > 1 ? 's' : ''}</b><span class="sub" style="display:block">${esc((S.shiftChanges || []).filter(c => c.status === 'requested').map(c => staffName(c.staffId)).join(', '))}</span></span><a class="btn btn-sm btn-primary" href="#team">Review</a></li>` : ''}
+        ${offConflicts().length ? `<li><span class="grow"><b>${offConflicts().length} booking${offConflicts().length > 1 ? 's' : ''} on a barber’s day off</b><span class="sub" style="display:block">Move them in Schedule</span></span><a class="btn btn-sm btn-primary" href="#schedule">Open</a></li>` : ''}
         ${orderPrompts(true)}
         ${low.filter(i => onOrder(i.id)).slice(0, 4).map(i => `<li><span class="grow"><b>${esc(i.name)}</b><span class="sub" style="display:block">${i.stock} ${esc(i.unit || 'left')} · reorder at ${i.reorder}</span></span>${chip(i.stock <= 0 ? { kind: 'bad', icon: '✕', label: 'Out' } : { kind: 'warn', icon: '!', label: 'Low' })}</li>`).join('')}
         ${!issues.length && !low.length && !lates.length && !S.appointments.some(a => needsBarber(a) && a.date >= today()) ? '<li class="muted">All clear. No booking problems and nothing to restock.</li>' : ''}
@@ -126,6 +127,7 @@ export function vSchedule() {
   const issues = S.appointments.filter(a => a.status === 'needs_attention');
   return `${pageHead(isToday ? 'Today' : fmtDate(d, true), 'Schedule', `${d <= today() ? `<button class="btn" data-act="closeDay" data-d="${d}">Close the day</button>` : ''}<button class="btn" data-act="walkinQr">Walk-in QR</button><button class="btn" data-act="newWalkin">+ Walk-in</button><button class="btn btn-primary" data-act="newBooking">+ Booking</button>`)}
   ${proofsPanel()}
+  ${conflictsPanel()}
   ${issues.length ? `<section class="panel"><div class="panel-h"><h2>Paid, but the slot was taken</h2><span class="muted small">Call these clients to rebook, or refund them in PayMongo</span></div><div class="tbl-wrap"><table class="tbl"><tbody>
     ${issues.map(a => `<tr><td class="num nowrap"><b>${fmtDate(a.date)}</b><div class="muted small">${fmtTime(a.time)}</div></td><td><b>${esc(a.name)}</b><div class="muted small">${esc(a.phone)} · ${esc(a.email || '')}</div></td><td>${esc(svcNames(a.serviceIds, a.options))}</td><td>${depositChip(a)}</td><td><div class="acts"><button class="btn btn-sm btn-primary" data-act="editAppt" data-id="${esc(a.id)}">Rebook</button></div></td></tr>`).join('')}
   </tbody></table></div></section>` : ''}

@@ -2,6 +2,7 @@
 import { bdayDays, DAYS, esc, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
 import { db, demo } from '../fb.js';
 import { clockPinForm } from './teamx.js';
+import { isBoss } from './access.js';
 import { APPT, EXP_CATS, METHODS, S, STATUS_CHOICES } from './state.js';
 import { $, activeServices, bdayField, bdayPromoText, bdayWhen, cur, custById, custOf, custStats, field, fmtDate, icon, info, kpi, loyaltyN, loyaltyNow, mark, methodName, money, normPhone, num, opt, paidIn, payExample, payLabel, payRule, payType, pol, services, serviceStaff, shortDate, staffName, today, usualBarber, ymd } from './core.js';
 import { owedFor } from './money.js';
@@ -124,7 +125,11 @@ export function staffModal(b) {
     <fieldset class="field"><legend>Government contributions</legend>
       <label class="check"><input type="checkbox" name="gov" ${c.gov ? 'checked' : ''}> Deduct SSS, PhilHealth and Pag-IBIG from their payslips</label>
       ${field('Monthly pay used for contributions (₱, optional)', `<input id="m-sgovb" name="govBasis" type="number" min="0" step="any" value="${esc(c.govBasis || '')}" placeholder="Leave blank to use what they actually earn">`, 'm-sgovb')}
-      <p class="hint">Leave the amount blank to work it out from their real pay each month (base + commission, without tips). The shop’s share is shown in Payroll → Contributions to remit.</p></fieldset>
+      <p class="hint">Leave the amount blank to work it out from their real pay each month (base + commission, without tips). The shop’s share is shown in Payroll → Contributions to remit.</p>
+      <label class="check"><input type="checkbox" name="wtax" ${c.wtax ? 'checked' : ''}> Withhold income tax from their payslips (BIR)</label>
+      <label class="check"><input type="checkbox" name="mwe" ${c.mwe ? 'checked' : ''}> Minimum wage earner (their basic pay, holiday pay and overtime aren’t taxed)</label>
+      <label class="check"><input type="checkbox" name="no13" ${c.no13 ? 'checked' : ''}> No 13th month pay (owner, or paid purely by commission)</label>
+      ${b ? `<details class="field"><summary>ID numbers (only the owner sees these)</summary><div class="fgrid">${field('SSS number', '<input id="m-gsss" name="idSss" inputmode="numeric" maxlength="20" placeholder="34-1234567-8">', 'm-gsss')}${field('PhilHealth number', '<input id="m-gph" name="idPh" inputmode="numeric" maxlength="20" placeholder="12-345678901-2">', 'm-gph')}</div><div class="fgrid">${field('Pag-IBIG (MID) number', '<input id="m-ghdmf" name="idHdmf" inputmode="numeric" maxlength="20" placeholder="1234-5678-9012">', 'm-ghdmf')}${field('TIN', '<input id="m-gtin" name="idTin" inputmode="numeric" maxlength="20" placeholder="123-456-789-000">', 'm-gtin')}</div><p class="hint">Used in the contributions and tax exports. Kept apart from the staff list, so the front desk can’t see them.</p></details>` : ''}</fieldset>
     <fieldset class="field"><legend>Weekly schedule</legend>
       <div class="shift-grid">${[1, 2, 3, 4, 5, 6, 0].map(d => { const sh = shiftOfDay(c, d); return `<div class="shift-row"><label class="check"><input type="checkbox" name="in-${d}" ${sh ? 'checked' : ''}><b>${DAYS[d]}</b></label><input type="time" name="start-${d}" value="${esc(sh ? sh[0] : '09:00')}" aria-label="${DAYS[d]} starts"><span aria-hidden="true">–</span><input type="time" name="end-${d}" value="${esc(sh ? sh[1] : '18:00')}" aria-label="${DAYS[d]} ends"></div>`; }).join('')}</div>
       <p class="muted small">Unticked = day off. Late counts from 1 minute after each day’s start. Online, junior barbers take bookings until 2 hours before their shift ends; everyone else until the service would end with their shift.</p></fieldset>
@@ -132,6 +137,7 @@ export function staffModal(b) {
     ${b ? `<label class="row small"><input type="checkbox" name="active" ${c.active !== false ? 'checked' : ''}> Currently working here (unticked: hidden from the website and booking)</label>` : ''}
     ${loginFields(b)}
     <p class="err" id="m-err" hidden></p>${mFoot(b ? 'Save changes' : 'Add')}</form>`);
+  if (b && isBoss()) db.doc(`staffPrivate/${b.id}`).get().then(d => { const x = d.exists ? d.data() : {}; [['m-gsss', 'sss'], ['m-gph', 'philhealth'], ['m-ghdmf', 'pagibig'], ['m-gtin', 'tin']].forEach(([id, k]) => { const el = document.getElementById(id); if (el && !el.value) el.value = x[k] || ''; }); }).catch(() => {});
 }
 export function itemModal(i) {
   const c = i || { cat: 'Retail', stock: 0, reorder: 3, unit: 'pcs' };
