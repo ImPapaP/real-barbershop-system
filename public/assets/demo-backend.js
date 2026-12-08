@@ -3,7 +3,7 @@
 import {
   windowOfTime, STARTER, STARTER_STAFF, STARTER_PRODUCTS, publicBarber, comboError, commissionFor, isServiceStaff, rebookLink, slotId, blockTimes, isActiveSlot, availableTimes, policyOf,
   startMs, phNow, addDays, sum, promoCheck, cleanCode, cleanBday, queueItems, accountView, depositFor, cleanOptions, withOption, lateLimit, refundOnCancel,
-  lateFine, lateRateOf, shiftStartOf, roleOf, ACCESS, CLOCK_START, hoursFor, loyaltyPlan, loyaltyReward
+  lateFine, lateRateOf, shiftStartOf, shiftOf, roleOf, ACCESS, CLOCK_START, hoursFor, loyaltyPlan, loyaltyReward
 } from './shared.js';
 
 // The saved demo is keyed by a fingerprint of the starter data, so changing the menu or team
@@ -45,6 +45,7 @@ function seed() {
   const LOGINS = { alex: ['demo', 'owner'], airyl: ['u_airyl', 'desk'], lyndon: ['u_lyndon', 'staff'], vince: ['u_vince', 'staff'] };
   Object.entries(LOGINS).forEach(([id, [uid, role]]) => m.set('admins/' + uid, { role, staffId: id, name: STARTER_STAFF.find(b => b.id === id).name, email: `${id}@demo.realbarbers` }));
   STARTER_STAFF.forEach(({ id, ...b }) => { const L = LOGINS[id], a = L ? { login: { uid: L[0], email: `${id}@demo.realbarbers`, role: L[1] } } : {}; m.set('staff/' + id, { ...b, since: day(-65), ...a }); });
+  STARTER_STAFF.forEach(({ id }) => { m.set('clockPins/' + id, { pin: '2468', fails: 0, lockUntil: 0 }); const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, clockPin: true }); }); // demo time clock PIN for everyone: 2468
   ['alex', 'airyl', 'lyndon', 'mac'].forEach(id => { const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, gov: true, ...(id === 'mac' ? { govBasis: 15000 } : {}) }); }); // sample: SSS, PhilHealth, Pag-IBIG
   m.set('private/pin', { pin: '1234' }); // demo only: the real PIN is stored hashed by the server
   m.set('private/clock', { key: 'demo-clock' });
@@ -191,6 +192,10 @@ function seed() {
     deposit: { amount: 200, status: 'paid', method: 'gcash' }, rating: { stars: 5, text: 'Sobrang linis ng fade, and Lyndon took his time. Babalik ako!', at: Date.now() - 864e5 }, createdAt: Date.now() - 3 * 864e5 });
   m.set('waitlist/wl1', { name: 'Kevin Ramos', phone: '09170000105', phoneKey: '09170000105', email: '', date: day(1), window: 'morning', barberId: 'reymart', serviceIds: ['h1'], status: 'waiting', createdAt: Date.now() - 3600e3 });
   m.set('appointments/w1', { date: day(0), time: '09:40', source: 'walk-in', status: 'waiting', name: 'Walk-in', queueNo: 1, serviceIds: ['h1'], barberId: '', createdAt: Date.now() - 12 * 60000 });
+  // a schedule change and an expense request waiting for the owner (samples)
+  { const dow = d => new Date(day(d) + 'T00:00:00Z').getUTCDay(), vince = m.get('staff/vince') || {}, offD = [1, 2, 3, 4, 5, 6, 7].find(d => !((vince.shifts || {})[dow(d)])) || 3;
+    m.set('shiftChanges/sc1', { staffId: 'vince', type: 'extra', date: day(offD), start: '10:00', end: '19:00', toDate: '', withId: '', note: 'Covering the Christmas rush', status: 'requested', by: 'u_vince', byName: 'Vince', at: Date.now() - 50 * 60000 }); }
+  m.set('expenseRequests/rq1', { staffId: 'airyl', uid: 'u_airyl', byName: 'Airyl', date: day(0), amount: 180, cat: 'Supplies', desc: '3 gallons of drinking water', paidFrom: 'drawer', status: 'requested', at: Date.now() - 35 * 60000 });
   // someone in the chair now (the service timer), and a held checkout ticket
   m.set('appointments/w0', { date: day(0), time: '09:10', source: 'walk-in', status: 'inchair', name: 'Mark Villanueva', queueNo: 0, serviceIds: ['h1'], mins: 60, barberId: 'lyndon', startedAt: Date.now() - 38 * 60000, createdAt: Date.now() - 45 * 60000 });
   m.set('held/hd1', { at: Date.now() - 6 * 60000, by: 'demo-airyl', byName: 'Airyl', name: 'Jerome Reyes', total: 449, pos: { lines: [{ kind: 'service', ref: 'h9', name: 'Regular Haircut', price: 249, qty: 1 }, { kind: 'service', ref: 'h6', name: 'Beard Shave with Cream', price: 200, qty: 1 }], name: 'Jerome Reyes', phone: '09170000104', barberId: 'reymart', discount: '', discountNote: '', tip: '', method: 'Cash', cash: '', splitCash: '', split2: 'GCash', apptId: '', deposit: 0, depositMethod: '', pick: 'services', save: true, email: '', vatExempt: false } });
@@ -446,12 +451,37 @@ const FUNCS = {
     const pol = policyOf(info()), now = Date.now(), { date, time } = phNow(now), k = `timeclock/${date}_${me.staffId}`, cur = store.get(k);
     if (d.peek) return { name: b.name, state: !cur ? 'out' : cur.out ? 'done' : 'in', rec: cur || null, start: shiftStartOf(b, pol, date) };
     if (!cur) {
-      const start = shiftStartOf(b, pol, date), rate = lateRateOf(b), L = lateFine(time, start, rate), rec = { date, staffId: me.staffId, in: now, inHM: time, start, lateMin: L.mins, fine: L.fine, rate };
+      const onShift = !!shiftOf(b, date, info()), start = shiftStartOf(b, pol, date), rate = lateRateOf(b), L = onShift ? lateFine(time, start, rate) : { mins: 0, fine: 0 }, rec = { date, staffId: me.staffId, in: now, inHM: time, start, lateMin: L.mins, fine: L.fine, rate };
       store.set(k, rec); actLog(u, 'clock', `${b.name} timed in at ${time}${L.mins ? ` (${L.mins} min late, −₱${L.fine})` : ''}`); changed(); return { action: 'in', name: b.name, rec };
     }
     if (cur.out) fail('failed-precondition', `You already timed out at ${cur.outHM}. Ask the owner if this is wrong.`);
     if (now - cur.in < 2 * 60e3) fail('failed-precondition', `You timed in at ${cur.inHM}. Scan again when you leave.`);
     const rec = { ...cur, out: now, outHM: time }; store.set(k, rec); actLog(u, 'clock', `${b.name} timed out at ${time}`); changed(); return { action: 'out', name: b.name, rec };
+  },
+  // the shop's tablet as a time clock: each person types their own PIN (demo PIN: 2468 for everyone)
+  kioskPunch(d, u) {
+    const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Open the kiosk from the front desk or owner sign-in.');
+    const staffId = String(d.staffId || ''), b = store.get('staff/' + staffId); if (!b) fail('not-found', 'Tap your name first.');
+    const p = store.get('clockPins/' + staffId); if (!p) fail('failed-precondition', 'No time clock PIN yet. Set one in My day, or ask the owner.');
+    const now = Date.now(); if ((p.lockUntil || 0) > now) fail('resource-exhausted', `Too many wrong tries. Try again in ${Math.ceil((p.lockUntil - now) / 60000)} min.`);
+    if (String(d.pin || '') !== p.pin) { const fails = (p.fails || 0) + 1; store.set('clockPins/' + staffId, { ...p, fails: fails >= 5 ? 0 : fails, lockUntil: fails >= 5 ? now + 10 * 60e3 : 0 }); changed(); fail('permission-denied', fails >= 5 ? 'Too many wrong tries. Locked for 10 minutes.' : 'Wrong PIN.'); }
+    const pol = policyOf(info()), { date, time } = phNow(now), k = `timeclock/${date}_${staffId}`, cur = store.get(k);
+    if (!cur) {
+      const onShift = !!shiftOf(b, date, info()), start = shiftStartOf(b, pol, date), rate = lateRateOf(b), L = onShift ? lateFine(time, start, rate) : { mins: 0, fine: 0 }, rec = { date, staffId, in: now, inHM: time, start, lateMin: L.mins, fine: L.fine, rate, via: 'kiosk' };
+      store.set(k, rec); actLog(u, 'clock', `${b.name} timed in at ${time} at the kiosk${L.mins ? ` (${L.mins} min late, −₱${L.fine})` : ''}`); changed(); return { action: 'in', name: b.name, rec };
+    }
+    if (cur.out) fail('failed-precondition', `${b.name} already timed out at ${cur.outHM}. Ask the owner if this is wrong.`);
+    if (now - cur.in < 2 * 60e3) fail('failed-precondition', `${b.name} timed in at ${cur.inHM}. Time out when leaving.`);
+    const rec = { ...cur, out: now, outHM: time, viaOut: 'kiosk' }; store.set(k, rec); actLog(u, 'clock', `${b.name} timed out at ${time} at the kiosk`); changed(); return { action: 'out', name: b.name, rec };
+  },
+  setClockPin(d, u) {
+    const me = adminDoc(u); if (!me) fail('permission-denied', 'Sign in first.');
+    const staffId = String(d.staffId || me.staffId || ''), pin = String(d.pin || ''); if (!staffId) fail('invalid-argument', 'This sign-in isn’t linked to a staff member.');
+    if (staffId !== me.staffId && !isBossNow(u)) fail('permission-denied', 'Only the owner can set someone else’s PIN.');
+    if (!/^\d{4}$/.test(pin)) fail('invalid-argument', 'The PIN is 4 digits.');
+    if (/^(\d)\1{3}$/.test(pin) || ['1234', '4321', '0123'].includes(pin)) fail('invalid-argument', 'Pick a PIN that’s harder to guess.');
+    store.set('clockPins/' + staffId, { pin, fails: 0, lockUntil: 0, at: Date.now() }); const b = store.get('staff/' + staffId); if (b) store.set('staff/' + staffId, { ...b, clockPin: true });
+    actLog(u, 'clock', `${staffId === me.staffId ? 'Set their own' : `Set ${(b || {}).name || 'a staff member'}'s`} time clock PIN`); changed(); return { ok: true };
   },
   emailPayslip(d, u) {
     const me = adminDoc(u); if (!me || !isBossNow(u)) fail('permission-denied', 'Only the owner can send payslips.');

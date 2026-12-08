@@ -53,6 +53,8 @@ export function hoursFor(info, date) {
 }
 // Staff shifts (same as public/assets/shared.js): staff.shifts = { 0: ['11:00', '20:00'], ... }, 0 = Sunday; no entry = day off.
 export function shiftOf(b, date, info = {}) {
+  const o = b.dates && Object.prototype.hasOwnProperty.call(b.dates, date) ? b.dates[date] : undefined;
+  if (o !== undefined) return o && o[0] && o[1] ? { start: o[0], end: o[1] } : null;
   const d = dowOf(date);
   if (b.shifts && Object.keys(b.shifts).length) { const s = b.shifts[d]; return s && s[0] && s[1] ? { start: s[0], end: s[1] } : null; }
   if (!(b.days || []).includes(d)) return null;
@@ -419,7 +421,7 @@ export function lateFine(inHM, startHM, rate) {
   return { mins, blocks, fine: blocks * Math.max(0, Number(rate) || 0) };
 }
 export const lateRateOf = b => (b && b.lateFine != null && b.lateFine !== '') ? Math.max(0, Number(b.lateFine) || 0) : (b && (b.role || 'barber') === 'barber' ? ((b.tiers || []).includes('deluxe') ? 50 : 15) : 0);
-export const shiftStartOf = (b, pol, date) => (b && date && b.shifts && b.shifts[dowOf(date)] && b.shifts[dowOf(date)][0]) || (b && b.shiftStart) || (pol && pol.clockStart) || CLOCK_START;
+export const shiftStartOf = (b, pol, date) => (b && date && b.dates && b.dates[date] && b.dates[date][0]) || (b && date && b.shifts && b.shifts[dowOf(date)] && b.shifts[dowOf(date)][0]) || (b && b.shiftStart) || (pol && pol.clockStart) || CLOCK_START;
 // Who can do what in the dashboard (admins/{uid}.role). A missing role means owner (accounts made before roles).
 export const ACCESS = { owner: 'Owner (everything)', desk: 'Receptionist (bookings, checkout, clients)', staff: 'Own schedule and pay only' };
 // No role saved = owner (accounts made before roles existed), same as firestore.rules. Anything unrecognised gets the

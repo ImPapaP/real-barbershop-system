@@ -93,6 +93,23 @@ service cloud.firestore {
     match /advances/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
     match /paylocks/{id} { allow read: if front(); allow write: if boss(); } // locked payroll cutoffs
     match /suppliers/{id} { allow read, write: if boss(); }
+    // one-day schedule changes: staff and the desk ask (status "requested"), the owner approves
+    match /shiftChanges/{id} {
+      allow read: if front() || own('staffId') || own('withId');
+      allow create: if boss() || (isAdmin() && request.resource.data.status == 'requested' && request.resource.data.by == request.auth.uid
+        && (front() || request.resource.data.staffId == me().staffId));
+      allow update: if boss();
+      allow delete: if boss() || (isAdmin() && resource.data.status == 'requested' && resource.data.by == request.auth.uid);
+    }
+    // money a staff member spent on the shop (or took from the drawer), waiting for the owner
+    match /expenseRequests/{id} {
+      allow read: if front() || (isAdmin() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin() && request.resource.data.uid == request.auth.uid && request.resource.data.status == 'requested'
+        && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 20000;
+      allow update: if boss();
+      allow delete: if boss() || (isAdmin() && resource.data.uid == request.auth.uid && resource.data.status == 'requested');
+    }
+    match /clockPins/{id} { allow read, write: if false; } // time clock PIN hashes (Cloud Functions setClockPin, kioskPunch)
     match /orders/{id} { allow read, write: if boss(); } // purchase orders to suppliers
     match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, receipt numbers ...
   }

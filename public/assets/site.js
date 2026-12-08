@@ -1,7 +1,7 @@
 // Customer website: menu, gallery, team, reviews, hours and the booking flow (pays the deposit through PayMongo).
 // The page is drawn once; the booking panel, menu tabs and lightbox redraw on their own so animations don't replay.
 import { db, call, demo, demoBar, resetDemo } from './fb.js';
-import {
+import { worksOn,
   $, esc, money, priceLabel, fmtTime, fmtDate, DAYS, DAYS_LONG, MONTHS, sum, phNow, dowOf, policyOf, openStatus, hoursFor,
   availableTimes, bookableDates, timeChips, initials, canServe, comboError, TIERS, STARTER, STARTER_STAFF, publicBarber, revealOnScroll, morph, brand, LOGO_LG, dur, isServiceStaff, toMin, fromMin, addDays, blockTimes, slotId, messengerLink, defaultFaq, monthGrid, shiftMonth, BACK_IC, bdaySelects, cleanBday, BDAY_TITLE, BDAY_HINT, queueEstimate, resizeImage, depositFor
 } from './shared.js';
@@ -133,7 +133,7 @@ function page() {
   if (!S.loaded && !S.slow) return skeleton();
   if (!S.loaded) return `<div class="center"><div><span class="wordmark">${brand(shop.wordmark || shop.name)}</span><p class="muted">${S.slow ? `We can’t load the booking calendar right now. Call us at <b>${esc(shop.phone)}</b>.` : '<span class="spinner"></span>'}</p></div></div>`;
   const th = hoursFor(I, today.date); // holiday hours count
-  const inToday = (I.barbers || []).filter(b => (b.days || []).includes(today.dow));
+  const inToday = (I.barbers || []).filter(b => worksOn(b, today.date, I));
   const cuts = svcs().filter(s => (s.group || 'him') === 'him' && /haircut$/i.test(s.name)).sort((x, y) => x.price - y.price);
   const cut = cuts[0] ? { name: cuts.length > 1 ? 'Haircuts from' : cuts[0].name, price: cuts[0].price } : svcs()[0];
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.name + ' ' + shop.address)}`;
@@ -441,7 +441,7 @@ function agreePop() {
 }
 const agreeClose = () => { document.getElementById('agree-pop')?.remove(); document.body.style.overflow = ''; };
 function walkinBox() {
-  const q = S.q, I = info(), t = phNow(), inToday = (I.barbers || []).filter(b => (b.days || []).includes(t.dow));
+  const q = S.q, I = info(), t = phNow(), inToday = (I.barbers || []).filter(b => worksOn(b, t.date, I));
   if (q.done) return `<div class="walkin done-wl">${ic('check')}<div><p class="eyebrow">Walk-in queue</p><h3>You’re number ${esc(q.done.queueNo)}</h3><p class="muted">We’ll call your name in order. Keep this page open to see how many are ahead of you.</p>
     <a class="btn btn-accent" href="booking.html?id=${encodeURIComponent(q.done.id)}&t=${encodeURIComponent(q.done.token)}">See my place in line ${ic('arrow')}</a></div></div>`;
   const picks = [['deluxe', 'Deluxe haircut'], ['regular', 'Regular haircut'], ['her', 'For her'], ['nails', 'Nails'], ['other', 'Not sure yet']].filter(([k]) => k === 'other' || (k === 'her' || k === 'nails' ? svcs().some(x => x.group === k) : svcs().some(x => x.tier === k)));
@@ -607,7 +607,7 @@ function guestWhen() {
   const times = guestTimes(), who = staffWord(gs[0] && gs[0].group);
   return `<div class="guest-when">
     <p class="bf-label">Their ${who}</p><div class="bf-row"><button type="button" class="bf-chip" data-act="guestBarber" data-id="" aria-pressed="${!g.barber}"><span class="av any">${ic('scissors')}</span><span>Any</span></button>${bars.map(x => `<button type="button" class="bf-chip" data-act="guestBarber" data-id="${esc(x.id)}" aria-pressed="${g.barber === x.id}">${avatarOf(x)}<span>${esc(x.name)}</span></button>`).join('')}</div>
-    <p class="bf-label">Day</p>${monthGrid({ dates: dates.map(d => ({ ...d, off: !!(g.barber && !((barber(g.barber) || {}).days || []).includes(dowOf(d.date))) })), selected: date, act: 'guestDate', month: g.calM || date.slice(0, 7), navAct: 'guestCal', label: 'Their day' })}
+    <p class="bf-label">Day</p>${monthGrid({ dates: dates.map(d => ({ ...d, off: !!(g.barber && !worksOn(barber(g.barber), d.date, info())) })), selected: date, act: 'guestDate', month: g.calM || date.slice(0, 7), navAct: 'guestCal', label: 'Their day' })}
     <p class="bf-label">Time</p>${times === null ? '<p class="muted small"><span class="spinner"></span> Checking free times…</p>' : `<div class="times-in">${timeChips(times, g.time, 'guestTime')}</div>`}
   </div>`;
 }
@@ -664,7 +664,7 @@ function nextFree() {
   const picked = chosen(); if (!picked.length || !S.range.at) return null;
   const bb = barber(S.bk.barber), slots = { ...S.range.slots, ...(S.slotsDate ? S.slots : {}) };
   for (const d of bookableDates(info()).slice(0, 15)) {
-    if (d.closed || (bb && !(bb.days || []).includes(dowOf(d.date)))) continue;
+    if (d.closed || (bb && !worksOn(bb, d.date, info()))) continue;
     const t = availableTimes(info(), { services: picked, date: d.date, barberId: S.bk.barber }, slots).find(x => x.barbers.length);
     if (t) return { date: d.date, time: t.time, barber: S.bk.barber || t.barbers[0], any: !S.bk.barber };
   }
@@ -707,7 +707,7 @@ function booker() {
   if (!policyOf(info()).onlineBooking) return bookOffline();
   const I = info(), b = S.bk, pol = policyOf(I), picked = chosen(), st = stepState();
   const bars = (I.barbers || []).filter(x => picked.length ? canServe(x, picked) : (x.groups || ['him']).includes(b.group));
-  const dates = bookableDates(I).map(d => ({ ...d, off: !d.closed && b.barber && (!(barber(b.barber)?.days || []).includes(dowOf(d.date)) || (barber(b.barber)?.off || []).includes(d.date)) }));
+  const dates = bookableDates(I).map(d => ({ ...d, off: !d.closed && b.barber && !worksOn(barber(b.barber), d.date, I) }));
   const times = b.date && picked.length ? availableTimes(I, { services: picked, date: b.date, barberId: b.barber }, S.slots) : [];
   const total = sum(picked, s => s.price), from = picked.some(s => s.priceFrom), mins = sum(picked, s => s.mins);
   const gpk = st.when ? guestPick(times) : null, people = gpk && !b.guest.self ? 2 : 1, due = dueFor(gpk);
@@ -923,7 +923,7 @@ function watchSlots() {
 }
 function firstDate() {
   const b = S.bk;
-  const d = bookableDates(info()).find(x => !x.closed && (!b.barber || (barber(b.barber)?.days || []).includes(dowOf(x.date))));
+  const d = bookableDates(info()).find(x => !x.closed && (!b.barber || worksOn(barber(b.barber), x.date, info())));
   return d ? d.date : '';
 }
 function pickService(id) {
@@ -1125,7 +1125,7 @@ const ACT = {
     if ((b.tiers || []).length === 1 && S.bk.tier !== b.tiers[0]) { S.bk.tier = b.tiers[0]; S.bk.svc = {}; }
     if (!canServe(b, chosen())) S.bk.svc = {};
     S.bk.barber = b.id; S.byBarber = false; S.bk.time = '';
-    if (S.bk.date && !(b.days || []).includes(dowOf(S.bk.date))) S.bk.date = '';
+    if (S.bk.date && !worksOn(b, S.bk.date, info())) S.bk.date = '';
     renderBooker();
   },
   bookAgain() { if (S.me && applySelection(S.me.last || {})) { renderBooker(); goStep(3); } },
@@ -1142,7 +1142,7 @@ const ACT = {
   guestSelf() { const grp = addOnGroups()[0]; if (!grp) return; S.bk.guest = { on: true, self: true, mode: '', name: '', own: true, group: grp[0], tier: '', svc: {}, date: '', time: '', barber: '' }; renderBooker(); },
   guestOff() { S.bk.guest = { on: false, mode: '', name: '', own: false, group: 'him', tier: '', svc: {}, date: '', time: '', barber: '' }; renderBooker(); },
   guestMode(el) { const g = S.bk.guest; g.mode = el.dataset.v; if (g.mode === 'pick') { g.date = g.date || S.bk.date; ensureRange(); } renderBooker(); },
-  guestBarber(el) { const g = S.bk.guest; g.barber = el.dataset.id; g.time = ''; const bb = barber(g.barber); if (bb && !(bb.days || []).includes(dowOf(g.date || S.bk.date))) g.date = ''; renderBooker(); },
+  guestBarber(el) { const g = S.bk.guest; g.barber = el.dataset.id; g.time = ''; const bb = barber(g.barber); if (bb && !worksOn(bb, g.date || S.bk.date, info())) g.date = ''; renderBooker(); },
   guestDate(el) { const g = S.bk.guest; g.date = el.dataset.v; g.time = ''; ensureRange(); renderBooker(); },
   calNav(el) { S.calM = shiftMonth(el.dataset.m, +el.dataset.v); renderBooker(); },
   guestCal(el) { S.bk.guest.calM = shiftMonth(el.dataset.m, +el.dataset.v); renderBooker(); },
@@ -1163,7 +1163,7 @@ const ACT = {
   agreeYes() { S.agreed = true; agreeClose(); ACT.pay(); },
   bkOpt(el) { S.bk.opt = { ...(S.bk.opt || {}), [el.dataset.id]: el.dataset.v }; renderBooker(); },
   bkSvc(el) { const id = el.dataset.id; if (S.bk.svc[id]) { S.bk.svc[id] = false; S.bk.time = ''; } else pickService(id); renderBooker(); },
-  bkBarber(el) { S.bk.barber = el.dataset.id; S.bk.time = ''; S.err = ''; const b = barber(S.bk.barber); if (b && S.bk.date && !(b.days || []).includes(dowOf(S.bk.date))) S.bk.date = firstDate(); watchSlots(); renderBooker(); goStep(3); },
+  bkBarber(el) { S.bk.barber = el.dataset.id; S.bk.time = ''; S.err = ''; const b = barber(S.bk.barber); if (b && S.bk.date && !worksOn(b, S.bk.date, info())) S.bk.date = firstDate(); watchSlots(); renderBooker(); goStep(3); },
   bkDate(el) { S.bk.date = el.dataset.v; S.bk.time = ''; S.err = ''; S.wl.done = ''; S.wl.err = ''; watchSlots(); renderBooker(); },
   bkGo(el) { goStep(+el.dataset.v); },
   bkTime(el) { S.bk.time = el.dataset.v; S.bk.guest.mode = ''; S.bk.guest.time = ''; S.err = ''; renderBooker(); goStep(4); },

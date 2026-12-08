@@ -72,6 +72,11 @@ export function startOwnWatches() {
   watchCol('timeclock', db.collection('timeclock').where('staffId', '==', id));
   watchCol('payslips', db.collection('payslips').where('staffId', '==', id));
   watchCol('advances', db.collection('advances').where('staffId', '==', id));
+  // their own schedule changes (asked by them, or covering for someone) and expense requests
+  const mineCh = { a: [], b: [] }, putCh = () => { S.shiftChanges = [...new Map([...mineCh.a, ...mineCh.b].map(x => [x.id, x])).values()]; S.loaded.shiftChanges = true; schedule(); };
+  unsubs.push(db.collection('shiftChanges').where('staffId', '==', id).onSnapshot(s => { mineCh.a = s.docs.map(d => ({ id: d.id, ...d.data() })); putCh(); }, () => putCh()));
+  unsubs.push(db.collection('shiftChanges').where('withId', '==', id).onSnapshot(s => { mineCh.b = s.docs.map(d => ({ id: d.id, ...d.data() })); putCh(); }, () => putCh()));
+  watchCol('expenseRequests', db.collection('expenseRequests').where('uid', '==', (S.user && S.user.uid) || '__none'));
 }
 // Activity log: who did what and when (owner reads it in Activity log; nobody can edit or delete entries)
 export function logAct(kind, text, extra = {}) {

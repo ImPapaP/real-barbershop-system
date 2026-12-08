@@ -1,12 +1,13 @@
 // Dashboard · Overview, Schedule (with the end-of-day check) and Checkout pages.
 import { bdayDays, cleanBday, DAYS, esc, fmtTime, lateLimit, loyaltyReward, loyaltyState, priceLabel, sum } from '../shared.js';
 import { APPT, METHODS, S } from './state.js';
-import { $, chairMins, plannedMins, activeServices, activeStaff, addDays, ago, apptRow, apptsOn, assignSelect, av, barChart, bdayPromoText, bdayWhen, buckets, chip, cur, custStats, delta, depositChip, field, fmtDate, hbars, icon, info, isLateNow, kpi, leaveOn, loyaltyN, loyaltyNow, mark, matchCustomer, methodName, money, needsBarber, netOf, normPhone, nowHM, num, opt, pageHead, paidIn, parseYmd, payIndex, payLabel, periodRange, pol, proofsPanel, refChip, round2, schedule, services, serviceStaff, shortDate, staffById, staffName, summary, svcNames, today, visible } from './core.js';
-import { isBoss } from './access.js';
+import { scheduledDay, $, chairMins, plannedMins, activeServices, activeStaff, addDays, ago, apptRow, apptsOn, assignSelect, av, barChart, bdayPromoText, bdayWhen, buckets, chip, cur, custStats, delta, depositChip, field, fmtDate, hbars, icon, info, isLateNow, kpi, leaveOn, loyaltyN, loyaltyNow, mark, matchCustomer, methodName, money, needsBarber, netOf, normPhone, nowHM, num, opt, pageHead, paidIn, parseYmd, payIndex, payLabel, periodRange, pol, proofsPanel, refChip, round2, schedule, services, serviceStaff, shortDate, staffById, staffName, summary, svcNames, today, visible } from './core.js';
+import { isBoss, myRole } from './access.js';
 import { clockLine } from './staffapp.js';
 import { cpLabel, filterDD, liveCoupons } from './tables.js';
 import { riskOf } from './reports.js';
 import { onOrder, orderPrompts } from './stockorders.js';
+import { myRequestsPanel } from './teamx.js';
 import { feesOf, posTotals, splitOf as splitCalc, surchargeOf, vatOf } from './calc.js';
 export { posTotals };
 export const splitOf = (p, T) => splitCalc(p, T, n => money(n, 1));
@@ -75,6 +76,8 @@ export function vOverview() {
         ${issues.map(a => `<li><span class="grow"><b>${esc(a.name)}</b><span class="sub" style="display:block">${a.status === 'needs_attention' ? 'Paid deposit but the slot was taken. Call to rebook or refund.' : 'Booking overlaps another one'} · ${fmtDate(a.date)} ${fmtTime(a.time)}</span></span><button class="btn btn-sm" data-act="editAppt" data-id="${esc(a.id)}">Open</button></li>`).join('')}
         ${S.appointments.filter(a => needsBarber(a) && a.date >= today()).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)).slice(0, 5).map(a => `<li><span class="grow"><b>${esc(a.name)}</b><span class="sub" style="display:block">Booked “any barber” · ${fmtDate(a.date)} ${fmtTime(a.time)} · ${esc(svcNames(a.serviceIds, a.options))}</span></span>${assignSelect(a)}</li>`).join('')}
         ${lates.map(a => `<li><span class="grow"><b>${esc(a.name)}</b><span class="sub" style="display:block">Running ${a.late.mins} min late for ${fmtTime(a.time)} with ${esc(staffName(a.barberId))} · told us ${ago(a.late.at)}</span></span>${chip({ kind: 'warn', icon: '⏱', label: 'Late' })}</li>`).join('')}
+        ${(S.expenseRequests || []).filter(r => r.status === 'requested').length ? `<li><span class="grow"><b>${(S.expenseRequests || []).filter(r => r.status === 'requested').length} expense request${(S.expenseRequests || []).filter(r => r.status === 'requested').length > 1 ? 's' : ''} to approve</b><span class="sub" style="display:block">From staff, for money spent on the shop</span></span><a class="btn btn-sm btn-primary" href="#money">Review</a></li>` : ''}
+        ${(S.shiftChanges || []).filter(c => c.status === 'requested').length ? `<li><span class="grow"><b>Schedule change request${(S.shiftChanges || []).filter(c => c.status === 'requested').length > 1 ? 's' : ''}</b><span class="sub" style="display:block">${esc((S.shiftChanges || []).filter(c => c.status === 'requested').map(c => staffName(c.staffId)).join(', '))}</span></span><a class="btn btn-sm btn-primary" href="#team">Review</a></li>` : ''}
         ${orderPrompts(true)}
         ${low.filter(i => onOrder(i.id)).slice(0, 4).map(i => `<li><span class="grow"><b>${esc(i.name)}</b><span class="sub" style="display:block">${i.stock} ${esc(i.unit || 'left')} · reorder at ${i.reorder}</span></span>${chip(i.stock <= 0 ? { kind: 'bad', icon: '✕', label: 'Out' } : { kind: 'warn', icon: '!', label: 'Low' })}</li>`).join('')}
         ${!issues.length && !low.length && !lates.length && !S.appointments.some(a => needsBarber(a) && a.date >= today()) ? '<li class="muted">All clear. No booking problems and nothing to restock.</li>' : ''}
@@ -90,7 +93,7 @@ export function whosIn(d) {
   const future = d > today();
   return `<section class="panel"><div class="panel-h"><h2>Who’s in</h2><span class="muted small">${future ? 'Mark day-offs ahead of time.' : 'Tap to mark someone absent or in on their day off.'} Each day in earns the barber’s daily pay.</span></div>
     <div class="whos">${staff.map(b => {
-      const lv = leaveOn(b, d), sold = P.saleDays.has(`${d}_${b.id}`), mark = P.marks.get(`${d}_${b.id}`), on = sold || (!lv && (mark === undefined ? (b.days || []).includes(parseYmd(d).getDay()) : mark));
+      const lv = leaveOn(b, d), sold = P.saleDays.has(`${d}_${b.id}`), mark = P.marks.get(`${d}_${b.id}`), on = sold || (!lv && (mark === undefined ? scheduledDay(b, d) : mark));
       const tc = P.clock.get(`${d}_${b.id}`), isOn = on || !!tc;
       const note = tc ? clockLine(tc) : sold ? 'Has sales' : lv ? (lv.paid ? 'Paid leave' : 'Unpaid leave') : mark === undefined ? (on ? (d === today() ? 'Scheduled · not timed in' : 'Scheduled') : 'Day off') : (on ? 'Came in' : 'Absent');
       return `<button type="button" class="who${isOn ? ' on' : ''}${tc && tc.lateMin && !tc.waived ? ' late' : ''}" data-act="toggleIn" data-id="${esc(b.id)}" aria-pressed="${isOn}" ${sold || tc ? 'disabled' : ''} title="${esc(note)}">${av(b)}<span><b>${esc(b.name)}</b><small>${esc(note)}${isOn && b.dailyPay && isBoss() && !tc ? ' · ' + money(b.dailyPay) : ''}</small></span></button>`;
@@ -148,7 +151,8 @@ export function vSchedule() {
     ${appts.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Time</th><th>Client</th><th>Services</th><th>Barber</th><th>Source</th><th>Status</th><th></th></tr></thead><tbody>${appts.map(a => apptRow(a)).join('')}</tbody></table></div>`
       : anyFilter ? `<p class="empty">No visits match these filters. <button type="button" class="link-btn" data-act="schedClear">Clear filters</button></p>` : `<p class="empty">Nothing scheduled ${isToday ? 'today' : 'on this day'}. Online bookings appear here as soon as the deposit is paid.</p>`}
   </section>
-  ${d <= today() ? dayCheck(d) : ''}`;
+  ${d <= today() ? dayCheck(d) : ''}
+  ${myRole() === 'desk' ? myRequestsPanel() : ''}`;
 }
 
 // ---------- end-of-day check: every visit paid, and the cash drawer matches ----------

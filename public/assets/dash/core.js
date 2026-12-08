@@ -1,5 +1,5 @@
 // Dashboard · Helpers, saving to the database, routing and drawing, metrics, staff pay and pay plans, clients, appointment rows.
-import { bdayDays, bdaySelects, brand, canServe, cleanBday, DAYS, DEFAULT_POLICY, esc, fmtTime, hasDeposit, initials, isServiceStaff, lateLimit, LOGO_LG, loyaltyPlan, MONTHS, morph, pad, phoneKey, ROLES, STARTER, startMs, sum, themeBtn, toMin, withOption } from '../shared.js';
+import { bdayDays, bdaySelects, brand, canServe, cleanBday, DAYS, DEFAULT_POLICY, esc, fmtTime, hasDeposit, initials, isServiceStaff, shiftOf, lateLimit, LOGO_LG, loyaltyPlan, MONTHS, morph, pad, phoneKey, ROLES, STARTER, startMs, sum, themeBtn, toMin, withOption } from '../shared.js';
 import { db, demoBar, login, logout } from '../fb.js';
 import { ACT, APPT, COLS, METHOD_NAMES, NAV_GROUPS, OWNER_TABS, S, STATUS_CHOICES, TABS, TAB_VIEWS } from './state.js';
 import { CP, cpClose, siteUrl } from './setup.js';
@@ -110,6 +110,8 @@ export const ICONS = {
   x: '<path d="M5 5l10 10M15 5L5 15"/>',
   collapse: '<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13M13 8l-2 2 2 2"/>',
   expand: '<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13M11 8l2 2-2 2"/>',
+  kiosk: '<rect x="4" y="2.5" width="12" height="15" rx="2"/><path d="M7.5 7h5M7.5 10h5M8 14h4"/>',
+  help: '<circle cx="10" cy="10" r="7.5"/><path d="M8 8a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.3v.4M10 14.2v.1"/>',
   mypay: '<rect x="2.5" y="5" width="15" height="10" rx="2"/><circle cx="10" cy="10" r="2.2"/><path d="M5.5 8v4M14.5 8v4"/>'
 };
 export const icon = n => `<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -157,7 +159,8 @@ export function inner() {
   const tab = route();
   const attention = S.appointments.filter(a => a.status === 'needs_attention' || (a.conflict && ['booked', 'pending_payment'].includes(a.status))).length;
   const low = S.inventory.filter(i => i.stock <= i.reorder).length;
-  const badges = { schedule: attention, stock: low };
+  const badges = { schedule: attention, stock: low, money: (S.expenseRequests || []).filter(r => r.status === 'requested').length, team: (S.shiftChanges || []).filter(c => c.status === 'requested').length };
+  if (tab === 'kiosk') return `<div class="admin kiosk-mode"><main class="main" id="main" tabindex="-1"><div class="main-in">${loadingNote()}${TAB_VIEWS.kiosk()}</div></main></div>`;
   const tabs = navTabs(), label = (TABS.find(t => t[0] === tab) || [, ''])[1];
   const link = ([id, l, locked]) => `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}${locked ? ' class="locked"' : ''} title="${esc(l)}">${icon(id)}<span class="lbl">${l}</span>${locked ? `<span class="lock-ic" aria-label="Needs the owner PIN">${icon('lock')}</span>` : badges[id] ? `<span class="badge" aria-label="${badges[id]} need attention">${badges[id]}</span>` : ''}</a>`;
   const groups = NAV_GROUPS.map(([g, ids]) => [g, ids.map(id => tabs.find(t => t[0] === id)).filter(Boolean)]).filter(([, ts]) => ts.length);
@@ -224,7 +227,8 @@ export function payIndex() {
   return (payCache = { ref: S.sales, att: S.attendance, lv: S.leaves, tc: S.timeclock, saleDays, first, marks, commDay, clock });
 }
 export const payStart = b => { const f = payIndex().first; return b.since && b.since > f ? b.since : f; };
-export const scheduledIn = (b, d) => (b.days || []).includes(parseYmd(d).getDay()) && b.active !== false && d >= payStart(b);
+export const scheduledDay = (b, d) => !!shiftOf(b, d, info());
+export const scheduledIn = (b, d) => !!shiftOf(b, d, info()) && b.active !== false && d >= payStart(b); // their weekly shift, or a one-day change
 // Leave (Staff → Leave): a paid leave day counts as a day in (daily pay / daily minimum, no commission); an unpaid one doesn't
 export const leaveOn = (b, d) => (S.leaves || []).find(l => l.staffId === b.id && l.from <= d && d <= (l.to || l.from));
 export function workedOn(b, d) {
@@ -391,7 +395,7 @@ export const needsBarber = a => !!a.anyBarber && ACTIVE_ST.includes(a.status);
 export function freeBarbersFor(a) {
   const svcs = (a.serviceIds || []).map(svcById).filter(Boolean), start = toMin(a.time || '00:00'), end = start + (a.mins || svcMins(a.serviceIds || []) || 30);
   const dow = new Date(a.date + 'T00:00:00').getDay();
-  return serviceStaff().filter(b => (b.days || [0, 1, 2, 3, 4, 5, 6]).includes(dow) && (!svcs.length || canServe(b, svcs)) && !S.appointments.some(o => o.id !== a.id && o.date === a.date && o.barberId === b.id && ACTIVE_ST.includes(o.status) && o.source !== 'walk-in'
+  return serviceStaff().filter(b => ((!b.shifts && !b.days) || shiftOf(b, a.date, info())) && (!svcs.length || canServe(b, svcs)) && !S.appointments.some(o => o.id !== a.id && o.date === a.date && o.barberId === b.id && ACTIVE_ST.includes(o.status) && o.source !== 'walk-in'
     && toMin(o.time) < end && toMin(o.time) + (o.mins || 30) > start));
 }
 export const assignSelect = a => { const free = freeBarbersFor(a); return `<select class="assign-sel" data-change="assignBarber" data-id="${esc(a.id)}" aria-label="Assign a barber for ${esc(a.name || '')}"><option value="">Assign barber…</option>${free.map(b => opt(b.id, b.name + (b.id === a.barberId ? ' (chair held)' : ''), false)).join('')}${free.length ? '' : '<option value="" disabled>No one free at this time</option>'}</select>`; };

@@ -40,7 +40,7 @@ import {
   verifyPaymongoSignature, rebookLink, newToken, tokenMatches, bookingCode, smsText, emailContent, eligibleBarbers,
   servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches, poEmail, poSms, poLines, payslipEmail,
   maskEmail, maskPhone, cleanEvaluation, googleReviewsView, promoCheck, cleanCode, validProofImage, cleanBday, receiptView, receiptSms, receiptEmail, queueItems, accountView, depositFor, cleanOptions, withOption, hasDeposit, lateLimit, refundOnCancel,
-  lateFine, lateRateOf, shiftStartOf, roleOf, ACCESS, loyaltyFor, hoursFor
+  lateFine, lateRateOf, shiftStartOf, shiftOf, roleOf, ACCESS, loyaltyFor, hoursFor
 } from './src/core.js';
 import { createCheckout, expireCheckout, sendSms, sendEmail } from './src/providers.js';
 
@@ -1136,26 +1136,61 @@ export const clockPunch = onCall(async req => {
   const me = await adminOf(req); if (!me || !me.staffId) throw new HttpsError('permission-denied', 'This sign-in isn’t linked to a staff member. Ask the owner.');
   const d = req.data || {}, key = (await db.doc('private/clock').get()).data() || {};
   if (!key.key || !tokenMatches(String(d.k || ''), key.key)) throw new HttpsError('permission-denied', 'This QR code is old. Scan the one at the shop.');
-  const st = await db.doc(`staff/${me.staffId}`).get(); if (!st.exists) throw new HttpsError('not-found', 'Staff member not found.');
+  return punch(me, me.staffId, d, false);
+});
+// Time in / out for one staff member (their phone with the shop QR, or the shop's kiosk with their PIN)
+async function punch(actor, staffId, d, kiosk) {
+  const st = await db.doc(`staff/${staffId}`).get(); if (!st.exists) throw new HttpsError('not-found', 'Staff member not found.');
   const b = st.data(), info = await loadInfo(), pol = policyOf(info), now = Date.now(), { date, time } = phNow(now);
-  const ref = db.doc(`timeclock/${date}_${me.staffId}`), cur = (await ref.get()).data();
-  const shop = info.shop || {}, here = Number.isFinite(+d.lat) && Number.isFinite(+d.lng) ? { lat: +d.lat, lng: +d.lng } : null;
+  const ref = db.doc(`timeclock/${date}_${staffId}`), cur = (await ref.get()).data();
+  const shop = info.shop || {}, here = !kiosk && Number.isFinite(+d.lat) && Number.isFinite(+d.lng) ? { lat: +d.lat, lng: +d.lng } : null;
   const dist = here && Number.isFinite(+shop.lat) && Number.isFinite(+shop.lng) && shop.lat !== '' ? distM(here, { lat: +shop.lat, lng: +shop.lng }) : null;
-  const away = dist != null && dist > 300;
+  const away = dist != null && dist > 300, via = kiosk ? { via: 'kiosk' } : {}, who = kiosk ? ' at the kiosk' : '';
   if (d.peek) return { name: b.name, state: !cur ? 'out' : cur.out ? 'done' : 'in', rec: cur || null, start: shiftStartOf(b, pol, date) };
   if (!cur) {
-    const start = shiftStartOf(b, pol, date), rate = lateRateOf(b), L = lateFine(time, start, rate);
-    const rec = { date, staffId: me.staffId, in: now, inHM: time, start, lateMin: L.mins, fine: L.fine, rate, ...(dist != null ? { inDist: dist } : {}), ...(away ? { away: true } : {}) };
+    // on a day off (no shift that day) nobody is late
+    const onShift = !!shiftOf(b, date, info), start = shiftStartOf(b, pol, date), rate = lateRateOf(b), L = onShift ? lateFine(time, start, rate) : { mins: 0, fine: 0 };
+    const rec = { date, staffId, in: now, ...(onShift ? {} : { dayOff: true }), inHM: time, start, lateMin: L.mins, fine: L.fine, rate, ...via, ...(dist != null ? { inDist: dist } : {}), ...(away ? { away: true } : {}) };
     await ref.set(rec);
-    await logActivity(me, 'clock', `${b.name} timed in at ${time}${L.mins ? ` (${L.mins} min late, −₱${L.fine})` : ''}${away ? ` · ${dist} m from the shop` : ''}`);
+    await logActivity(actor, 'clock', `${b.name} timed in at ${time}${who}${L.mins ? ` (${L.mins} min late, −₱${L.fine})` : ''}${away ? ` · ${dist} m from the shop` : ''}`);
     return { action: 'in', name: b.name, rec };
   }
-  if (cur.out) throw new HttpsError('failed-precondition', `You already timed out at ${cur.outHM}. Ask the owner if this is wrong.`);
-  if (now - cur.in < 2 * 60e3) throw new HttpsError('failed-precondition', `You timed in at ${cur.inHM}. Scan again when you leave.`);
-  const upd = { out: now, outHM: time, ...(dist != null ? { outDist: dist } : {}), ...(away ? { awayOut: true } : {}) };
+  if (cur.out) throw new HttpsError('failed-precondition', `${kiosk ? b.name + ' already' : 'You already'} timed out at ${cur.outHM}. Ask the owner if this is wrong.`);
+  if (now - cur.in < 2 * 60e3) throw new HttpsError('failed-precondition', `${kiosk ? b.name : 'You'} timed in at ${cur.inHM}. ${kiosk ? 'Time out' : 'Scan again'} when ${kiosk ? 'leaving' : 'you leave'}.`);
+  const upd = { out: now, outHM: time, ...(kiosk ? { viaOut: 'kiosk' } : {}), ...(dist != null ? { outDist: dist } : {}), ...(away ? { awayOut: true } : {}) };
   await ref.update(upd);
-  await logActivity(me, 'clock', `${b.name} timed out at ${time}${away ? ` · ${dist} m from the shop` : ''}`);
+  await logActivity(actor, 'clock', `${b.name} timed out at ${time}${who}${away ? ` · ${dist} m from the shop` : ''}`);
   return { action: 'out', name: b.name, rec: { ...cur, ...upd } };
+}
+// The shop's tablet as a time clock: the front desk or owner is signed in; each person types their own 4-digit PIN.
+export const kioskPunch = onCall(async req => {
+  if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Open the kiosk from the front desk or owner sign-in.');
+  const actor = await adminOf(req), d = req.data || {}, staffId = String(d.staffId || ''), pin = String(d.pin || '');
+  if (!staffId || staffId.includes('/')) throw new HttpsError('invalid-argument', 'Tap your name first.');
+  const pref = db.doc(`clockPins/${staffId}`), p = (await pref.get()).data();
+  if (!p || !p.hash) throw new HttpsError('failed-precondition', 'No time clock PIN yet. Set one in My day, or ask the owner.');
+  const now = Date.now(); if ((p.lockUntil || 0) > now) throw new HttpsError('resource-exhausted', `Too many wrong tries. Try again in ${Math.ceil((p.lockUntil - now) / 60000)} min.`);
+  if (!/^\d{4}$/.test(pin) || !tokenMatches(pinHash(pin, p.salt), p.hash)) {
+    const fails = (p.fails || 0) + 1; await pref.update({ fails: fails >= 5 ? 0 : fails, lockUntil: fails >= 5 ? now + 10 * 60e3 : 0 });
+    throw new HttpsError('permission-denied', fails >= 5 ? 'Too many wrong tries. Locked for 10 minutes.' : 'Wrong PIN.');
+  }
+  if (p.fails) await pref.update({ fails: 0 });
+  return punch(actor, staffId, d, true);
+});
+// A staff member sets their own time clock PIN (My day); the owner can set anyone's (Staff → Edit)
+export const setClockPin = onCall(async req => {
+  const me = await adminOf(req); if (!me) throw new HttpsError('permission-denied', 'Sign in first.');
+  const d = req.data || {}, pin = String(d.pin || ''), staffId = String(d.staffId || me.staffId || '');
+  if (!staffId || staffId.includes('/')) throw new HttpsError('invalid-argument', 'This sign-in isn’t linked to a staff member.');
+  if (staffId !== me.staffId && !(await bossOf(req))) throw new HttpsError('permission-denied', 'Only the owner can set someone else’s PIN.');
+  if (!/^\d{4}$/.test(pin)) throw new HttpsError('invalid-argument', 'The PIN is 4 digits.');
+  if (/^(\d)\1{3}$/.test(pin) || ['1234', '4321', '0123'].includes(pin)) throw new HttpsError('invalid-argument', 'Pick a PIN that’s harder to guess.');
+  const salt = crypto.randomBytes(16).toString('hex');
+  await db.doc(`clockPins/${staffId}`).set({ hash: pinHash(pin, salt), salt, fails: 0, lockUntil: 0, at: Date.now() });
+  await db.doc(`staff/${staffId}`).update({ clockPin: true });
+  const st = await db.doc(`staff/${staffId}`).get();
+  await logActivity(me, 'clock', `${staffId === me.staffId ? 'Set their own' : `Set ${(st.data() || {}).name || 'a staff member'}'s`} time clock PIN`);
+  return { ok: true };
 });
 
 // =============== end-of-day summary ===============

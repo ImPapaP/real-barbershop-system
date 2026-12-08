@@ -5,6 +5,7 @@ import { addDays, info, schedule, today } from './core.js';
 import { saveInfo } from './forms.js';
 import { checkAlerts, resetAlerts } from './alerts.js';
 import { watchLow } from './stockorders.js';
+import { watchRequests } from './teamx.js';
 import { bossWatches, isBoss, myRole, startOwnWatches, stopBossWatches } from './access.js';
 
 // ================= DATA =================
@@ -20,7 +21,7 @@ export function syncProducts() {
   productsSig = sig; saveInfo({ products: list });
 }
 export function watchCol(key, q) {
-  unsubs.push(q.onSnapshot(snap => { S[key] = snap.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded[key] = true; if (key === 'inventory') { syncProducts(); watchLow(); } if (key === 'appointments') checkAlerts(); schedule(); },
+  unsubs.push(q.onSnapshot(snap => { S[key] = snap.docs.map(d => ({ id: d.id, ...d.data() })); S.loaded[key] = true; if (key === 'inventory') { syncProducts(); watchLow(); } if (key === 'appointments') checkAlerts(); if (key === 'expenseRequests' || key === 'shiftChanges') watchRequests(); schedule(); },
     err => { console.error(key, err); S.loaded[key] = true; S.slow = true; schedule(); }));
 }
 export function stopWatches() { while (unsubs.length) { try { unsubs.pop()(); } catch (_) {} } stopBossWatches(); S.loaded = {}; resetAlerts(); }
@@ -39,6 +40,8 @@ export function startWatches() {
   watchCol('leaves', db.collection('leaves'));
   watchCol('held', db.collection('held'));
   watchCol('paylocks', db.collection('paylocks'));
+  watchCol('shiftChanges', db.collection('shiftChanges').where('date', '>=', addDays(today(), -90)));
+  watchCol('expenseRequests', db.collection('expenseRequests').where('at', '>=', Date.now() - 120 * 864e5));
   watchCol('timeclock', db.collection('timeclock').where('date', '>=', addDays(today(), -120)));
   bossWatches();
   watchCol('attendance', db.collection('attendance'));
