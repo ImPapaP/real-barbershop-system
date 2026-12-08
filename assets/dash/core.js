@@ -8,6 +8,7 @@ import { finesIn } from './staffapp.js';
 import { applyPaging } from './tables.js';
 import { riskChip } from './reports.js';
 import { alertBtn } from './alerts.js';
+import { pushBtn } from './push.js';
 import { noteWrite } from './offline.js';
 import { round2, num, atShopOf, paidParts, paidIn, usedMethod, onlineFeeOf, ONLINE_FEES } from './calc.js';
 export { round2, num, atShopOf, paidParts, paidIn, usedMethod }; // the money math lives in calc.js (tested on its own)
@@ -176,7 +177,7 @@ export function inner() {
         <button type="button" class="btn btn-sm btn-ghost side-close" data-act="navClose" aria-label="Close the menu">${icon('x')}</button></div>
       <nav class="side-nav" aria-label="Dashboard">${links}</nav>
       <div class="side-foot"><div class="foot-who">${whoChip()}<button class="btn btn-sm btn-ghost foot-out" data-act="logout" title="Sign out" aria-label="Sign out">${icon('out')}</button></div>
-        <div class="foot-row">${themeBtn('btn btn-sm btn-ghost', true)}${alertBtn()}<a class="btn btn-sm btn-ghost" href="../" target="_blank" rel="noopener" title="Open the website">${icon('site')}<span class="lbl">Website</span></a><button type="button" class="btn btn-sm btn-ghost side-mini" data-act="navMini" aria-pressed="${!!S.navMini}" aria-label="${S.navMini ? 'Show the full menu' : 'Shrink the menu to icons'}" title="${S.navMini ? 'Show the full menu' : 'Shrink the menu'}">${icon(S.navMini ? 'expand' : 'collapse')}</button></div></div>
+        <div class="foot-row">${themeBtn('btn btn-sm btn-ghost', true)}${alertBtn()}${pushBtn()}<a class="btn btn-sm btn-ghost" href="../" target="_blank" rel="noopener" title="Open the website">${icon('site')}<span class="lbl">Website</span></a><button type="button" class="btn btn-sm btn-ghost side-mini" data-act="navMini" aria-pressed="${!!S.navMini}" aria-label="${S.navMini ? 'Show the full menu' : 'Shrink the menu to icons'}" title="${S.navMini ? 'Show the full menu' : 'Shrink the menu'}">${icon(S.navMini ? 'expand' : 'collapse')}</button></div></div>
     </aside>
     <main class="main" id="main" tabindex="-1"><div class="main-in${S.enter ? ' enter' : ''}">${loadingNote()}${S.infoMissing && isBoss() ? setupBanner() : ''}${elevBanner()}${OWNER_TABS.includes(tab) && !isBoss() ? vLocked(tab) : TAB_VIEWS[tab]()}</div></main>
   </div>`;
