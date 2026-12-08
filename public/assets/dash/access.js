@@ -13,11 +13,11 @@ import { watchCol } from './data.js';
 export function myRole() { return roleOf(S.me); }
 export function isBoss() { return (myRole() === 'owner' && !S.lockOn) || (S.elevUntil || 0) > Date.now(); }
 export function allowedTabs() {
-  if (myRole() === 'staff') return STAFF_TABS;
+  if (myRole() === 'staff') return [...STAFF_TABS, 'help'];
   return isBoss() ? TABS.map(t => t[0]).filter(t => !STAFF_TABS.includes(t)) : DESK_TABS;
 }
 export function navTabs() {
-  if (myRole() === 'staff') return TABS.filter(t => STAFF_TABS.includes(t[0]));
+  if (myRole() === 'staff') return TABS.filter(t => STAFF_TABS.includes(t[0]) || t[0] === 'help');
   const boss = isBoss();
   return TABS.filter(t => !STAFF_TABS.includes(t[0])).map(([id, l]) => [id, l, !boss && OWNER_TABS.includes(id)]);
 }

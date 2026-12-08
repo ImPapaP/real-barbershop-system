@@ -81,3 +81,11 @@ export async function uploadImage(blob, folder = 'gallery') {
   return { url: await getDownloadURL(r), path };
 }
 export async function deleteImage(path) { if (path && path.startsWith('site/')) { try { await deleteObject(sref(storage, path)); } catch (_) {} } }
+
+// Phone notifications: this device's push address for the dashboard's service worker (sw.js shows the notification)
+export async function pushToken(reg) {
+  if (!CFG.VAPID_KEY) throw new Error('Phone notifications aren’t set up yet (VAPID key in firebase-config.js).');
+  const { getMessaging, getToken, isSupported } = await import('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging.js');
+  if (!(await isSupported())) throw new Error('This browser can’t get notifications. On iPhone, add the dashboard to the Home Screen first.');
+  return getToken(getMessaging(app), { vapidKey: CFG.VAPID_KEY, serviceWorkerRegistration: reg });
+}

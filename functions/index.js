@@ -35,6 +35,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { getAuth } from 'firebase-admin/auth';
+import { getMessaging } from 'firebase-admin/messaging';
 import {
   validateRequest, policyOf, slotId, isActiveSlot, desiredSlots, slotStateFor, apptMins, startMs,
   verifyPaymongoSignature, rebookLink, newToken, tokenMatches, bookingCode, smsText, emailContent, eligibleBarbers,
@@ -1205,3 +1206,43 @@ export const sendDaySummary = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   await logActivity(me, 'close', `Texted the day summary to the owner`);
   return { sms: r, to };
 });
+
+// =============== phone notifications (dashboard devices that turned them on: pushTokens/) ===============
+// roles: who gets it ('owner', 'desk'). link: the dashboard page to open. Addresses that stopped working are removed.
+async function sendPush(roles, title, body, link = '', tag = '') {
+  const snap = await db.collection('pushTokens').where('role', 'in', roles).get(); if (snap.empty) return 0;
+  const docs = snap.docs.filter(d => d.data().token), tokens = docs.map(d => d.data().token); if (!tokens.length) return 0;
+  const base = `/${DASH_DIR}/`, url = base + (link ? '#' + link : '');
+  try {
+    const r = await getMessaging().sendEachForMulticast({ tokens, webpush: { notification: { title, body, icon: '/assets/logo-192.png' }, fcmOptions: { link: url } }, data: { link: url, tag: tag || title.slice(0, 40) } });
+    await Promise.all(r.responses.map((x, i) => !x.success && /registration-token-not-registered|invalid-argument|invalid-registration-token/.test((x.error && x.error.code) || '') ? docs[i].ref.delete().catch(() => {}) : null));
+    return r.successCount;
+  } catch (e) { logger.warn('push failed', e.message); return 0; }
+}
+const DASH_DIR = 'r3al-hq-7m2k';
+const pesoN = n => `₱${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-PH')}`;
+// new online booking (paid), a GCash screenshot to check, a walk-in who joined with the QR
+export const pushBookings = onDocumentWritten({ document: 'appointments/{id}' }, async event => {
+  const b = event.data.before.exists ? event.data.before.data() : null, a = event.data.after.exists ? event.data.after.data() : null;
+  if (!a || a.groupOf) return;
+  const when = a.source === 'walk-in' ? 'today' : `${fmtDatePH(a.date)} ${a.time || ''}`.trim();
+  if (a.source === 'online' && a.status === 'booked' && (!b || b.status !== 'booked') && !(a.proof && a.proof.status === 'approved'))
+    return sendPush(['owner', 'desk'], 'New online booking', `${a.name || 'A client'} · ${when}`, 'schedule', 'bk-' + event.params.id);
+  if (a.proof && a.proof.status === 'review' && (!b || !b.proof || b.proof.status !== 'review'))
+    return sendPush(['owner', 'desk'], 'GCash screenshot to check', `${a.name || 'A client'} · ${when}`, 'schedule', 'pf-' + event.params.id);
+  if (!b && a.source === 'walk-in' && a.fromQr) return sendPush(['owner', 'desk'], `Walk-in joined the queue${a.queueNo ? ' · #' + a.queueNo : ''}`, a.name || 'Walk-in', 'schedule', 'wq-' + event.params.id);
+});
+export const pushRequests = onDocumentCreated({ document: 'expenseRequests/{id}' }, async event => {
+  const r = event.data && event.data.data(); if (!r || r.status !== 'requested') return;
+  return sendPush(['owner'], `${r.byName || 'A staff member'} asks for ${pesoN(r.amount)}`, String(r.desc || '').slice(0, 120), 'money', 'rq-' + event.params.id);
+});
+export const pushShiftChanges = onDocumentCreated({ document: 'shiftChanges/{id}' }, async event => {
+  const c = event.data && event.data.data(); if (!c || c.status !== 'requested') return;
+  return sendPush(['owner'], `${c.byName || 'A staff member'} asks for a schedule change`, `${c.type === 'extra' ? 'Extra day' : c.type === 'swap' ? 'Day swap' : 'Covered by a colleague'} on ${fmtDatePH(c.date)}`, 'team', 'sc-' + event.params.id);
+});
+export const pushLowStock = onDocumentWritten({ document: 'inventory/{id}' }, async event => {
+  const b = event.data.before.exists ? event.data.before.data() : null, a = event.data.after.exists ? event.data.after.data() : null;
+  if (!a || !b || !((b.stock || 0) > (a.reorder || 0)) || !((a.stock || 0) <= (a.reorder || 0))) return; // only the moment it crosses the line
+  return sendPush(['owner'], `${a.name} is ${(a.stock || 0) <= 0 ? 'out of stock' : 'running low'}`, `${a.stock || 0} ${a.unit || 'left'} · tap to order from the supplier`, 'stock', 'ls-' + event.params.id);
+});
+const fmtDatePH = d => { try { return new Date(`${d}T00:00:00Z`).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (_) { return d || ''; } };

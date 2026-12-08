@@ -109,7 +109,15 @@ service cloud.firestore {
       allow update: if boss();
       allow delete: if boss() || (isAdmin() && resource.data.uid == request.auth.uid && resource.data.status == 'requested');
     }
-    match /clockPins/{id} { allow read, write: if false; } // time clock PIN hashes (Cloud Functions setClockPin, kioskPunch)
+    match /clockPins/{id} { allow read, write: if false; }
+    // phone notification addresses: each signed-in device saves or removes its own; only the server reads them
+    // Help & training: each person ticks off the guides they've learned; the owner sees everyone's progress
+    match /training/{uid} { allow read: if boss() || (signedIn() && request.auth.uid == uid); allow write: if isAdmin() && request.auth.uid == uid; }
+    match /pushTokens/{id} {
+      allow create, update: if isAdmin() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin() && resource.data.uid == request.auth.uid;
+      allow read: if false;
+    } // time clock PIN hashes (Cloud Functions setClockPin, kioskPunch)
     match /orders/{id} { allow read, write: if boss(); } // purchase orders to suppliers
     match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, receipt numbers ...
   }

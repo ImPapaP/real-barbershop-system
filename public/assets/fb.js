@@ -9,6 +9,7 @@ const B = await import(demo ? './demo-backend.js' : './firebase-backend.js');
 export const { db, call, login, logout, resetPassword, onAuth, uploadImage, deleteImage } = B;
 export const resetDemo = B.resetDemo || (() => {});
 export const synced = B.synced || (() => Promise.resolve());
+export const pushToken = B.pushToken || (async () => ''); // phone notifications (Firebase Cloud Messaging); the demo has none
 
 export function demoBar(adminLink) {
   if (!demo) return '';
