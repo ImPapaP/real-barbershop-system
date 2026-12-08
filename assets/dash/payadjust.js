@@ -33,7 +33,7 @@ Object.assign(FORM, {
     const fd = new FormData(f), rec = { at: Date.now(), by: meName() }, bad = [];
     const hol = {}; for (const [k, v] of fd.entries()) if (k.startsWith('hol_')) { const n = cash(v); if (Number.isNaN(n)) bad.push('a holiday amount'); else if (n != null) hol[k.slice(4)] = n; }
     if (Object.keys(hol).length) rec.hol = hol;
-    for (const k of ['ot', 'wtax']) { if (!fd.has(k)) continue; const n = cash(fd.get(k)); if (Number.isNaN(n)) bad.push(k === 'ot' ? 'overtime' : 'tax'); else if (n != null) rec[k] = n; }
+    for (const k of ['ot']) { if (!fd.has(k)) continue; const n = cash(fd.get(k)); if (Number.isNaN(n)) bad.push('overtime'); else if (n != null) rec[k] = n; }
     const gov = {}; for (const k of ['sss', 'ph', 'hdmf']) { if (!fd.has(k)) continue; const n = cash(fd.get(k)); if (Number.isNaN(n)) bad.push(k.toUpperCase()); else if (n != null) gov[k] = n; }
     if (Object.keys(gov).length) rec.gov = gov;
     const ex = readExtras(f).filter(x => x.label || x.amount);
@@ -44,7 +44,7 @@ Object.assign(FORM, {
     const note = String(fd.get('note') || '').trim().slice(0, 140); if (note) rec.note = note;
     if (Object.keys(rec).length === 2) { if (await del('slipAdjust', `${c}_${b.id}`)) { closeModal(); toast('Nothing changed: using the worked-out amounts'); } return; }
     if (await put('slipAdjust', `${c}_${b.id}`, { ...rec, staffId: b.id, cutoff: c })) {
-      const parts = [rec.hol && 'holiday pay', rec.ot != null && 'overtime', rec.gov && 'contributions', rec.wtax != null && 'tax', ex.length && `${ex.length} extra line${ex.length > 1 ? 's' : ''}`].filter(Boolean);
+      const parts = [rec.hol && 'holiday pay', rec.ot != null && 'overtime', rec.gov && 'contributions', ex.length && `${ex.length} extra line${ex.length > 1 ? 's' : ''}`].filter(Boolean);
       logAct('money', `Changed ${b.name}'s payslip for ${cutoffLabel(c)}: ${parts.join(', ')}${note ? ` · ${note}` : ''}`); closeModal(); toast('Amounts saved');
     }
   },

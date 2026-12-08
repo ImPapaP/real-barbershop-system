@@ -46,7 +46,7 @@ function seed() {
   Object.entries(LOGINS).forEach(([id, [uid, role]]) => m.set('admins/' + uid, { role, staffId: id, name: STARTER_STAFF.find(b => b.id === id).name, email: `${id}@demo.realbarbers` }));
   STARTER_STAFF.forEach(({ id, ...b }) => { const L = LOGINS[id], a = L ? { login: { uid: L[0], email: `${id}@demo.realbarbers`, role: L[1] } } : {}; m.set('staff/' + id, { ...b, since: day(-65), ...a }); });
   STARTER_STAFF.forEach(({ id }) => { m.set('clockPins/' + id, { pin: '2468', fails: 0, lockUntil: 0 }); const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, clockPin: true }); }); // demo time clock PIN for everyone: 2468
-  ['alex', 'airyl', 'lyndon', 'mac'].forEach(id => { const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, gov: true, ...(id === 'mac' ? { govBasis: 15000 } : {}), ...(id === 'lyndon' || id === 'alex' ? { wtax: true } : {}), ...(id === 'alex' ? { no13: true } : {}) }); }); // sample: SSS, PhilHealth, Pag-IBIG, withholding tax
+  ['alex', 'airyl', 'lyndon', 'mac'].forEach(id => { const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, gov: true, ...(id === 'mac' ? { govBasis: 15000 } : {}), ...(id === 'alex' ? { no13: true } : {}) }); }); // sample: SSS, PhilHealth, Pag-IBIG, withholding tax
   m.set('private/pin', { pin: '1234' }); // demo only: the real PIN is stored hashed by the server
   m.set('private/clock', { key: 'demo-clock' });
   // a few sample activity-log entries (the real log fills itself as people use the dashboard)

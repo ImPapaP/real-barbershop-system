@@ -94,14 +94,6 @@ export function govSlip({ timing = 'split', half, monthPay, before = null }) {
   return { ...out, ee: round2(out.sss + out.ph + out.hdmf), er: round2(out.erSss + out.erPh + out.erHdmf), msc: G.msc, monthPay: round2(monthPay || 0) };
 }
 
-// ---------- withholding tax on pay (BIR, TRAIN law table from 2023) ----------
-// Semi-monthly: taxable pay = pay − the employee's SSS, PhilHealth and Pag-IBIG.
-export const WTAX_SEMI = [[0, 0, 0], [10417, 0, 0.15], [16667, 937.5, 0.20], [33333, 4270.70, 0.25], [83333, 16770.70, 0.30], [333333, 91770.70, 0.35]];
-export function wtaxSemi(taxable) {
-  const t = Math.max(0, Number(taxable) || 0); let row = WTAX_SEMI[0];
-  for (const r of WTAX_SEMI) if (t >= r[0]) row = r;
-  return round2(row[1] + (t - row[0]) * row[2]);
-}
 // ---------- holiday pay and overtime (DOLE) ----------
 // Regular holiday: worked = 200% of the day's pay (so +100% on top), not worked = 100% if they'd normally work.
 // Special non-working day: worked = 130% (+30%), not worked = no pay. Overtime past the shift: +25% an hour on a normal

@@ -297,12 +297,7 @@ Object.assign(ACT, {
     staffAll().filter(b => !b.no13).forEach(b => { const t = thirteenthOf(b, y), p = S.payouts.find(x => x.bonus13 === `${y}_${b.id}`); if (t.basic || p) rows.push([b.name, t.basic, p ? p.amount : t.amount, p ? p.date : '']); });
     saveBlob(buildXlsx([{ name: '13th month', cols: [18, 20, 16, 14], rows, freeze: 'A2' }]), `13th-month-${y}.xlsx`);
   },
-  async expTax(el) {
-    const y = el.dataset.y, ids = await privateIds(), cuts = Array.from({ length: 24 }, (_, i) => `${y}-${String(Math.floor(i / 2) + 1).padStart(2, '0')}-${i % 2 + 1}`).filter(x => x <= cutoffOf(today()));
-    const months = [...new Set(cuts.map(x => x.slice(0, 7)))], rows = [['Name', 'TIN', 'Minimum wage earner', ...months.map(m => `Tax withheld ${m}`), 'Taxable pay (year so far)', 'SSS/PhilHealth/Pag-IBIG (employee)', 'Tax withheld (year so far)']];
-    staffAll().filter(b => b.wtax).forEach(b => { const sl = cuts.map(x => payslip(b, x)); rows.push([b.name, (ids[b.id] || {}).tin || '', b.mwe ? 'Yes' : 'No', ...months.map(m => round2(sum(sl.filter(s => s.cutoff.startsWith(m)), s => s.wtax || 0))), round2(sum(sl, s => (s.base || 0) + (s.comm || 0) + (s.dep || 0) + (s.holidayPay || 0) + (s.otPay || 0) - govEE(s))), round2(sum(sl, s => govEE(s))), round2(sum(sl, s => s.wtax || 0))]); });
-    saveBlob(buildXlsx([{ name: 'Withholding tax', cols: [18, 18, 12, ...months.map(() => 14), 18, 18, 16], rows, freeze: 'A2' }]), `withholding-tax-${y}.xlsx`);
-  },
+
   async payLock(el) { if (!armed(el)) return; const c = S.cutoff; if (await put('paylocks', c, { at: Date.now(), by: meName() })) { logAct('money', `Locked payroll for ${cutoffLabel(c)}`); toast(`Payroll for ${cutoffLabel(c)} locked`); } },
   async payUnlock(el) { if (!armed(el)) return; const c = S.cutoff; if (await del('paylocks', c)) { logAct('money', `Unlocked payroll for ${cutoffLabel(c)}`); toast('Payroll unlocked. Lock it again when you’re done.'); } },
   slipEmail(el) { const b = staffById(el.dataset.id); if (b) emailSlip(b, el.dataset.c || S.cutoff); },
