@@ -23,6 +23,8 @@ import './dash/survey.js';
 import './dash/paytax.js';
 import './dash/stockorders.js';
 import './dash/teamx.js';
+import './dash/drawer.js';
+import './dash/importer.js';
 import { init as init_offline } from './dash/offline.js';
 import { call, db, onAuth } from './fb.js';
 import { ACT, CHG, FORM, OWNER_ACTS, S } from './dash/state.js';

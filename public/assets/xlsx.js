@@ -102,3 +102,54 @@ export function buildXlsx(sheets, { title = '', author = '' } = {}) {
   ];
   return zip(files);
 }
+
+// ---------- reading: the first sheet of an .xlsx (or a .csv) as rows of text ----------
+// Small ZIP reader (stored or deflate) using the browser's DecompressionStream, so no library is needed.
+async function inflate(bytes) {
+  const ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(bytes); w.close();
+  return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+}
+async function unzip(buf, want) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), out = {};
+  let e = -1; for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('This isn’t an Excel (.xlsx) file.');
+  let p = dv.getUint32(e + 16, true); const n = dv.getUint16(e + 10, true), td = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = td.decode(u8.subarray(p + 46, p + 46 + nl));
+    if (want(name)) { const ln = dv.getUint16(off + 26, true), lx = dv.getUint16(off + 28, true), data = u8.subarray(off + 30 + ln + lx, off + 30 + ln + lx + size); out[name] = td.decode(method === 8 ? await inflate(data) : data); }
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+const colIdx = ref => { let n = 0; for (const ch of ref.replace(/\d+/g, '')) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+export async function readXlsx(buf) {
+  const files = await unzip(buf, n => /^xl\/(workbook\.xml|sharedStrings\.xml|_rels\/workbook\.xml\.rels|worksheets\/[^/]+\.xml)$/.test(n));
+  const P = s => new DOMParser().parseFromString(s || '<x/>', 'application/xml'), byTag = (d, t) => [...d.getElementsByTagNameNS('*', t)];
+  const strings = byTag(P(files['xl/sharedStrings.xml']), 'si').map(si => byTag(si, 't').map(t => t.textContent).join(''));
+  const wb = P(files['xl/workbook.xml']), rels = P(files['xl/_rels/workbook.xml.rels']), first = byTag(wb, 'sheet')[0];
+  let path = 'xl/worksheets/sheet1.xml';
+  if (first) { const rid = first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'), rel = byTag(rels, 'Relationship').find(r => r.getAttribute('Id') === rid); if (rel) path = 'xl/' + rel.getAttribute('Target').replace(/^\/?xl\//, '').replace(/^\//, ''); }
+  const sheet = P(files[path] || Object.entries(files).find(([k]) => k.startsWith('xl/worksheets/'))?.[1]), rows = [];
+  for (const r of byTag(sheet, 'row')) {
+    const row = [];
+    for (const c of byTag(r, 'c')) {
+      const t = c.getAttribute('t'), v = byTag(c, 'v')[0], ref = c.getAttribute('r');
+      let val = t === 's' ? strings[+(v ? v.textContent : 0)] ?? '' : t === 'inlineStr' ? byTag(c, 't').map(x => x.textContent).join('') : t === 'b' ? (v && v.textContent === '1' ? 'TRUE' : 'FALSE') : v ? v.textContent : '';
+      row[ref ? colIdx(ref) : row.length] = String(val ?? '').trim();
+    }
+    rows[(+r.getAttribute('r') || rows.length + 1) - 1] = Array.from(row, x => x ?? '');
+  }
+  return Array.from(rows, x => x || []);
+}
+export function readCsv(text) {
+  const rows = [], s = text.replace(/^﻿/, ''); let row = [], cell = '', q = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (q) { if (ch === '"' && s[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(cell.trim()); cell = ''; } else if (ch === '\n' || ch === '\r') { if (ch === '\r' && s[i + 1] === '\n') i++; row.push(cell.trim()); rows.push(row); row = []; cell = ''; } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  return rows;
+}

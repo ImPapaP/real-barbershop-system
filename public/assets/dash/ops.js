@@ -8,6 +8,7 @@ import { cpLabel, filterDD, liveCoupons } from './tables.js';
 import { riskOf } from './reports.js';
 import { onOrder, orderPrompts } from './stockorders.js';
 import { myRequestsPanel } from './teamx.js';
+import { shiftBar, shiftsPanel } from './drawer.js';
 import { feesOf, posTotals, splitOf as splitCalc, surchargeOf, vatOf } from './calc.js';
 export { posTotals };
 export const splitOf = (p, T) => splitCalc(p, T, n => money(n, 1));
@@ -180,6 +181,7 @@ export function dayCheck(d) {
     </div>
     ${flagged.length ? `<h3 class="dc-h">To check</h3><ul class="list">${flagged.map(([a, why]) => `<li><div class="grow"><b>${esc(a.name || 'Walk-in')}</b>${a.queueNo ? ` <span class="muted small">#${esc(a.queueNo)}</span>` : ''}<div class="sub">${fmtTime(a.time)} · ${esc(svcNames(a.serviceIds, a.options) || 'Service not set')} · ${esc(staffName(a.barberId))} · ${why}</div></div><button class="btn btn-sm btn-primary" data-act="checkoutAppt" data-id="${esc(a.id)}">Ring up payment</button></li>`).join('')}</ul>` : ''}
     <h3 class="dc-h">Cash drawer</h3>
+    ${shiftsPanel(d)}
     <form class="dc-cash" data-form="closing" data-date="${d}">
       <div class="fgrid three">${field('Starting cash (float)', `<input id="cl-float" name="float" inputmode="decimal" value="${esc(c.float ?? '')}" placeholder="0">`, 'cl-float')}${field('Cash counted at closing', `<input id="cl-count" name="counted" inputmode="decimal" value="${esc(c.counted ?? '')}" placeholder="Count the drawer">`, 'cl-count')}${field('Note', `<input id="cl-note" name="note" value="${esc(c.note || '')}" placeholder="e.g. ₱500 change from the bank">`, 'cl-note')}</div>
       <div class="totals" style="font-size:14px">${row('Starting cash', money(c.float || 0))}${row('+ Cash sales', money(cashIn))}${row('− Cash expenses', money(cashOut))}${row('Should be in the drawer', money(expected), 'tot')}${diff == null ? '' : row(diff === 0 ? 'Matches' : diff > 0 ? 'Extra cash' : 'Short', diff === 0 ? '✓' : money(Math.abs(diff)), diff === 0 ? 'ok' : 'bad')}</div>
@@ -217,6 +219,7 @@ export function vCheckout() {
   const inChair = appt && appt.status === 'inchair' && appt.startedAt ? chairMins(appt) : null;
   const groups = [...new Set(activeServices().map(s => s.cat || 'Services'))];
   return `${pageHead(appt ? `For ${appt.name || 'walk-in'} · ${appt.source === 'walk-in' ? 'walk-in #' + (appt.queueNo || '') : fmtTime(appt.time)}` : 'Ring up a sale', 'Checkout', p.lines.length || p.name ? `<button class="btn" data-act="posHold" title="Park this ticket and serve someone else">⏸ Hold</button><button class="btn" data-act="posClear">Clear ticket</button>` : '')}
+  ${shiftBar()}
   ${heldPanel()}
   <div class="pos">
     <section class="panel">
