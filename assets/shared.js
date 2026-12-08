@@ -66,12 +66,17 @@ export function hoursFor(info, date) {
 }
 // staff.shifts: { 0: ['11:00', '20:00'], 1: ['09:00', '18:00'], ... } (0 = Sunday). A weekday without a shift is a day off.
 // Older records without shifts use `days` with the shop's hours.
+// b.dates: one-day changes (Staff → Schedule changes): { '2026-12-10': ['10:00', '19:00'] } works that day, null = off that day
 export function shiftOf(b, date, info = {}) {
+  const o = b.dates && Object.prototype.hasOwnProperty.call(b.dates, date) ? b.dates[date] : undefined;
+  if (o !== undefined) return o && o[0] && o[1] ? { start: o[0], end: o[1] } : null;
   const d = dowOf(date);
   if (b.shifts && Object.keys(b.shifts).length) { const s = b.shifts[d]; return s && s[0] && s[1] ? { start: s[0], end: s[1] } : null; }
   if (!(b.days || []).includes(d)) return null;
   const h = hoursFor(info, date) || {}; return { start: b.shiftStart || h.open || '09:00', end: h.close || '20:00' };
 }
+// works on that date: their shift (or a one-day change) and not on leave
+export const worksOn = (b, date, info = {}) => !!b && !!shiftOf(b, date, info) && !(b.off || []).includes(date);
 export const daysFromShifts = shifts => Object.keys(shifts || {}).filter(k => shifts[k] && shifts[k][0]).map(Number).sort();
 // Junior barbers take bookings until 2 hours before their shift ends (the last hour is for walk-ins);
 // everyone else until the service would end with their shift.
@@ -243,7 +248,7 @@ export const STARTER_STAFF = [
   { id: 'alex', name: 'Alex', role: 'reception', title: 'Owner & receptionist', specialty: '', groups: [], payType: 'monthly', monthlyPay: 20000, rate: 0, dailyPay: 0, lateFine: 15 },
   { id: 'airyl', name: 'Airyl', role: 'stylist', title: 'Receptionist · braids', specialty: 'Braids', groups: ['braids'], rate: 70, dailyPay: 700, noDeposit: true, lateFine: 15, chair: 13 },
 ].map(b => { const shifts = shiftsOf(b.id); return { ...b, phone: '', shifts, days: daysFromShifts(shifts), active: true }; });
-export const publicBarber = b => ({ id: b.id, name: b.name, noDeposit: !!b.noDeposit, off: b.off || [], shifts: b.shifts || null, role: b.role || 'barber', title: b.title || '', specialty: b.specialty || '', groups: b.groups || ['him'], tiers: b.tiers || [], days: b.days || [], chair: b.chair || '', photo: b.photo || '', bio: b.bio || '', rating: b.rating || 0, ratingCount: b.ratingCount || 0 });
+export const publicBarber = b => ({ id: b.id, name: b.name, noDeposit: !!b.noDeposit, off: b.off || [], shifts: b.shifts || null, dates: b.dates || null, role: b.role || 'barber', title: b.title || '', specialty: b.specialty || '', groups: b.groups || ['him'], tiers: b.tiers || [], days: b.days || [], chair: b.chair || '', photo: b.photo || '', bio: b.bio || '', rating: b.rating || 0, ratingCount: b.ratingCount || 0 });
 
 // Shrinks a photo in the browser before upload: longest side `max` px, JPEG. Returns a Blob.
 export async function resizeImage(file, max = 1600, quality = 0.82) {
@@ -591,7 +596,7 @@ export function lateFine(inHM, startHM, rate) {
 }
 export const lateRateOf = b => (b && b.lateFine != null && b.lateFine !== '') ? Math.max(0, Number(b.lateFine) || 0) : (b && (b.role || 'barber') === 'barber' ? ((b.tiers || []).includes('deluxe') ? 50 : 15) : 0);
 // time-in for the late rule: that day's shift start when the person has shifts, else their usual time, else the shop's
-export const shiftStartOf = (b, pol, date) => (b && date && b.shifts && b.shifts[dowOf(date)] && b.shifts[dowOf(date)][0]) || (b && b.shiftStart) || (pol && pol.clockStart) || CLOCK_START;
+export const shiftStartOf = (b, pol, date) => (b && date && b.dates && b.dates[date] && b.dates[date][0]) || (b && date && b.shifts && b.shifts[dowOf(date)] && b.shifts[dowOf(date)][0]) || (b && b.shiftStart) || (pol && pol.clockStart) || CLOCK_START;
 // Who can do what in the dashboard (admins/{uid}.role). A missing role means owner (accounts made before roles).
 export const ACCESS = { owner: 'Owner (everything)', desk: 'Receptionist (bookings, checkout, clients)', staff: 'Own schedule and pay only' };
 export const roleOf = a => { const r = a && a.role; if (r === undefined) return 'owner'; return Object.hasOwn(ACCESS, r) ? r : 'staff'; }; // same as functions/src/core.js

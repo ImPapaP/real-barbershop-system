@@ -8,6 +8,7 @@ import { closeModal, openModal } from './modals.js';
 import { timePanel } from './staffapp.js';
 import { filterDD } from './tables.js';
 import { taxPanel } from './paytax.js';
+import { requestsPanel, shiftPanel } from './teamx.js';
 
 // ---------- tab: money ----------
 export const ICON_DL = '<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.5L10 13l4.5-4.5M4 16.5h12"/></svg>';
@@ -123,6 +124,7 @@ export function vMoney() {
   const allExps = [...s.exps].sort((a, b) => b.date.localeCompare(a.date)), expCats = [...new Set(allExps.map(e => e.cat))].sort();
   const exps = allExps.filter(e => (!S.expCat || e.cat === S.expCat) && (!S.expMethod || e.method === S.expMethod));
   return `${pageHead(rangeLabel(r), 'Income & expenses', `<button class="btn" data-act="exportXlsx">${ICON_DL}Download Excel</button><button class="btn btn-ghost" data-act="exportCsv">CSV</button><button class="btn btn-primary" data-act="newExpense">+ Expense</button>`)}
+  ${requestsPanel()}
   ${periodBar()}
   <section class="kpis">
     ${kpi('Income', money(s.income), `<span class="d">${s.count} clients · avg ticket ${money(s.avg)}</span>`)}
@@ -230,6 +232,7 @@ export function vTeam() {
     </tbody></table></div>` : '<p class="empty">No staff yet. Use “+ Staff member”, or load the starter team in Shop setup.</p>'}
     <p class="muted small" style="margin-top:12px">Earned = base pay + commission (their rate × service sales after discounts) + their half of forfeited down payments + tips. Base pay depends on how each person is paid (see below). A day counts as worked when they had a sale, or it’s one of their days in and they weren’t marked absent in Schedule → Who’s in. “Owed now” is everything earned minus payouts.</p></section>
   ${timePanel(list.filter(b => b.active !== false), r)}
+  ${shiftPanel()}
   ${leavePanel(list.filter(b => b.active !== false))}
   ${payRulesPanel(list.filter(b => b.active !== false), r)}
   ${keepPanel(list.filter(b => b.active !== false && isServiceStaff(b)), r)}

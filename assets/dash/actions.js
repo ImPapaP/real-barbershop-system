@@ -5,7 +5,7 @@ import { bannerBlob } from '../banner.js';
 import { buildXlsx } from '../xlsx.js';
 import { call, db, deleteImage, logout, resetDemo, resetPassword, uploadImage } from '../fb.js';
 import { ACT, APPT, CHG, S } from './state.js';
-import { $, addDays, ago, armed, custById, del, delta, depositPaid, ensureCustomer, fmtDate, groupOf, info, loyaltyNow, money, NAV, newId, nowHM, num, parseYmd, patch, payLabel, periodRange, pol, put, render, round2, services, staffById, staffName, svcById, svcNames, toast, today, waitingWalkins, ymd } from './core.js';
+import { scheduledDay, $, addDays, ago, armed, custById, del, delta, depositPaid, ensureCustomer, fmtDate, groupOf, info, loyaltyNow, money, NAV, newId, nowHM, num, parseYmd, patch, payLabel, periodRange, pol, put, render, round2, services, staffById, staffName, svcById, svcNames, toast, today, waitingWalkins, ymd } from './core.js';
 import { blankPos, extrasOf, posTotals, splitOf, vatShop } from './ops.js';
 import { seniorDiscount } from './calc.js';
 import { isOffline } from './offline.js';
@@ -277,7 +277,7 @@ Object.assign(ACT, {
   payStaff(el) { const b = staffById(el.dataset.id); if (b) payModal(b); },
   async toggleIn(el) {
     const b = staffById(el.dataset.id), d = S.schedDate || today(); if (!b || guardLock(d, 'who was in')) return;
-    const id = `${d}_${b.id}`, on = el.getAttribute('aria-pressed') === 'true', def = (b.days || []).includes(parseYmd(d).getDay());
+    const id = `${d}_${b.id}`, on = el.getAttribute('aria-pressed') === 'true', def = scheduledDay(b, d);
     const ok = !on === def ? await del('attendance', id) : await put('attendance', id, { date: d, barberId: b.id, present: !on, at: Date.now() });
     if (ok) { logAct('staff', `Marked ${b.name} ${!on ? 'in' : 'absent'} on ${fmtDate(d)}`); toast(`${b.name}: ${!on ? 'in' : 'absent'} on ${fmtDate(d)}`); }
   },

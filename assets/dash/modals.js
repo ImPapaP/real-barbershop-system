@@ -1,6 +1,7 @@
 // Dashboard · Pop-up forms (modals).
 import { bdayDays, DAYS, esc, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
 import { db, demo } from '../fb.js';
+import { clockPinForm } from './teamx.js';
 import { APPT, EXP_CATS, METHODS, S, STATUS_CHOICES } from './state.js';
 import { $, activeServices, bdayField, bdayPromoText, bdayWhen, cur, custById, custOf, custStats, field, fmtDate, icon, info, kpi, loyaltyN, loyaltyNow, mark, methodName, money, normPhone, num, opt, paidIn, payExample, payLabel, payRule, payType, pol, services, serviceStaff, shortDate, staffName, today, usualBarber, ymd } from './core.js';
 import { owedFor } from './money.js';
@@ -119,6 +120,7 @@ export function staffModal(b) {
     <fieldset class="field svc-only"><legend>Takes bookings for</legend><div class="row">${[['him', 'Men’s services'], ['her', 'Women’s services'], ['nails', 'Nails'], ['braids', 'Braids']].map(([k, l]) => `<label class="check"><input type="checkbox" name="groups" value="${k}" ${(c.groups || ['him']).includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div></fieldset>
     <fieldset class="field svc-only barber-only"><legend>Men’s haircuts they do</legend><div class="row">${[['deluxe', 'Deluxe (senior barber)'], ['regular', 'Regular']].map(([k, l]) => `<label class="check"><input type="checkbox" name="tiers" value="${k}" ${(c.tiers || []).includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div><p class="muted small">Online, clients can only book this barber for these haircuts. Add-ons work with either.</p></fieldset>
     <div class="fgrid">${field('Late deduction per 15 minutes (₱)', `<input id="m-slate" name="lateFine" type="number" min="0" step="1" value="${esc(c.lateFine ?? '')}" placeholder="${lateRateOf({ ...c, lateFine: null })}">`, 'm-slate')}${field('Email for payslips (optional)', `<input id="m-sslip" name="slipEmail" type="email" value="${esc(c.slipEmail || '')}" placeholder="${esc((c.login && c.login.email) || 'name@gmail.com')}">`, 'm-sslip')}</div>
+    ${b ? `<details class="field"><summary>Time clock PIN ${b.clockPin ? '(set)' : '(not set)'}</summary>${clockPinForm(b.id, b.clockPin)}</details>` : ''}
     <fieldset class="field"><legend>Government contributions</legend>
       <label class="check"><input type="checkbox" name="gov" ${c.gov ? 'checked' : ''}> Deduct SSS, PhilHealth and Pag-IBIG from their payslips</label>
       ${field('Monthly pay used for contributions (₱, optional)', `<input id="m-sgovb" name="govBasis" type="number" min="0" step="any" value="${esc(c.govBasis || '')}" placeholder="Leave blank to use what they actually earn">`, 'm-sgovb')}
