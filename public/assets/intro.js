@@ -16,7 +16,7 @@
   var scissors = '<svg class="scissors" viewBox="0 0 140 70" aria-hidden="true"><g class="blade b1"><path d="M58 30 Q100 28 138 34 Q102 38 58 39 Z"/><circle cx="24" cy="18" r="11"/><path d="M33 24 L60 31 L58 37 L30 29 Z"/></g><g class="blade b2"><path d="M58 40 Q100 42 138 36 Q102 32 58 31 Z"/><circle cx="24" cy="52" r="11"/><path d="M33 46 L60 39 L58 33 L30 41 Z"/></g><circle class="pivot" cx="62" cy="35" r="3.4"/></svg>';
   var el = document.createElement('div');
   el.id = 'intro'; el.className = 'intro ' + (first ? 'first' : 'quick') + (rm ? ' rm' : ''); el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = '<div class="intro-half top"></div><div class="intro-half bot"></div>' + (first && !rm ? '<div class="intro-cut"><i class="cut-line"></i>' + scissors + '</div>' : '') +
+  el.innerHTML = '<div class="intro-half top"></div><div class="intro-half bot"></div>' + (first && !rm ? '<div class="intro-cut"><div class="intro-snip"><i class="cut-trail"></i>' + scissors + '</div><i class="cut-glow"></i></div>' : '') +
     '<div class="intro-in"><div class="intro-badge"><svg class="intro-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56"/></svg><img src="' + logo + '" alt="" width="104" height="104"></div>' +
     '<div class="intro-word">' + letters + '</div><p class="intro-tag">Best looks realized</p><div class="intro-bar"><i></i></div></div>';
   (document.body || d).insertBefore(el, (document.body || d).firstChild);
