@@ -1,4 +1,5 @@
 // Dashboard · Button actions (data-act) and change handlers (data-change).
+import { pkgAfterSale } from './clients2.js';
 import { drawerDel } from './payout.js';
 import { guardLock } from './payroll.js';
 import { STARTER, STARTER_PRODUCTS, STARTER_STAFF, canServe, commissionFor, esc, fmtBday, fmtTime, isServiceStaff, phoneKey, publicBarber, startMs, sum, withOption } from '../shared.js';
@@ -211,6 +212,7 @@ Object.assign(ACT, {
   async posComplete(el) {
     const p = S.pos, T = posTotals(p); if (!p.lines.length || S.busy) return;
     if (p.lines.some(l => l.kind === 'service') && !p.barberId) { toast('Choose the barber first.', 'bad'); return; }
+    if (p.lines.some(l => l.pkgSell) && !p.name.trim()) { toast('Add the client’s name to sell a package, so it’s saved to them.', 'bad'); return; }
     const sp = p.method === 'Split' ? splitOf(p, T) : null; if (sp && !sp.ok) { toast(sp.why, 'bad'); return; }
     const dmax = !isBoss() && S.me && S.me.discMax != null ? S.me.discMax : null;
     if (dmax != null && T.disc > round2(T.sub * dmax / 100) + 0.009) { S.afterPin = () => ACT.posComplete(el); pinModal(`give a discount over ${dmax}%`); return; }
@@ -219,7 +221,7 @@ Object.assign(ACT, {
     S.busy = true; el.disabled = true;
     try {
       const appt = p.apptId ? S.appointments.find(a => a.id === p.apptId) : null;
-      const customerId = await ensureCustomer(p.name, p.phone, email || (appt && appt.email), p.save || !!(appt && appt.birthday), appt && appt.birthday) || (appt && appt.customerId) || '';
+      const customerId = await ensureCustomer(p.name, p.phone, email || (appt && appt.email), p.save || p.lines.some(l => l.pkgSell) || !!(appt && appt.birthday), appt && appt.birthday) || (appt && appt.customerId) || '';
       if (email && customerId) { const cc = custById(customerId); if (cc && !cc.email) await patch('customers', customerId, { email }); }
       const b = staffById(p.barberId), rate = Number(b && b.rate) || 0;
       const { commission, fees: productFees } = commissionFor(b, p.lines, T.disc, svcById); // product fee first, then the split, rounded down
@@ -238,6 +240,7 @@ Object.assign(ACT, {
       };
       if (!await put('sales', id, sale)) return;
       await moveStock(sale.lines, 1, `Sale to ${sale.name}`); // products sold + the supplies each service uses
+      await pkgAfterSale(customerId, sale.lines, id).catch(() => toast('The sale is saved, but the package couldn’t be updated on the client. Check their profile.', 'bad'));
       if (p.apptId && p.lateFee) { const la = S.appointments.find(x => x.id === p.apptId) || {}; await patch('appointments', p.apptId, { status: 'noshow', lateFeeSale: id, saleId: id, customerId: customerId || '', receipt: { id, t: rtoken }, ...(la.deposit && la.deposit.status === 'paid' ? { deposit: { ...la.deposit, status: 'kept' } } : {}) }); }
       else if (p.apptId) { const sa = S.appointments.find(x => x.id === p.apptId) || {}; await patch('appointments', p.apptId, { status: 'done', saleId: id, customerId: customerId || '', receipt: { id, t: rtoken }, ...(p.servedLate ? { servedLate: true, ...(sa.deposit && sa.deposit.status === 'paid' ? { deposit: { ...sa.deposit, status: 'kept' } } : {}) } : {}) }); }
       if (p.couponId && p.couponCust && T.disc) { const cc = S.customers.find(x => x.id === p.couponCust); if (cc) await patch('customers', cc.id, { coupons: (cc.coupons || []).map(x => x.id === p.couponId ? { ...x, used: true, usedAt: Date.now(), saleId: id } : x) }); }

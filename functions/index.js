@@ -1235,6 +1235,27 @@ export const setClockPin = onCall(async req => {
   return { ok: true };
 });
 
+// =============== text a group of clients (Dashboard → Clients → Text a group, owner) ===============
+// One message to many clients; {name} becomes each first name. Skips clients who turned off reminder texts and
+// duplicate numbers; at most 300 per send so a mistake can't empty the credits.
+export const textGroup = onCall({ secrets: NOTIFY_SECRETS }, async req => {
+  const me = await bossOf(req); if (!me) throw new HttpsError('permission-denied', 'Only the owner can text a group.');
+  const ids = [...new Set((req.data && req.data.customerIds) || [])].slice(0, 300).map(String), msg = String(req.data && req.data.message || '').trim().slice(0, 480);
+  if (!ids.length || msg.length < 10) throw new HttpsError('invalid-argument', 'Pick who to text and write the message.');
+  const smsCfg = { apiKey: SEMAPHORE_API_KEY.value(), sender: SMS_SENDER_NAME.value() }, seen = new Set();
+  let sent = 0, skipped = 0;
+  for (const part of Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) => ids.slice(i * 50, i * 50 + 50))) {
+    const snaps = await db.getAll(...part.map(id => db.doc(`customers/${id}`)));
+    for (const s of snaps) {
+      const c = s.exists ? s.data() : null, num = c && (normalizePhone(c.phone) || '');
+      if (!c || !num || c.noReminders || seen.has(num)) { skipped++; continue; } seen.add(num);
+      const ok = await sendSms(smsCfg, num, msg.replace(/\{name\}/gi, String(c.name || '').split(' ')[0] || 'there'));
+      ok ? sent++ : skipped++;
+    }
+  }
+  await logActivity(me, 'visit', `Texted a group (${String(req.data.group || '').slice(0, 60)}): ${sent} sent, ${skipped} skipped`);
+  return { sent, skipped };
+});
 // =============== text credits left (Semaphore) ===============
 export const smsBalance = onCall({ secrets: [SEMAPHORE_API_KEY] }, async req => {
   const me = await adminOf(req); if (!me || roleOf(me) !== 'owner') throw new HttpsError('permission-denied', 'Only the owner can see this.');

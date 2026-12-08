@@ -1,4 +1,5 @@
 // Dashboard · Pop-up forms (modals).
+import { clientPackages, prefsFields, prefsHint } from './clients2.js';
 import { PAY_METHODS, methodFields, syncHow, usualMethod } from './payout.js';
 import { bdayDays, DAYS, esc, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
 import { db, demo } from '../fb.js';
@@ -195,6 +196,7 @@ export function clientModal(c) {
     ${bdayField(x.birthday)}
     ${field('Notes', `<textarea id="m-cnotes" name="notes" rows="3" placeholder="Usual cut, guard number, preferences">${esc(x.notes || '')}</textarea>`, 'm-cnotes')}
     <label class="row small"><input type="checkbox" name="noReminders" ${x.noReminders ? 'checked' : ''}> Don’t send this client “time for a trim” texts</label>
+    ${prefsFields(c)}
     ${couponFields(c)}
     <p class="err" id="m-err" hidden></p>${mFoot(c ? 'Save changes' : 'Add client', c ? `<button type="button" class="btn btn-danger" data-act="delClient" data-id="${esc(x.id)}" style="margin-right:auto">Delete</button>` : '')}</form>`);
 }
@@ -211,6 +213,7 @@ export function clientDrawer(c) {
     <p class="row"><b>${esc(c.phone || 'No phone')}</b>${c.email ? `<span class="muted">${esc(c.email)}</span>` : ''}${usualBarber(st) ? `<span class="muted">· Usually with ${esc(usualBarber(st))}</span>` : ''}</p>
     ${c.birthday ? (n => `<p class="${Math.abs(n) <= 7 ? 'hint' : 'muted small'}">Birthday: <b>${esc(fmtBday(c.birthday))}</b>${Math.abs(n) <= 7 ? ` · ${bdayWhen(n)}. ${esc(bdayPromoText())}` : ''}</p>`)(bdayDays(c.birthday, today())) : ''}
     ${LP ? `<p class="hint">${esc(loyaltyState(LP, st.visits).line)} (visit #${st.visits + 1}). ${esc(loyaltySummary(LP).replace(/^v/, 'V'))}.</p>` : ''}
+    ${prefsHint(c)}${clientPackages(c)}
     ${next ? `<p class="note">Next booking: <b>${fmtDate(next.date)} at ${fmtTime(next.time)}</b> with ${esc(staffName(next.barberId))}</p>` : ''}
     ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
     ${liveCoupons(c).length ? `<p class="hint"><b>Coupon${liveCoupons(c).length > 1 ? 's' : ''} ready:</b> ${liveCoupons(c).map(cp => esc(cpLabel(cp)) + (cp.note ? ` <span class="muted">(${esc(cp.note)})</span>` : '')).join(', ')}. Used at checkout.</p>` : ''}

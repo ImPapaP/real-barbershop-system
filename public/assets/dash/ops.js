@@ -1,4 +1,5 @@
 // Dashboard · Overview, Schedule (with the end-of-day check) and Checkout pages.
+import { packages, pkgTiles, pkgUseHint, prefsHint } from './clients2.js';
 import { calendarPanel } from './pages2.js';
 import { bdayDays, cleanBday, DAYS, esc, fmtTime, lateLimit, loyaltyReward, loyaltyState, priceLabel, sum } from '../shared.js';
 import { APPT, METHODS, S } from './state.js';
@@ -249,7 +250,7 @@ export function vCheckout() {
             const top = topServiceIds(6).map(id => all.find(sv => sv.id === id)).filter(Boolean);
             return `${posFind()}${top.length ? `<p class="eyebrow" style="margin:6px 0 8px">Most used</p><div class="tiles" style="margin-bottom:12px">${top.map(tile).join('')}</div>` : ''}
               ${groups.map(g => `<details class="tile-group" data-remember="tg_${esc(g)}"${(S['tg_' + g] ?? wide) ? ' open' : ''}><summary>${esc(g)} <span class="muted small">${all.filter(sv => (sv.cat || 'Services') === g).length}</span></summary><div class="tiles">${all.filter(sv => (sv.cat || 'Services') === g).map(tile).join('')}</div></details>`).join('')}`; })()
-        : prods.length ? `<div class="tiles">${prods.map(i => `<button type="button" class="tile" data-act="posAdd" data-kind="product" data-ref="${esc(i.id)}" ${i.stock <= 0 ? 'disabled' : ''}><b>${esc(i.name)}</b><small>${i.stock <= 0 ? 'Out of stock' : i.stock + ' in stock'}</small><span>${money(i.price)}</span></button>`).join('')}</div>` : '<p class="empty">No retail products yet. Add them in Inventory with type “Retail”.</p>'}
+        : prods.length || packages().length ? `${pkgTiles()}<div class="tiles">${prods.map(i => `<button type="button" class="tile" data-act="posAdd" data-kind="product" data-ref="${esc(i.id)}" ${i.stock <= 0 ? 'disabled' : ''}><b>${esc(i.name)}</b><small>${i.stock <= 0 ? 'Out of stock' : i.stock + ' in stock'}</small><span>${money(i.price)}</span></button>`).join('')}</div>` : '<p class="empty">No retail products yet. Add them in Inventory with type “Retail”.</p>'}
     </section>
     <section>
       <div class="ticket" id="pos-ticket" tabindex="-1">
@@ -264,7 +265,7 @@ export function vCheckout() {
         ${p.lateFee ? `<p class="hint"><b>Late fee.</b> More than ${lateLimit(appt || {}, pol())} minutes late for a senior barber: the down payment is kept (half goes to the barber) and the client pays the full price of the service for the barber’s time.</p>` : ''}
         ${appt && appt.refPhoto ? `<button type="button" class="btn btn-sm" data-act="viewRef" data-id="${esc(appt.id)}" style="justify-self:start">See the cut they want (photo)</button>` : ''}
         ${cust && liveCoupons(cust).length ? `<div class="hint cp-hint"><b>${esc(cust.name)} has ${liveCoupons(cust).length > 1 ? 'coupons' : 'a coupon'}:</b><div class="row">${liveCoupons(cust).map(cp => `<button type="button" class="btn btn-sm${p.couponId === cp.id ? ' btn-primary' : ''}" data-act="posCoupon" data-id="${esc(cp.id)}">${p.couponId === cp.id ? '✓ ' : 'Use '}${esc(cpLabel(cp))}</button>`).join('')}</div></div>` : ''}
-        ${loyal}${posBday(p) !== null ? `<p class="hint"><b>Birthday ${bdayWhen(posBday(p))}.</b> ${bdayOk(p) ? `${esc(bdayPromoText())} Tap “Birthday promo” below.` : `The birthday promo is only ${(pol().birthdayDays ?? 0) ? `within ${pol().birthdayDays} days of` : 'on'} the birthday itself.`}</p>` : ''}
+        ${prefsHint(cust)}${pkgUseHint(cust, p)}${loyal}${posBday(p) !== null ? `<p class="hint"><b>Birthday ${bdayWhen(posBday(p))}.</b> ${bdayOk(p) ? `${esc(bdayPromoText())} Tap “Birthday promo” below.` : `The birthday promo is only ${(pol().birthdayDays ?? 0) ? `within ${pol().birthdayDays} days of` : 'on'} the birthday itself.`}</p>` : ''}
         ${field('Barber', `<select id="pos-barber" data-bind="pos.barberId" data-live>${opt('', 'Choose barber', !p.barberId)}${serviceStaff().map(b => opt(b.id, `${b.name} · ${b.rate || 0}%`, b.id === p.barberId)).join('')}</select>`, 'pos-barber')}
         <div class="lines">${p.lines.length ? p.lines.map((l, i) => `<div class="line"><span class="nm">${esc(l.name)}</span>${l.kind === 'service' ? '<span class="qty"></span>' : `<span class="qty"><button type="button" data-act="posQty" data-i="${i}" data-d="-1" aria-label="One less">−</button><span>${l.qty}</span><button type="button" data-act="posQty" data-i="${i}" data-d="1" aria-label="One more">+</button></span>`}<span class="num">${money(l.price * l.qty)}</span><button type="button" class="icon-btn" data-act="posDel" data-i="${i}" aria-label="Remove ${esc(l.name)}">✕</button></div>`).join('') : '<p class="muted small" style="padding:10px 0">No items yet. Tap a service or product.</p>'}</div>
         <p class="muted small">For “from” prices, change the amount with the price field after adding.</p>

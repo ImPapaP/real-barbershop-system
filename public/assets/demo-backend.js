@@ -530,6 +530,7 @@ const FUNCS = {
     store.set('sales/' + d.id, { ...s, email: d.email }); actLog(u, 'sale', `Emailed the receipt for ${s.name || 'a walk-in'} to ${d.email}`); changed(); return { ok: true, demo: true };
   },
   smsBalance(d, u) { return { credits: 1840 }; }, // demo: a sample balance
+  textGroup(d, u) { const ids = [...new Set(d.customerIds || [])]; const n = ids.filter(id => { const c = store.get('customers/' + id); return c && c.phone && !c.noReminders; }).length; actLog(u, 'visit', `Texted a group (${d.group || ''}): ${n} sent (demo, not really sent)`); return { sent: n, skipped: ids.length - n, demo: true }; },
   sendDaySummary(d, u) {
     const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the shop can do this.');
     const to = String((info().shop || {}).ownerPhone || '').replace(/\D/g, ''); if (!to) fail('failed-precondition', 'Add the owner’s mobile number in Shop setup → End-of-day summary.');
