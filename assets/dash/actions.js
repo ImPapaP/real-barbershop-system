@@ -1,4 +1,5 @@
 // Dashboard · Button actions (data-act) and change handlers (data-change).
+import { guardLock } from './payroll.js';
 import { STARTER, STARTER_PRODUCTS, STARTER_STAFF, canServe, commissionFor, esc, fmtBday, fmtTime, isServiceStaff, phoneKey, publicBarber, startMs, sum, withOption } from '../shared.js';
 import { bannerBlob } from '../banner.js';
 import { buildXlsx } from '../xlsx.js';
@@ -143,7 +144,7 @@ Object.assign(ACT, {
   },
   newLeave() { leaveModal(); },
   editLeave(el) { const l = (S.leaves || []).find(x => x.id === el.dataset.id); if (l) leaveModal(l); },
-  async delLeave(el) { const l = (S.leaves || []).find(x => x.id === el.dataset.id); if (!l) return; if (await del('leaves', l.id)) { logAct('staff', `Removed ${l.paid ? 'paid' : 'unpaid'} leave for ${staffName(l.staffId)} (${fmtDate(l.from)})`); toast('Leave removed'); setTimeout(syncPublicBarbers, 400); } },
+  async delLeave(el) { const l = (S.leaves || []).find(x => x.id === el.dataset.id); if (!l || guardLock(l.from, 'its leave')) return; if (await del('leaves', l.id)) { logAct('staff', `Removed ${l.paid ? 'paid' : 'unpaid'} leave for ${staffName(l.staffId)} (${fmtDate(l.from)})`); toast('Leave removed'); setTimeout(syncPublicBarbers, 400); } },
   async markRefunded(el) { const a = S.appointments.find(x => x.id === el.dataset.id); if (a && await patch('appointments', a.id, { deposit: { ...a.deposit, status: 'refunded', refundedAt: Date.now() } })) { logAct('void', `Marked ${money(a.deposit.amount)} down payment refunded to ${a.name}`); toast('Marked as refunded'); } },
   checkoutAppt(el) {
     const a = S.appointments.find(x => x.id === el.dataset.id); if (!a) return;
@@ -255,11 +256,11 @@ Object.assign(ACT, {
   showSale(el) { const s = S.sales.find(x => x.id === el.dataset.id); if (s) receiptModal(s); },
   async rcMakeLink(el) { const s = S.sales.find(x => x.id === el.dataset.id); if (!s) return; const rtoken = newToken(); if (await patch('sales', s.id, { rtoken })) { if (s.apptId) await patch('appointments', s.apptId, { receipt: { id: s.id, t: rtoken } }); receiptModal({ ...s, rtoken }); } },
   async rcCopy(el) { try { await navigator.clipboard.writeText(el.dataset.url); toast('Receipt link copied'); } catch (_) { prompt('Copy this link', el.dataset.url); } },
-  async voidSale(el) { if (!armed(el)) return; const s = S.sales.find(x => x.id === el.dataset.id); if (await del('sales', el.dataset.id)) { logAct('void', `Voided a ${money(s ? s.total : 0, 1)} sale for ${s ? s.name || 'Walk-in' : ''}${s ? ` (${fmtDate(s.date)} ${s.time ? fmtTime(s.time) : ''}, ${staffName(s.barberId)}, ${s.method || 'Cash'})` : ''}`); if (s && s.apptId) await patch('appointments', s.apptId, { status: 'inchair', saleId: '' }); toast('Sale voided. Product stock wasn’t changed back.'); } },
+  async voidSale(el) { const s0 = S.sales.find(x => x.id === el.dataset.id); if (s0 && guardLock(s0.date, 'its sales')) return; if (!armed(el)) return; const s = S.sales.find(x => x.id === el.dataset.id); if (await del('sales', el.dataset.id)) { logAct('void', `Voided a ${money(s ? s.total : 0, 1)} sale for ${s ? s.name || 'Walk-in' : ''}${s ? ` (${fmtDate(s.date)} ${s.time ? fmtTime(s.time) : ''}, ${staffName(s.barberId)}, ${s.method || 'Cash'})` : ''}`); if (s && s.apptId) await patch('appointments', s.apptId, { status: 'inchair', saleId: '' }); toast('Sale voided. Product stock wasn’t changed back.'); } },
   period(el) { S.period = el.dataset.v; render(); },
   newExpense() { expenseModal(null); },
-  editExpense(el) { const e = S.expenses.find(x => x.id === el.dataset.id); if (e) expenseModal(e); },
-  async delExpense(el) { if (!armed(el)) return; const x = S.expenses.find(e => e.id === el.dataset.id); if (await del('expenses', el.dataset.id)) { logAct('money', `Deleted expense: ${x ? `${x.cat} ${money(x.amount, 1)} on ${fmtDate(x.date)}` : ''}`); toast('Expense deleted'); } },
+  editExpense(el) { const e = S.expenses.find(x => x.id === el.dataset.id); if (e && !guardLock(e.date, 'its expenses')) expenseModal(e); },
+  async delExpense(el) { const x0 = S.expenses.find(e => e.id === el.dataset.id); if (x0 && guardLock(x0.date, 'its expenses')) return; if (!armed(el)) return; const x = S.expenses.find(e => e.id === el.dataset.id); if (await del('expenses', el.dataset.id)) { logAct('money', `Deleted expense: ${x ? `${x.cat} ${money(x.amount, 1)} on ${fmtDate(x.date)}` : ''}`); toast('Expense deleted'); } },
   exportXlsx() { try { exportXlsx(); } catch (e) { console.error(e); toast('Couldn’t create the Excel file. Try CSV instead.'); } },
   exportCsv() {
     // Dates are written as text like "Thu 12 Nov 2026" so spreadsheet apps don't reformat them or show ####.
@@ -275,7 +276,7 @@ Object.assign(ACT, {
   editStaff(el) { const b = staffById(el.dataset.id); if (b) staffModal(b); },
   payStaff(el) { const b = staffById(el.dataset.id); if (b) payModal(b); },
   async toggleIn(el) {
-    const b = staffById(el.dataset.id), d = S.schedDate || today(); if (!b) return;
+    const b = staffById(el.dataset.id), d = S.schedDate || today(); if (!b || guardLock(d, 'who was in')) return;
     const id = `${d}_${b.id}`, on = el.getAttribute('aria-pressed') === 'true', def = (b.days || []).includes(parseYmd(d).getDay());
     const ok = !on === def ? await del('attendance', id) : await put('attendance', id, { date: d, barberId: b.id, present: !on, at: Date.now() });
     if (ok) { logAct('staff', `Marked ${b.name} ${!on ? 'in' : 'absent'} on ${fmtDate(d)}`); toast(`${b.name}: ${!on ? 'in' : 'absent'} on ${fmtDate(d)}`); }

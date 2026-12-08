@@ -1,4 +1,5 @@
 // Dashboard · Time clock, My day / My pay, closing the day, owner PIN and sign-in settings.
+import { guardLock } from './payroll.js';
 import { ACCESS, CLOCK_START, esc, fmtTime, lateFine, lateRateOf, pad, shiftStartOf, startMs, sum } from '../shared.js';
 import { call, db, demo, login } from '../fb.js';
 import { qrSvg } from '../qr.js';
@@ -206,8 +207,8 @@ Object.assign(ACT, {
   printClock() { printClockPoster(); },
   async newClockKey(el) { if (!armed(el)) return; S.clockKey = newToken(); if (await put('private', 'clock', { key: S.clockKey, at: Date.now() })) { logAct('clock', 'Made a new time clock QR code (the old one stopped working)'); toast('New code made. Print the new poster.'); clockModal(); } },
   newTime() { timeModal(null); },
-  editTime(el) { const t = S.timeclock.find(x => x.id === el.dataset.id); if (t) timeModal(t); },
-  async delTime(el) { if (!armed(el)) return; const t = S.timeclock.find(x => x.id === el.dataset.id); if (t && await del('timeclock', t.id)) { logAct('clock', `Deleted ${staffName(t.staffId)}'s time record for ${fmtDate(t.date)}`); closeModal(); toast('Time record deleted'); } },
+  editTime(el) { const t = S.timeclock.find(x => x.id === el.dataset.id); if (t && !guardLock(t.date, 'its time records')) timeModal(t); },
+  async delTime(el) { const t0 = S.timeclock.find(x => x.id === el.dataset.id); if (t0 && guardLock(t0.date, 'its time records')) return; if (!armed(el)) return; const t = S.timeclock.find(x => x.id === el.dataset.id); if (t && await del('timeclock', t.id)) { logAct('clock', `Deleted ${staffName(t.staffId)}'s time record for ${fmtDate(t.date)}`); closeModal(); toast('Time record deleted'); } },
   useLocation() {
     if (!navigator.geolocation) { toast('This phone can’t share its location.', 'bad'); return; }
     navigator.geolocation.getCurrentPosition(p => { const a = $('#ck-lat'), b = $('#ck-lng'); if (a && b) { a.value = p.coords.latitude.toFixed(6); b.value = p.coords.longitude.toFixed(6); toast('Location filled in. Tap Save.'); } }, () => toast('Couldn’t get the location. Allow location for this site.', 'bad'), { enableHighAccuracy: true, timeout: 10000 });
@@ -254,6 +255,7 @@ Object.assign(FORM, {
     const staffId = t ? t.staffId : String(fd.get('staffId') || ''), date = t ? t.date : String(fd.get('date') || ''), b = staffById(staffId);
     const inHM = String(fd.get('inHM') || ''), outHM = String(fd.get('outHM') || ''), waived = fd.has('waived'), note = String(fd.get('note') || '').trim();
     if (!b || !date || !inHM) return modalErr(f, 'Pick the person, the date and the time in.');
+    if (guardLock(date, 'its time records')) return;
     if (outHM && outHM <= inHM) return modalErr(f, 'Time out has to be after time in.');
     if (!t && S.timeclock.some(x => x.id === `${date}_${staffId}`)) return modalErr(f, `${b.name} already has a time record that day. Edit that one.`);
     const start = (t && t.start) || shiftStartOf(b, pol(), date), rate = t && t.rate != null ? t.rate : lateRateOf(b), L = lateFine(inHM, start, rate);

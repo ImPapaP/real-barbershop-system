@@ -45,6 +45,7 @@ function seed() {
   const LOGINS = { alex: ['demo', 'owner'], airyl: ['u_airyl', 'desk'], lyndon: ['u_lyndon', 'staff'], vince: ['u_vince', 'staff'] };
   Object.entries(LOGINS).forEach(([id, [uid, role]]) => m.set('admins/' + uid, { role, staffId: id, name: STARTER_STAFF.find(b => b.id === id).name, email: `${id}@demo.realbarbers` }));
   STARTER_STAFF.forEach(({ id, ...b }) => { const L = LOGINS[id], a = L ? { login: { uid: L[0], email: `${id}@demo.realbarbers`, role: L[1] } } : {}; m.set('staff/' + id, { ...b, since: day(-65), ...a }); });
+  ['alex', 'airyl', 'lyndon', 'mac'].forEach(id => { const b = m.get('staff/' + id); if (b) m.set('staff/' + id, { ...b, gov: true, ...(id === 'mac' ? { govBasis: 15000 } : {}) }); }); // sample: SSS, PhilHealth, Pag-IBIG
   m.set('private/pin', { pin: '1234' }); // demo only: the real PIN is stored hashed by the server
   m.set('private/clock', { key: 'demo-clock' });
   // a few sample activity-log entries (the real log fills itself as people use the dashboard)
@@ -451,6 +452,13 @@ const FUNCS = {
     if (cur.out) fail('failed-precondition', `You already timed out at ${cur.outHM}. Ask the owner if this is wrong.`);
     if (now - cur.in < 2 * 60e3) fail('failed-precondition', `You timed in at ${cur.inHM}. Scan again when you leave.`);
     const rec = { ...cur, out: now, outHM: time }; store.set(k, rec); actLog(u, 'clock', `${b.name} timed out at ${time}`); changed(); return { action: 'out', name: b.name, rec };
+  },
+  emailPayslip(d, u) {
+    const me = adminDoc(u); if (!me || !isBossNow(u)) fail('permission-denied', 'Only the owner can send payslips.');
+    const p = store.get(`payslips/${d.cutoff}_${d.staffId}`); if (!p) fail('failed-precondition', 'Mark the payslip paid first.');
+    const b = store.get('staff/' + d.staffId) || {}, to = b.slipEmail || (b.login && b.login.email) || d.email || '';
+    if (!to) fail('failed-precondition', 'Add their email in Staff → Edit first.');
+    store.set(`payslips/${d.cutoff}_${d.staffId}`, { ...p, emailedAt: Date.now(), emailedTo: to }); actLog(u, 'money', `Emailed ${b.name || ''}'s payslip (${d.cutoff}) to ${to}`); changed(); return { ok: true, demo: true, to };
   },
   sendPurchaseOrder(d, u) {
     const me = adminDoc(u); if (!me || !isBossNow(u)) fail('permission-denied', 'Only the owner can send orders.');

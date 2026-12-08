@@ -1,4 +1,5 @@
 // Dashboard · Form submissions (data-form).
+import { guardLock } from './payroll.js';
 import { DAYS_LONG, STARTER, cleanCode, defaultFaq, fmtTime, isServiceStaff, lateFine, lateRateOf, phoneKey, publicBarber, startMs, sum, toMin } from '../shared.js';
 import { FORM, S } from './state.js';
 import { call } from '../fb.js';
@@ -108,6 +109,7 @@ Object.assign(FORM, {
   async expense(f) {
     const fd = new FormData(f), amt = num(fd.get('amount'));
     if (amt <= 0) return modalErr(f, 'Enter an amount above zero.');
+    if (guardLock(String(fd.get('date')), 'its expenses')) return;
     const kind = ['opex', 'capex'].includes(String(fd.get('kind'))) ? String(fd.get('kind')) : '';
     const data = { date: String(fd.get('date')), cat: String(fd.get('cat')), desc: String(fd.get('desc') || '').trim(), amount: round2(amt), method: String(fd.get('method')), kind };
     const ok = f.dataset.id ? await patch('expenses', f.dataset.id, data) : await put('expenses', newId(), { ...data, createdAt: Date.now() });
@@ -115,6 +117,7 @@ Object.assign(FORM, {
   },
   async leave(f) {
     const fd = new FormData(f), from = String(fd.get('from') || ''), to = String(fd.get('to') || from), staffId = String(fd.get('staffId') || '');
+    if (guardLock(from, 'its leave') || guardLock(to, 'its leave')) return;
     if (!staffId || !from) return modalErr(f, 'Pick the staff member and the first day.');
     if (to < from) return modalErr(f, '“To” is before “From”.');
     const data = { staffId, from, to, paid: fd.get('paid') === '1', note: String(fd.get('note') || '').trim(), at: Date.now() };
@@ -129,7 +132,7 @@ Object.assign(FORM, {
     const groups = svcRole ? fd.getAll('groups') : []; if (svcRole && !groups.length) return modalErr(f, 'Pick which services they take bookings for.');
     const shifts = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) if (fd.has('in-' + d)) { const a = String(fd.get('start-' + d) || ''), b = String(fd.get('end-' + d) || ''); if (!a || !b || toMin(b) <= toMin(a)) return modalErr(f, `${DAYS_LONG[d]}: the shift must end after it starts.`); shifts[d] = [a, b]; }
     const productFee = svcRole && fd.has('pf') ? { threshold: Math.max(0, num(fd.get('pfThreshold'))), low: Math.max(0, num(fd.get('pfLow'))), high: Math.max(0, num(fd.get('pfHigh'))) } : null;
-    const data = { name, title: String(fd.get('title') || '').trim(), phone: String(fd.get('phone') || '').trim(), specialty: String(fd.get('specialty') || '').trim(), bio: String(fd.get('bio') || '').trim().slice(0, 300), role, rate, productFee, noDeposit: svcRole && fd.has('noDeposit'), dailyPay: Math.max(0, Number(fd.get('dailyPay')) || 0), payType: ['quota', 'monthly'].includes(fd.get('payType')) ? fd.get('payType') : 'daily', monthlyPay: Math.max(0, Number(fd.get('monthlyPay')) || 0), groups, tiers: svcRole ? fd.getAll('tiers') : [], chair: fd.get('chair') ? +fd.get('chair') : '', shifts, days: Object.keys(shifts).map(Number).sort(), lateFine: String(fd.get('lateFine') ?? '').trim() === '' ? null : Math.max(0, num(fd.get('lateFine'))), shiftStart: '' };
+    const data = { name, title: String(fd.get('title') || '').trim(), phone: String(fd.get('phone') || '').trim(), specialty: String(fd.get('specialty') || '').trim(), bio: String(fd.get('bio') || '').trim().slice(0, 300), role, rate, productFee, noDeposit: svcRole && fd.has('noDeposit'), dailyPay: Math.max(0, Number(fd.get('dailyPay')) || 0), payType: ['quota', 'monthly'].includes(fd.get('payType')) ? fd.get('payType') : 'daily', monthlyPay: Math.max(0, Number(fd.get('monthlyPay')) || 0), groups, tiers: svcRole ? fd.getAll('tiers') : [], chair: fd.get('chair') ? +fd.get('chair') : '', shifts, gov: fd.has('gov'), govBasis: Math.max(0, Number(fd.get('govBasis')) || 0), slipEmail: String(fd.get('slipEmail') || '').trim(), days: Object.keys(shifts).map(Number).sort(), lateFine: String(fd.get('lateFine') ?? '').trim() === '' ? null : Math.max(0, num(fd.get('lateFine'))), shiftStart: '' };
     const id = f.dataset.id, old = id ? staffById(id) : null;
     const ok = id ? await patch('staff', id, { ...data, active: fd.has('active') }) : await put('staff', newId(), { ...data, active: true, since: today() });
     if (ok) {

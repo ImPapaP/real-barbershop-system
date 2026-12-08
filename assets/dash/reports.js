@@ -2,12 +2,14 @@
 import { DAYS, DAYS_LONG, esc, fmtTime, pad, phoneKey, sum } from '../shared.js';
 import { buildXlsx } from '../xlsx.js';
 import { ACT, CHG, FORM, S, TAB_VIEWS } from './state.js';
-import { $, addDays, armed, av, barChart, chip, cur, daysIn, del, field, fmtDate, hbars, icon, inR, info, kpi, leaveOn, money, netOf, newId, num, pageHead, parseYmd, patch, periodRange, put, rangeLabel, render, round2, serviceStaff, services, shortDate, staffAll, staffById, staffName, toast, today, ymd } from './core.js';
+import { pol, $, addDays, armed, av, barChart, chip, cur, daysIn, del, field, fmtDate, hbars, icon, inR, info, kpi, leaveOn, money, netOf, newId, num, pageHead, parseYmd, patch, periodRange, put, rangeLabel, render, round2, serviceStaff, services, shortDate, staffAll, staffById, staffName, toast, today, ymd } from './core.js';
 import { periodBar, saveBlob } from './money.js';
 import { stars } from './setup.js';
 import { MODAL, closeModal, modalErr, openModal } from './modals.js';
 import { logAct, meName } from './access.js';
-import { advanceModal, cutoffLabel, cutoffOf, cutoffShift, nodeToPng, payslip, printNode, slipFor, slipModal, vPayroll } from './payroll.js';
+import { advanceModal, cutoffLabel, cutoffOf, cutoffShift, govEE, lockOf, nodeToPng, payslip, printNode, slipFor, slipModal, vPayroll } from './payroll.js';
+import { call } from '../fb.js';
+import { saveInfo } from './forms.js';
 import { FEATURES, MIN_NOSHOWS, MIN_ROWS, featuresOf, fitNoShow, predict, reasons, scoreForecasts, startOf } from './ml.js';
 import { evalPanel } from './survey.js';
 
@@ -259,17 +261,19 @@ Object.assign(ACT, {
     const rec = { ...s, draft: false, paidOn: today(), paidAt: Date.now(), paidBy: meName(), method: 'Cash' }; delete rec.id;
     if (await put('payslips', `${c}_${b.id}`, rec)) {
       await put('payouts', `ps_${c}_${b.id}`, { barberId: b.id, amount: rec.net, date: today(), note: `Payslip ${cutoffLabel(c)}`, payslip: `${c}_${b.id}`, createdAt: Date.now() });
-      logAct('money', `Paid ${b.name}'s payslip for ${cutoffLabel(c)}: ${money(rec.net, 1)} net${rec.fines ? `, −${money(rec.fines)} late` : ''}${(rec.adv || []).length ? `, −${money(sum(rec.adv, x => x.amount))} cash advance` : ''}`);
+      logAct('money', `Paid ${b.name}'s payslip for ${cutoffLabel(c)}: ${money(rec.net, 1)} net${rec.fines ? `, −${money(rec.fines)} late` : ''}${(rec.adv || []).length ? `, −${money(sum(rec.adv, x => x.amount))} cash advance` : ''}${govEE(rec) ? `, −${money(govEE(rec))} SSS/PhilHealth/Pag-IBIG` : ''}`);
       if (MODAL.cur) closeModal(); toast(`${b.name}: payslip marked paid`);
+      if (pol().emailSlips && slipTo(b)) emailSlip(b, c, true);
     }
   },
   async payAll(el) {
     if (!armed(el)) return; const c = S.cutoff; let n = 0;
     for (const b of staffAll().filter(x => x.active !== false)) { const s = payslip(b, c); if (!s.draft) continue; const rec = { ...s, draft: false, paidOn: today(), paidAt: Date.now(), paidBy: meName(), method: 'Cash' }; delete rec.id;
-      if (await put('payslips', `${c}_${b.id}`, rec)) { await put('payouts', `ps_${c}_${b.id}`, { barberId: b.id, amount: rec.net, date: today(), note: `Payslip ${cutoffLabel(c)}`, payslip: `${c}_${b.id}`, createdAt: Date.now() }); n++; } }
+      if (await put('payslips', `${c}_${b.id}`, rec)) { await put('payouts', `ps_${c}_${b.id}`, { barberId: b.id, amount: rec.net, date: today(), note: `Payslip ${cutoffLabel(c)}`, payslip: `${c}_${b.id}`, createdAt: Date.now() }); n++; if (pol().emailSlips && slipTo(b)) emailSlip(b, c, true); } }
     logAct('money', `Marked ${n} payslips paid for ${cutoffLabel(c)}`); toast(`${n} payslip${n === 1 ? '' : 's'} marked paid`);
   },
   async unpaySlip(el) {
+    if (lockOf(S.cutoff)) { toast('This payroll is locked. Unlock it first.', 'bad'); return; }
     if (!armed(el)) return; const b = staffById(el.dataset.id), c = S.cutoff, id = `${c}_${b.id}`;
     if (await del('payslips', id)) { await del('payouts', `ps_${id}`); logAct('money', `Undid ${b.name}'s paid payslip for ${cutoffLabel(c)}`); toast('Payslip back to not paid'); }
   },
@@ -281,6 +285,25 @@ Object.assign(ACT, {
     saveBlob(buildXlsx([{ name: 'Payroll', cols: [18, 7, 11, 11, 12, 9, 10, 10, 11, 11, 11, 11, 14], rows, freeze: 'A2' }]), `payroll-${c}.xlsx`);
   },
   newAdvance() { advanceModal(); },
+  async payLock(el) { const c = S.cutoff; if (await put('paylocks', c, { at: Date.now(), by: meName() })) { logAct('money', `Locked payroll for ${cutoffLabel(c)}`); toast(`Payroll for ${cutoffLabel(c)} locked`); } },
+  async payUnlock(el) { if (!armed(el)) return; const c = S.cutoff; if (await del('paylocks', c)) { logAct('money', `Unlocked payroll for ${cutoffLabel(c)}`); toast('Payroll unlocked. Lock it again when you’re done.'); } },
+  slipEmail(el) { const b = staffById(el.dataset.id); if (b) emailSlip(b, el.dataset.c || S.cutoff); },
+  async slipEmailAll(el) {
+    const c = S.cutoff, list = staffAll().filter(b => slipFor(c, b.id)), to = list.filter(slipTo), skip = list.length - to.length; if (!to.length) { toast('No one with a paid payslip has an email. Add it in Staff → Edit.', 'bad'); return; }
+    el.disabled = true; let n = 0; for (const b of to) if (await emailSlip(b, c, true)) n++; el.disabled = false;
+    toast(`${n} payslip${n === 1 ? '' : 's'} emailed${skip ? ` · ${skip} without an email` : ''}`);
+  },
+  govExport(el) {
+    const ym = el.dataset.m, rows = [['Name', 'Monthly pay', 'SSS MSC', 'SSS employee', 'SSS employer + EC', 'PhilHealth employee', 'PhilHealth employer', 'Pag-IBIG employee', 'Pag-IBIG employer', 'Total']];
+    staffAll().filter(b => b.gov).forEach(b => { const a = payslip(b, `${ym}-1`).gov || {}, z = payslip(b, `${ym}-2`).gov || {}, g = k => round2((a[k] || 0) + (z[k] || 0)); rows.push([b.name, z.monthPay || a.monthPay || 0, z.msc || a.msc || 0, g('sss'), g('erSss'), g('ph'), g('erPh'), g('hdmf'), g('erHdmf'), round2(['sss', 'erSss', 'ph', 'erPh', 'hdmf', 'erHdmf'].reduce((t, k) => t + g(k), 0))]); });
+    saveBlob(buildXlsx([{ name: 'Contributions', cols: [18, 12, 10, 12, 14, 14, 14, 13, 13, 12], rows, freeze: 'A2' }]), `contributions-${ym}.xlsx`);
+  },
+  async govExpense(el) {
+    const ym = el.dataset.m; if (S.expenses.some(e => e.govMonth === ym)) return;
+    const er = round2(staffAll().filter(b => b.gov).reduce((t, b) => t + ((payslip(b, `${ym}-1`).gov || {}).er || 0) + ((payslip(b, `${ym}-2`).gov || {}).er || 0), 0));
+    if (!(er > 0)) { toast('Nothing to record for this month yet.'); return; }
+    if (await put('expenses', newId(), { date: today(), cat: 'Government contributions', kind: 'opex', desc: `Shop’s share of SSS, PhilHealth and Pag-IBIG for ${cutoffLabel(`${ym}-1`).replace(/ \d+–\d+,/, '')}`, amount: er, method: 'Bank transfer', govMonth: ym, createdAt: Date.now() })) { logAct('money', `Recorded the shop’s ${money(er)} share of government contributions for ${ym}`); toast(`${money(er)} recorded as an expense`); }
+  },
   async delAdvance(el) { if (!armed(el)) return; const a = S.advances.find(x => x.id === el.dataset.id); if (a && await del('advances', a.id)) { logAct('money', `Deleted ${staffName(a.staffId)}'s ${money(a.amount)} cash advance`); toast('Cash advance deleted'); } },
   confirmText(el) { const a = S.appointments.find(x => x.id === el.dataset.id); if (a) confirmModal(a); },
   async cfCopy() { const t = $('#cf-msg'); try { await navigator.clipboard.writeText(t.value); toast('Message copied'); } catch (_) { t.select(); } },
@@ -289,7 +312,19 @@ Object.assign(ACT, {
   repCsv(el) { const rows = REP[el.dataset.k]; if (!rows) return; const csv = rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n'); saveBlob(new Blob(['﻿' + csv], { type: 'text/csv' }), `${el.dataset.k}-${periodRange(S.period).join('_')}.csv`); },
   async repImg(el) { const p = el.closest('.rep'); if (!p) return; el.disabled = true; p.classList.add('snap'); try { await nodeToPng(p, `${el.dataset.k}-${today()}.png`); } catch (e) { toast(e.message || 'Couldn’t make the image.', 'bad'); } p.classList.remove('snap'); el.disabled = false; }
 });
-Object.assign(CHG, { cutPick(el) { S.cutoff = el.value; render(); } });
+Object.assign(CHG, {
+  cutPick(el) { S.cutoff = el.value; render(); },
+  async slipAuto(el) { if (await saveInfo({ policy: { ...(info().policy || {}), emailSlips: el.checked } })) toast(el.checked ? 'Payslips will be emailed when marked paid' : 'Payslips won’t be emailed automatically'); },
+  async govTiming(el) { if (await saveInfo({ policy: { ...(info().policy || {}), govTiming: el.value === 'end' ? 'end' : 'split' } })) toast('Saved. Unpaid payslips use the new setting.'); },
+});
+// who gets a payslip by email: the email set in Staff → Edit, or their dashboard sign-in
+const slipTo = b => String(b.slipEmail || (b.login && b.login.email) || '').trim();
+async function emailSlip(b, c, quiet) {
+  const to = slipTo(b); if (!to) { toast(`Add ${b.name}’s email in Staff → Edit first.`, 'bad'); return false; }
+  if (!slipFor(c, b.id)) { toast('Mark the payslip paid first.', 'bad'); return false; }
+  try { const r = await call('emailPayslip', { cutoff: c, staffId: b.id, email: to }); if (!quiet) toast(r && r.demo ? `Demo: the payslip would be emailed to ${to}` : `Payslip emailed to ${to}`); return true; }
+  catch (e) { toast(e.message || 'Couldn’t email the payslip.', 'bad'); return false; }
+}
 Object.assign(FORM, {
   async advance(f) {
     const fd = new FormData(f), staffId = String(fd.get('staffId') || ''), amt = num(fd.get('amount'));

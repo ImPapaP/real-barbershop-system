@@ -1,11 +1,11 @@
 // Dashboard · Payroll, payslips and cash advances.
 import { MONTHS, esc, pad, sum } from '../shared.js';
 import { S } from './state.js';
-import { $, activeStaff, av, chip, cur, daysIn, field, fmtDate, icon, info, kpi, leaveOn, money, opt, pageHead, payFor, payRule, payType, roleName, round2, services, shortDate, staffAll, staffName, toast, today } from './core.js';
+import { pol, $, activeStaff, av, chip, cur, daysIn, field, fmtDate, icon, info, kpi, leaveOn, money, opt, pageHead, payFor, payRule, payType, roleName, round2, services, shortDate, staffAll, staffName, toast, today } from './core.js';
 import { saveBlob } from './money.js';
 import { mFoot, openModal } from './modals.js';
 import { myRole } from './access.js';
-import { cutoffOf, cutoffRange, cutoffShift, cutoffIdx, slipNet } from './calc.js';
+import { cutoffOf, cutoffRange, cutoffShift, cutoffIdx, slipNet, govSlip } from './calc.js';
 export { cutoffOf, cutoffRange, cutoffShift, cutoffIdx };
 
 // ================= PAYROLL, PAYSLIPS, CASH ADVANCES =================
@@ -27,36 +27,70 @@ export function advanceDue(staffId, c) {
 }
 export function leaveCount(b, r) { const ds = daysIn(r); let paid = 0, unpaid = 0; ds.forEach(d => { const lv = leaveOn(b, d); if (lv) lv.paid ? paid++ : unpaid++; }); return { paid, unpaid }; }
 // the payslip: a saved one, or worked out now
+// SSS, PhilHealth and Pag-IBIG for one payslip (staff with "Deduct government contributions" on). The month's pay is
+// the fixed amount set in Staff → Edit, or what they really earned (base + commission + kept down payments, no tips).
+export function govOf(b, c, P) {
+  if (!b.gov) return null;
+  const half = +c.slice(8), basis = Number(b.govBasis) || 0, thisPay = round2((P.base || 0) + (P.comm || 0) + (P.dep || 0)), timing = pol().govTiming === 'end' ? 'end' : 'split';
+  if (half === 1) return govSlip({ timing, half, monthPay: basis || round2(thisPay * 2) });
+  const c1 = cutoffShift(c, -1), s1 = slipFor(c1, b.id) || payslip(b, c1);
+  const firstPay = s1 ? round2((s1.base || 0) + (s1.comm || 0) + (s1.dep || 0)) : 0;
+  return govSlip({ timing, half, monthPay: basis || round2(firstPay + thisPay), before: s1 && s1.gov });
+}
+export const govEE = s => (s.gov && s.gov.ee) || 0;
+// Payroll lock: once a cutoff is locked, its payslips and the records behind them (sales, time clock, leave, expenses) can't change
+export const lockOf = c => (S.paylocks || []).find(l => l.id === c);
+export const lockedOn = d => !!d && (S.paylocks || []).some(l => { const r = cutoffRange(l.id); return d >= r[0] && d <= r[1]; });
+export function guardLock(d, what = 'this') { if (!lockedOn(d)) return false; toast(`Payroll for ${cutoffLabel(cutoffOf(d))} is locked, so ${what} can’t change. The owner can unlock it in Payroll.`, 'bad'); return true; }
 export function payslip(b, c) {
   const saved = slipFor(c, b.id); if (saved) return saved;
-  const r = cutoffRange(c), P = payFor(b, r), lv = leaveCount(b, r), adv = advanceDue(b.id, c);
-  const { gross, net } = slipNet({ base: P.base, comm: P.comm, dep: P.dep, tips: P.tips, fines: P.fines || 0, adv });
+  const r = cutoffRange(c), P = payFor(b, r), lv = leaveCount(b, r), adv = advanceDue(b.id, c), gov = govOf(b, c, P);
+  const { gross, net } = slipNet({ base: P.base, comm: P.comm, dep: P.dep, tips: P.tips, fines: P.fines || 0, adv, gov: gov ? gov.ee : 0 });
   return { id: `${c}_${b.id}`, cutoff: c, staffId: b.id, name: b.name, title: b.title || roleName(b), payType: P.t, rule: payRule(b), from: r[0], to: r[1],
     days: P.days, daily: P.daily, base: P.base, topUps: P.topUps || 0, svc: round2(P.svc), rate: Number(b.rate) || 0, comm: P.comm, dep: P.dep, tips: round2(P.tips), clients: P.x.length,
     paidLeave: lv.paid, unpaidLeave: lv.unpaid, lates: P.lates || 0, fines: P.fines || 0, adv: adv.map(x => ({ id: x.id, amount: x.amount, note: x.a.note || '', left: round2(x.left - x.amount) })),
-    gross, net, draft: true };
+    ...(gov ? { gov } : {}), gross, net, draft: true };
 }
 export function vPayroll() {
   const c = S.cutoff || (S.cutoff = cutoffShift(cutoffOf(today()), -1)); // default: the last cutoff that has ended
   const list = staffAll().filter(b => b.active !== false || slipFor(c, b.id)).sort((a, b) => (a.chair || 99) - (b.chair || 99));
   const slips = list.map(b => [b, payslip(b, c)]), r = cutoffRange(c), ended = r[1] < today();
   const tot = k => round2(sum(slips, ([, s]) => s[k] || 0)), paidN = slips.filter(([, s]) => !s.draft).length;
+  const govN = slips.filter(([, s]) => s.gov).length, govT = round2(sum(slips, ([, s]) => govEE(s))), govEr = round2(sum(slips, ([, s]) => (s.gov && s.gov.er) || 0)), locked = !!lockOf(c);
   const opts = Array.from({ length: 12 }, (_, i) => cutoffShift(cutoffOf(today()), -i));
   return `${pageHead(cutoffLabel(c), 'Payroll', `<div class="row"><button class="btn" data-act="cutPrev" aria-label="Earlier cutoff">‹</button><select id="pr-cut" data-change="cutPick" aria-label="Cutoff" style="width:auto">${opts.map(o => opt(o, cutoffLabel(o), o === c)).join('')}${opts.includes(c) ? '' : opt(c, cutoffLabel(c), true)}</select><button class="btn" data-act="cutNext" aria-label="Later cutoff" ${c >= cutoffOf(today()) ? 'disabled' : ''}>›</button></div>`)}
   ${ended ? '' : `<div class="banner">${icon('cal')} This cutoff isn’t over yet (ends ${fmtDate(r[1])}). The numbers keep changing until then.</div>`}
-  <div class="kpis"><div class="kpi"><span class="k">Gross pay</span><span class="v">${money(tot('gross'))}</span></div><div class="kpi"><span class="k">Late deductions</span><span class="v">−${money(tot('fines'))}</span></div><div class="kpi"><span class="k">Cash advances taken back</span><span class="v">−${money(round2(sum(slips, ([, s]) => sum(s.adv || [], x => x.amount))))}</span></div><div class="kpi"><span class="k">Net to pay</span><span class="v">${money(tot('net'))}</span><span class="d">${paidN} of ${slips.length} paid</span></div></div>
-  <section class="panel"><div class="panel-h"><h2>Payslips</h2><div class="row">${paidN < slips.length && ended ? `<button class="btn btn-sm btn-primary" data-act="payAll">Mark all paid</button>` : ''}<button class="btn btn-sm" data-act="exportPayroll">Export Excel</button></div></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th class="r">Days</th><th class="r">Base pay</th><th class="r">Commission</th><th class="r">Tips</th><th class="r">Leave</th><th class="r">Late</th><th class="r">Vale</th><th class="r">Net pay</th><th>Status</th><th></th></tr></thead><tbody>
+  ${lockOf(c) ? `<div class="banner lock-banner">${icon('lock')}<span><b>Locked</b> ${fmtDate(new Date(lockOf(c).at).toISOString().slice(0, 10))}${lockOf(c).by ? ' by ' + esc(lockOf(c).by) : ''}. Payslips, sales, time records, leave and expenses from ${esc(cutoffLabel(c))} can’t be changed.</span><button class="btn btn-sm" data-act="payUnlock">Unlock</button></div>`
+    : ended && paidN === slips.length && slips.length ? `<div class="banner"><span><b>Everyone’s paid.</b> Lock this payroll so nobody changes the sales, time records or payslips behind it by mistake.</span><button class="btn btn-sm btn-primary" data-act="payLock">Lock payroll</button></div>` : ''}
+  <div class="kpis"><div class="kpi"><span class="k">Gross pay</span><span class="v">${money(tot('gross'))}</span></div><div class="kpi"><span class="k">Late deductions</span><span class="v">−${money(tot('fines'))}</span></div>${govN ? `<div class="kpi"><span class="k">SSS, PhilHealth, Pag-IBIG</span><span class="v">−${money(govT)}</span><span class="d">+ shop’s share ${money(govEr)}</span></div>` : ''}<div class="kpi"><span class="k">Cash advances taken back</span><span class="v">−${money(round2(sum(slips, ([, s]) => sum(s.adv || [], x => x.amount))))}</span></div><div class="kpi"><span class="k">Net to pay</span><span class="v">${money(tot('net'))}</span><span class="d">${paidN} of ${slips.length} paid</span></div></div>
+  <section class="panel"><div class="panel-h"><h2>Payslips</h2><div class="row">${paidN < slips.length && ended ? `<button class="btn btn-sm btn-primary" data-act="payAll">Mark all paid</button>` : ''}${paidN ? `<button class="btn btn-sm" data-act="slipEmailAll">Email paid payslips</button>` : ''}<button class="btn btn-sm" data-act="exportPayroll">Export Excel</button></div></div>
+    <label class="row small slip-auto"><input type="checkbox" data-change="slipAuto" ${pol().emailSlips ? 'checked' : ''}> Email each payslip to the staff member when it’s marked paid</label>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th class="r">Days</th><th class="r">Base pay</th><th class="r">Commission</th><th class="r">Tips</th><th class="r">Leave</th><th class="r">Late</th><th class="r">Vale</th>${govN ? '<th class="r">Gov’t</th>' : ''}<th class="r">Net pay</th><th>Status</th><th></th></tr></thead><tbody>
     ${slips.map(([b, s]) => { const advT = round2(sum(s.adv || [], x => x.amount));
       return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(b)}<div><b>${esc(b.name)}</b><div class="muted small">${esc(s.title || '')}</div></div></div></td><td class="r">${s.days}</td>
       <td class="r">${money(s.base)}${s.payType === 'quota' && s.topUps ? `<div class="muted small">top-up ${s.topUps} day${s.topUps > 1 ? 's' : ''}</div>` : ''}</td><td class="r">${money(s.comm)}${s.dep ? `<div class="muted small">+ ${money(s.dep)} kept DP</div>` : ''}</td><td class="r">${s.tips ? money(s.tips) : '—'}</td>
       <td class="r small">${s.paidLeave ? `${s.paidLeave} paid` : ''}${s.paidLeave && s.unpaidLeave ? '<br>' : ''}${s.unpaidLeave ? `${s.unpaidLeave} unpaid` : ''}${!s.paidLeave && !s.unpaidLeave ? '—' : ''}</td>
-      <td class="r">${s.fines ? `−${money(s.fines)}` : '—'}</td><td class="r">${advT ? `−${money(advT)}` : '—'}</td><td class="r"><b>${money(s.net)}</b></td>
+      <td class="r">${s.fines ? `−${money(s.fines)}` : '—'}</td><td class="r">${advT ? `−${money(advT)}` : '—'}</td>${govN ? `<td class="r">${s.gov ? `−${money(s.gov.ee)}` : '—'}</td>` : ''}<td class="r"><b>${money(s.net)}</b></td>
       <td>${s.draft ? chip({ kind: ended ? 'warn' : 'mute', icon: ended ? '!' : '…', label: ended ? 'Not paid' : 'Running' }) : chip({ kind: 'good', icon: '✓', label: `Paid ${shortDate(s.paidOn)}` })}</td>
-      <td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="viewSlip" data-id="${esc(b.id)}">Payslip</button>${s.draft ? (ended ? `<button class="btn btn-sm btn-primary" data-act="paySlip" data-id="${esc(b.id)}">Mark paid</button>` : '') : `<button class="btn btn-sm btn-ghost" data-act="unpaySlip" data-id="${esc(b.id)}">Undo</button>`}</div></td></tr>`; }).join('')}
+      <td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="viewSlip" data-id="${esc(b.id)}">Payslip</button>${s.draft ? (ended ? `<button class="btn btn-sm btn-primary" data-act="paySlip" data-id="${esc(b.id)}">Mark paid</button>` : '') : locked ? '' : `<button class="btn btn-sm btn-ghost" data-act="unpaySlip" data-id="${esc(b.id)}">Undo</button>`}</div></td></tr>`; }).join('')}
     </tbody></table></div>
-    <p class="muted small" style="margin-top:10px">Net pay = base pay + commission + their half of kept down payments + tips − late deductions − cash advance taken back. Marking a payslip paid saves it (it won’t change after that), records the payout, and the staff member sees it in My pay.</p></section>
+    <p class="muted small" style="margin-top:10px">Net pay = base pay + commission + their half of kept down payments + tips − late deductions − cash advance taken back${govN ? ' − SSS, PhilHealth and Pag-IBIG' : ''}. Marking a payslip paid saves it (it won’t change after that), records the payout, and the staff member sees it in My pay.</p></section>
+  ${govPanel(c)}
   ${advancesPanel()}`;
+}
+// Contributions to remit for the month of this cutoff: both payslips of the month (paid or not yet)
+export function govPanel(c) {
+  const ym = c.slice(0, 7), c1 = `${ym}-1`, c2 = `${ym}-2`, list = staffAll().filter(b => b.gov && (b.active !== false || slipFor(c1, b.id) || slipFor(c2, b.id)));
+  if (!list.length) return `<section class="panel"><div class="panel-h"><h2>Government contributions</h2></div><p class="empty">No one has SSS, PhilHealth and Pag-IBIG deductions yet. Turn them on per person in Staff → Edit → Government contributions.</p></section>`;
+  const rows = list.map(b => { const a = payslip(b, c1).gov || {}, z = payslip(b, c2).gov || {}, g = k => round2((a[k] || 0) + (z[k] || 0)); return { b, pay: z.monthPay || a.monthPay || 0, msc: z.msc || a.msc || 0, sss: g('sss'), erSss: g('erSss'), ph: g('ph'), erPh: g('erPh'), hdmf: g('hdmf'), erHdmf: g('erHdmf') }; });
+  const T = k => round2(sum(rows, x => x[k])), total = round2(T('sss') + T('erSss') + T('ph') + T('erPh') + T('hdmf') + T('erHdmf')), er = round2(T('erSss') + T('erPh') + T('erHdmf'));
+  const monthName = `${MONTHS[+ym.slice(5) - 1]} ${ym.slice(0, 4)}`, recorded = S.expenses.find(e => e.govMonth === ym);
+  return `<section class="panel"><div class="panel-h"><h2>Contributions to remit · ${esc(monthName)}</h2><div class="row"><button class="btn btn-sm" data-act="govExport" data-m="${ym}">Export Excel</button>${recorded ? chip({ kind: 'good', icon: '✓', label: 'Shop’s share recorded' }) : `<button class="btn btn-sm btn-primary" data-act="govExpense" data-m="${ym}">Record the shop’s share as an expense</button>`}</div></div>
+    <div class="tbl-wrap"><table class="tbl gov-tbl"><thead><tr><th>Name</th><th class="r">Monthly pay</th><th class="r">SSS MSC</th><th class="r">SSS employee</th><th class="r">SSS shop + EC</th><th class="r">PhilHealth employee</th><th class="r">PhilHealth shop</th><th class="r">Pag-IBIG employee</th><th class="r">Pag-IBIG shop</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td><b>${esc(x.b.name)}</b>${x.b.govBasis ? '<div class="muted small">fixed amount</div>' : ''}</td><td class="r">${money(x.pay)}</td><td class="r">${money(x.msc)}</td><td class="r">${money(x.sss)}</td><td class="r">${money(x.erSss)}</td><td class="r">${money(x.ph)}</td><td class="r">${money(x.erPh)}</td><td class="r">${money(x.hdmf)}</td><td class="r">${money(x.erHdmf)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td><b>Total</b></td><td></td><td></td><td class="r"><b>${money(T('sss'))}</b></td><td class="r"><b>${money(T('erSss'))}</b></td><td class="r"><b>${money(T('ph'))}</b></td><td class="r"><b>${money(T('erPh'))}</b></td><td class="r"><b>${money(T('hdmf'))}</b></td><td class="r"><b>${money(T('erHdmf'))}</b></td></tr></tfoot></table></div>
+    <p class="muted small" style="margin-top:10px">To remit for ${esc(monthName)}: <b>${money(total)}</b> (SSS ${money(round2(T('sss') + T('erSss')))}, PhilHealth ${money(round2(T('ph') + T('erPh')))}, Pag-IBIG ${money(round2(T('hdmf') + T('erHdmf')))}). The employee part is already taken from their payslips; the shop’s part (${money(er)}) is the extra cost. 2025 rates: SSS 15% of the salary credit (₱5,000–₱35,000), PhilHealth 5% (₱10,000–₱100,000), Pag-IBIG 2% up to ₱10,000. Check each agency’s latest table before paying.</p>
+    <label class="row small"><span>Deduct</span><select data-change="govTiming" aria-label="When contributions are deducted" style="width:auto"><option value="split" ${pol().govTiming !== 'end' ? 'selected' : ''}>half on each payslip</option><option value="end" ${pol().govTiming === 'end' ? 'selected' : ''}>all on the 16th–end payslip</option></select></label></section>`;
 }
 export function advancesPanel() {
   const list = [...S.advances].sort((a, b) => b.date.localeCompare(a.date));
@@ -87,7 +121,8 @@ export function slipHTML(s) {
     <div class="ps-meta"><div><span>Employee</span><b>${esc(s.name)}</b><small>${esc(s.title || '')}</small></div><div><span>Pay period</span><b>${esc(cutoffLabel(s.cutoff))}</b><small>${s.draft ? 'Not paid yet' : `Paid ${fmtDate(s.paidOn)}${s.method ? ' · ' + esc(s.method) : ''}`}</small></div></div>
     <p class="ps-rule">${esc(s.rule || '')}</p>
     <div class="ps-sec"><h4>Earnings</h4>${row(baseLabel, money(s.base))}${row(`Commission (${s.rate}% of ${money(s.svc)} services · ${s.clients} client${s.clients === 1 ? '' : 's'})`, money(s.comm))}${s.dep ? row('Share of kept down payments', money(s.dep)) : ''}${row('Tips', money(s.tips))}${row('Gross pay', money(s.gross), 'tot')}</div>
-    <div class="ps-sec"><h4>Deductions</h4>${row(`Late (${s.lates || 0} time${s.lates === 1 ? '' : 's'})`, s.fines ? '−' + money(s.fines) : money(0))}${(s.adv || []).length ? s.adv.map(x => row(`Cash advance${x.note ? ' · ' + esc(x.note) : ''}${x.left > 0 ? ` (${money(x.left)} left)` : ' (paid off)'}`, '−' + money(x.amount))).join('') : row('Cash advance', money(0))}${row('Total deductions', '−' + money(round2((s.fines || 0) + advT)), 'tot')}</div>
+    <div class="ps-sec"><h4>Deductions</h4>${row(`Late (${s.lates || 0} time${s.lates === 1 ? '' : 's'})`, s.fines ? '−' + money(s.fines) : money(0))}${(s.adv || []).length ? s.adv.map(x => row(`Cash advance${x.note ? ' · ' + esc(x.note) : ''}${x.left > 0 ? ` (${money(x.left)} left)` : ' (paid off)'}`, '−' + money(x.amount))).join('') : row('Cash advance', money(0))}${s.gov ? row('SSS', '−' + money(s.gov.sss)) + row('PhilHealth', '−' + money(s.gov.ph)) + row('Pag-IBIG', '−' + money(s.gov.hdmf)) : ''}${row('Total deductions', '−' + money(round2((s.fines || 0) + advT + govEE(s))), 'tot')}</div>
+    ${s.gov && s.gov.er ? `<p class="ps-rule">The shop also pays its share: SSS ${money(s.gov.erSss)} (with EC), PhilHealth ${money(s.gov.erPh)}, Pag-IBIG ${money(s.gov.erHdmf)}.</p>` : ''}
     <div class="ps-sec ps-att"><h4>Attendance</h4>${row('Days in', s.days)}${row('Paid leave', `${s.paidLeave || 0} day${s.paidLeave === 1 ? '' : 's'}`)}${row('Unpaid leave', `${s.unpaidLeave || 0} day${s.unpaidLeave === 1 ? '' : 's'}`)}</div>
     <div class="ps-net"><span>NET PAY</span><b>${money(s.net)}</b></div>
     <p class="ps-foot">${s.draft ? 'Preview: this payslip can still change until it’s marked paid.' : `Ref ${esc(s.id)} · issued by ${esc(s.paidBy || '')}`}</p></div>`;
@@ -95,7 +130,7 @@ export function slipHTML(s) {
 export function slipModal(b, c) {
   const s = payslip(b, c), mine = myRole() === 'staff';
   openModal(`Payslip · ${b.name}`, `<div class="stack">${slipHTML(s)}
-    <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="slipImg" data-id="${esc(b.id)}" data-c="${esc(c)}">Save as image</button><button type="button" class="btn btn-ghost" data-act="slipPrint" data-id="${esc(b.id)}" data-c="${esc(c)}">Print / PDF</button>${!mine && s.draft && cutoffRange(c)[1] < today() ? `<button type="button" class="btn btn-primary" data-act="paySlip" data-id="${esc(b.id)}">Mark paid</button>` : ''}</div></div>`, true);
+    <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="slipImg" data-id="${esc(b.id)}" data-c="${esc(c)}">Save as image</button><button type="button" class="btn btn-ghost" data-act="slipPrint" data-id="${esc(b.id)}" data-c="${esc(c)}">Print / PDF</button>${!mine && !s.draft ? `<button type="button" class="btn btn-ghost" data-act="slipEmail" data-id="${esc(b.id)}" data-c="${esc(c)}">Email it</button>` : ''}${!mine && s.draft && cutoffRange(c)[1] < today() ? `<button type="button" class="btn btn-primary" data-act="paySlip" data-id="${esc(b.id)}">Mark paid</button>` : ''}</div></div>`, true);
 }
 // Images of a payslip or a report: html-to-image (MIT, bundled in assets/vendor, loaded only when needed)
 export let h2iP = null;
