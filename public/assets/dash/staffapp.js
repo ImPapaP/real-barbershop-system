@@ -79,7 +79,7 @@ export function clockSetupPanel() {
   return `<section class="panel"><div class="panel-h"><h2>Time clock</h2><button class="btn btn-sm" data-act="clockQr">Show QR</button></div>
     <form class="stack" data-form="clockset">
       <div class="fgrid three">${field('Time in by', `<input id="ck-start" name="clockStart" type="time" value="${esc(p.clockStart || CLOCK_START)}">`, 'ck-start')}${field('Shop location (latitude)', `<input id="ck-lat" name="lat" inputmode="decimal" value="${esc(sh.lat ?? '')}" placeholder="optional">`, 'ck-lat')}${field('Longitude', `<input id="ck-lng" name="lng" inputmode="decimal" value="${esc(sh.lng ?? '')}" placeholder="optional">`, 'ck-lng')}</div>
-      <p class="muted small">One minute after this time is late. With the shop’s location set, a time in from more than 300 m away is flagged. <button type="button" class="link-btn" data-act="useLocation">Use this phone’s location</button> (do it inside the shop).</p>
+      <p class="muted small">One minute after this time is late. With the shop’s location set, a time in from more than 300 m away is flagged. <button type="button" class="btn btn-sm btn-ghost" data-act="useLocation">Use this phone’s location</button> (do it inside the shop).</p>
       <div class="modal-f"><button class="btn btn-primary" type="submit">Save</button></div></form></section>`;
 }
 

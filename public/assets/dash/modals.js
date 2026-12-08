@@ -5,7 +5,8 @@ import { db, demo } from '../fb.js';
 import { clockPinForm } from './teamx.js';
 import { isBoss } from './access.js';
 import { APPT, EXP_CATS, METHODS, S, STATUS_CHOICES } from './state.js';
-import { $, activeServices, bdayField, bdayPromoText, bdayWhen, cur, custById, custOf, custStats, field, fmtDate, icon, info, kpi, loyaltyN, loyaltyNow, mark, methodName, money, normPhone, num, opt, paidIn, payExample, payLabel, payRule, payType, pol, services, serviceStaff, shortDate, staffName, today, usualBarber, ymd } from './core.js';
+import { mpane, mtabs } from './pages2.js';
+import { $, chip, svcNames, activeServices, bdayField, bdayPromoText, bdayWhen, cur, custById, custOf, custStats, field, fmtDate, icon, info, kpi, loyaltyN, loyaltyNow, mark, methodName, money, normPhone, num, opt, paidIn, payExample, payLabel, payRule, payType, pol, services, serviceStaff, shortDate, staffName, today, usualBarber, ymd } from './core.js';
 import { owedFor } from './money.js';
 import { cpClose, payFormSync, siteUrl } from './setup.js';
 import { loginFields } from './staffapp.js';
@@ -17,7 +18,7 @@ import { applyPaging, couponFields, cpLabel, liveCoupons } from './tables.js';
 export const MODAL = { stack: [], cur: null, hist: false, skipPop: false, hash: '' };
 export function drawModal() {
   const { title, body, wide } = MODAL.cur, m = $('#modal'), back = MODAL.stack.length ? MODAL.stack[MODAL.stack.length - 1].title : '';
-  m.innerHTML = `<div class="scrim" data-act="scrim"><div class="modal${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="modal-h"><button type="button" class="back-btn" data-act="modalBack" aria-label="${back ? 'Back to ' + esc(back) : 'Back'}">${icon('back')}<span>Back</span></button><h2 id="mt">${esc(title)}</h2><button type="button" class="icon-btn" data-act="closeModal" aria-label="Close">✕</button></div><div class="modal-b">${body}</div></div></div>`;
+  m.innerHTML = `<div class="scrim${wide === 'side' ? ' scrim-side' : ''}" data-act="scrim"><div class="modal${wide === 'side' ? ' side-panel' : wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="modal-h"><button type="button" class="back-btn" data-act="modalBack" aria-label="${back ? 'Back to ' + esc(back) : 'Back'}">${icon('back')}<span>Back</span></button><h2 id="mt">${esc(title)}</h2><button type="button" class="icon-btn" data-act="closeModal" aria-label="Close">✕</button></div><div class="modal-b">${body}</div></div></div>`;
   m.hidden = false; applyPaging();
   const sf = m.querySelector('form[data-form=staff]'); if (sf) payFormSync(sf);
   // keyboard and screen readers: move focus into the pop-up (first field, else the pop-up itself)
@@ -136,7 +137,7 @@ export function staffModal(b) {
     <p class="muted small support-only">Receptionists and maintenance staff don’t take bookings or earn commission. They get their daily pay for each day in (Schedule → Who’s in).</p>
     ${b ? `<label class="row small"><input type="checkbox" name="active" ${c.active !== false ? 'checked' : ''}> Currently working here (unticked: hidden from the website and booking)</label>` : ''}
     ${loginFields(b)}
-    <p class="err" id="m-err" hidden></p>${mFoot(b ? 'Save changes' : 'Add')}</form>`);
+    <p class="err" id="m-err" hidden></p>${mFoot(b ? 'Save changes' : 'Add')}</form>`, 'side');
   if (b && isBoss()) db.doc(`staffPrivate/${b.id}`).get().then(d => { const x = d.exists ? d.data() : {}; [['m-gsss', 'sss'], ['m-gph', 'philhealth'], ['m-ghdmf', 'pagibig'], ['m-gtin', 'tin']].forEach(([id, k]) => { const el = document.getElementById(id); if (el && !el.value) el.value = x[k] || ''; }); }).catch(() => {});
 }
 export function itemModal(i) {
@@ -200,7 +201,11 @@ export function clientDrawer(c) {
   const st = custStats()[c.id] || { visits: 0, spent: 0, last: '', barbers: {} }, LP = loyaltyNow();
   const hist = S.sales.filter(s => s.customerId === c.id).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   const next = S.appointments.filter(a => (a.customerId === c.id || (c.phone && normPhone(a.phone) === normPhone(c.phone))) && a.date >= today() && a.status === 'booked').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
+  const appts = S.appointments.filter(a => a.customerId === c.id || (c.phone && normPhone(a.phone) === normPhone(c.phone))).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  const tab = ['info', 'visits', 'bookings'].includes(S.mtabMem) ? S.mtabMem : 'info';
   openModal(c.name, `<div class="stack">
+    ${mtabs([['info', 'Profile'], ['visits', 'Visits', hist.length], ['bookings', 'Bookings', appts.length]], tab)}
+    ${mpane('info', tab, `<div class="stack">
     <div class="kpis">${kpi('Visits', st.visits)}${kpi('Spent', money(st.spent))}${kpi('Last visit', st.last ? shortDate(st.last) : '—')}</div>
     <p class="row"><b>${esc(c.phone || 'No phone')}</b>${c.email ? `<span class="muted">${esc(c.email)}</span>` : ''}${usualBarber(st) ? `<span class="muted">· Usually with ${esc(usualBarber(st))}</span>` : ''}</p>
     ${c.birthday ? (n => `<p class="${Math.abs(n) <= 7 ? 'hint' : 'muted small'}">Birthday: <b>${esc(fmtBday(c.birthday))}</b>${Math.abs(n) <= 7 ? ` · ${bdayWhen(n)}. ${esc(bdayPromoText())}` : ''}</p>`)(bdayDays(c.birthday, today())) : ''}
@@ -208,9 +213,12 @@ export function clientDrawer(c) {
     ${next ? `<p class="note">Next booking: <b>${fmtDate(next.date)} at ${fmtTime(next.time)}</b> with ${esc(staffName(next.barberId))}</p>` : ''}
     ${c.notes ? `<div class="note">${esc(c.notes)}</div>` : ''}
     ${liveCoupons(c).length ? `<p class="hint"><b>Coupon${liveCoupons(c).length > 1 ? 's' : ''} ready:</b> ${liveCoupons(c).map(cp => esc(cpLabel(cp)) + (cp.note ? ` <span class="muted">(${esc(cp.note)})</span>` : '')).join(', ')}. Used at checkout.</p>` : ''}
-    <div><p class="eyebrow" style="margin-bottom:6px">Visit history</p>${hist.length ? `<ul class="list pg">${hist.map(s => `<li><span class="t">${shortDate(s.date)}</span><span class="grow"><span>${esc((s.lines || []).map(l => l.name).join(', '))}</span><span class="sub" style="display:block">${esc(staffName(s.barberId))} · ${esc(payLabel(s))}</span></span><b class="num">${money(s.total)}</b></li>`).join('')}</ul>` : '<p class="empty">No visits recorded yet.</p>'}</div>
+}
+    </div>`)}
+    ${mpane('visits', tab, `<div><p class="eyebrow" style="margin-bottom:6px">Visit history</p>${hist.length ? `<ul class="list pg">${hist.map(s => `<li><span class="t">${shortDate(s.date)}</span><span class="grow"><span>${esc((s.lines || []).map(l => l.name).join(', '))}</span><span class="sub" style="display:block">${esc(staffName(s.barberId))} · ${esc(payLabel(s))}</span></span><b class="num">${money(s.total)}</b></li>`).join('')}</ul>` : '<p class="empty">No visits recorded yet.</p>'}</div>`)}
+    ${mpane('bookings', tab, appts.length ? `<ul class="list pg">${appts.map(a => `<li><span class="t">${shortDate(a.date)}</span><span class="grow"><span>${esc(svcNames(a.serviceIds, a.options))}</span><span class="sub" style="display:block">${esc(fmtTime(a.time))} · ${esc(staffName(a.barberId) || 'Any barber')} · ${esc(a.source === 'online' ? 'online' : a.source === 'walk-in' ? 'walk-in' : 'front desk')}</span></span>${chip({ kind: (APPT[a.status] || {}).kind || 'mute', icon: (APPT[a.status] || {}).icon || '·', label: (APPT[a.status] || {}).label || a.status })}<button type="button" class="btn btn-sm btn-ghost" data-act="editAppt" data-id="${esc(a.id)}">Open</button></li>`).join('')}</ul>` : '<p class="empty">No bookings yet.</p>')}
     <div class="modal-f"><button type="button" class="btn" data-act="editClient" data-id="${esc(c.id)}">Edit client</button><button type="button" class="btn btn-primary" data-act="checkoutClient" data-id="${esc(c.id)}">Start checkout</button></div>
-  </div>`, true);
+  </div>`, 'side');
 }
 export function payModal(b) {
   const owed = owedFor(b.id);

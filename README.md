@@ -624,3 +624,18 @@ page's tabs also show under it in the side menu, and search results open the rig
 
 Crucial actions (deleting, voiding, undoing payments, locking payroll, sending texts/emails/orders…) call `armed(el)`,
 which opens an "Are you sure?" dialog with wording per action (`public/assets/dash/confirm.js`).
+
+## Page organization (Dec 2026)
+
+- **Staff → Team**: searchable table of everyone (role, days, today's status, pay plan, sign-in); a row opens the person in
+  a side panel. Pay, Pay plans, Time clock, Schedule & leave and Payouts are their own tabs.
+- **Schedule → Calendar**: one column per barber working that day, hours down the side, visits placed by time and length,
+  grey outside their hours, a red line for the time now. Day list, Walk-in queue, Who's in and Day check are tabs.
+- **Clients**: All clients / Birthdays / Due for a trim tabs; the client opens in a side panel with Profile, Visits and
+  Bookings tabs (`mtabs`/`mpane` in `pages2.js`).
+- **Checkout on a phone**: a bar at the bottom shows items and total and jumps to the ticket; Held sales and Today's
+  sales fold (Today's sales starts folded on phones).
+- **Help**: guides fold to their titles; searching opens the matches.
+- **Opening hours** fit one line per day on phones, with "Copy Monday to every day".
+- **Website → Photos**: 8 at a time with "Show more"; style, order and before photo fold under each photo.
+- **Activity log**: Download Excel for the period and filters shown.

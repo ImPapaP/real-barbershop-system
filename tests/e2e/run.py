@@ -97,7 +97,7 @@ async def checkout_split_bill(c):
     await pg.locator('[data-act=posComplete]').click(); await pg.wait_for_timeout(900)
     s = await latest_sale(pg)
     check(s['method'] == 'Split' and s['split'][0] == {'m': 'Cash', 'amt': 100} and round(s['split'][0]['amt'] + s['split'][1]['amt'], 2) == round(s['total'] - (s.get('depositCredit') or 0), 2), f'bad split {s}')
-    await pg.keyboard.press('Escape'); await pg.goto(D + '#schedule'); await pg.wait_for_timeout(900)
+    await pg.keyboard.press('Escape'); await pg.goto(D + '#schedule/check'); await pg.wait_for_timeout(900)
     txt = await pg.locator('.daycheck').inner_text()
     check('Cash' in txt and 'GCash' in txt, 'day check missing methods')
 
