@@ -1,7 +1,7 @@
 // Dashboard · Helpers, saving to the database, routing and drawing, metrics, staff pay and pay plans, clients, appointment rows.
 import { bdayDays, bdaySelects, brand, canServe, cleanBday, DAYS, DEFAULT_POLICY, esc, fmtTime, hasDeposit, initials, isServiceStaff, lateLimit, LOGO_LG, loyaltyPlan, MONTHS, morph, pad, phoneKey, ROLES, STARTER, startMs, sum, themeBtn, toMin, withOption } from '../shared.js';
 import { db, demoBar, login, logout } from '../fb.js';
-import { APPT, COLS, METHOD_NAMES, OWNER_TABS, S, STATUS_CHOICES, TABS, TAB_VIEWS } from './state.js';
+import { ACT, APPT, COLS, METHOD_NAMES, NAV_GROUPS, OWNER_TABS, S, STATUS_CHOICES, TABS, TAB_VIEWS } from './state.js';
 import { CP, cpClose, siteUrl } from './setup.js';
 import { allowedTabs, elevBanner, isBoss, myRole, navTabs, vLocked, whoChip } from './access.js';
 import { finesIn } from './staffapp.js';
@@ -106,6 +106,10 @@ export const ICONS = {
   lock: '<rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>',
   activity: '<path d="M3 10h3l2-5 4 10 2-5h3"/>',
   me: '<circle cx="10" cy="10" r="7.5"/><path d="M10 5.5V10l3 2"/>',
+  menu: '<path d="M3 5.5h14M3 10h14M3 14.5h14"/>',
+  x: '<path d="M5 5l10 10M15 5L5 15"/>',
+  collapse: '<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13M13 8l-2 2 2 2"/>',
+  expand: '<rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M7.5 3.5v13M11 8l2 2-2 2"/>',
   mypay: '<rect x="2.5" y="5" width="15" height="10" rx="2"/><circle cx="10" cy="10" r="2.2"/><path d="M5.5 8v4M14.5 8v4"/>'
 };
 export const icon = n => `<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -154,11 +158,22 @@ export function inner() {
   const attention = S.appointments.filter(a => a.status === 'needs_attention' || (a.conflict && ['booked', 'pending_payment'].includes(a.status))).length;
   const low = S.inventory.filter(i => i.stock <= i.reorder).length;
   const badges = { schedule: attention, stock: low };
-  return `<div class="admin">
-    <aside class="side">
-      <a href="#${allowedTabs()[0]}" style="text-decoration:none;color:inherit" aria-label="Dashboard home">${mark()}</a>
-      <nav class="side-nav" aria-label="Dashboard">${navTabs().map(([id, l, locked]) => `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}${locked ? ' class="locked"' : ''}>${icon(id)}<span class="lbl">${l}</span>${locked ? `<span class="lock-ic" aria-label="Needs the owner PIN">${icon('lock')}</span>` : badges[id] ? `<span class="badge" aria-label="${badges[id]} need attention">${badges[id]}</span>` : ''}</a>`).join('')}</nav>
-      <div class="side-foot">${whoChip()}${themeBtn('btn btn-sm btn-ghost', true)}${alertBtn()}<a class="btn btn-sm btn-ghost" href="../" target="_blank" rel="noopener">${icon('site')}<span class="lbl">Website</span></a><button class="btn btn-sm btn-ghost" data-act="logout">${icon('out')}<span class="lbl">Sign out</span></button></div>
+  const tabs = navTabs(), label = (TABS.find(t => t[0] === tab) || [, ''])[1];
+  const link = ([id, l, locked]) => `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}${locked ? ' class="locked"' : ''} title="${esc(l)}">${icon(id)}<span class="lbl">${l}</span>${locked ? `<span class="lock-ic" aria-label="Needs the owner PIN">${icon('lock')}</span>` : badges[id] ? `<span class="badge" aria-label="${badges[id]} need attention">${badges[id]}</span>` : ''}</a>`;
+  const groups = NAV_GROUPS.map(([g, ids]) => [g, ids.map(id => tabs.find(t => t[0] === id)).filter(Boolean)]).filter(([, ts]) => ts.length);
+  const grouped = groups.reduce((n, [, ts]) => n + ts.length, 0) === tabs.length && groups.length > 1;
+  const links = grouped ? groups.map(([g, ts]) => `<div class="nav-group" role="group" aria-label="${g}"><p class="nav-h" aria-hidden="true">${g}</p>${ts.map(link).join('')}</div>`).join('') : tabs.map(link).join('');
+  const navBadge = tabs.reduce((n, [id, , locked]) => n + (!locked && badges[id] ? badges[id] : 0), 0);
+  return `<div class="admin${S.navMini ? ' mini' : ''}${S.navOpen ? ' nav-open' : ''}">
+    <header class="topbar"><button type="button" class="btn btn-sm btn-ghost nav-burger" data-act="navOpen" aria-controls="side" aria-expanded="${!!S.navOpen}" aria-label="Open the menu">${icon('menu')}${navBadge ? `<span class="badge dot" aria-hidden="true">${navBadge}</span>` : ''}</button>
+      <a href="#${allowedTabs()[0]}" class="topbar-brand" aria-label="Dashboard home">${mark()}</a><span class="topbar-page">${esc(label)}</span></header>
+    <div class="side-scrim" data-act="navClose" aria-hidden="true"></div>
+    <aside class="side" id="side" aria-label="Menu">
+      <div class="side-top"><a href="#${allowedTabs()[0]}" class="side-brand" aria-label="Dashboard home">${mark()}</a>
+        <button type="button" class="btn btn-sm btn-ghost side-close" data-act="navClose" aria-label="Close the menu">${icon('x')}</button></div>
+      <nav class="side-nav" aria-label="Dashboard">${links}</nav>
+      <div class="side-foot"><div class="foot-who">${whoChip()}<button class="btn btn-sm btn-ghost foot-out" data-act="logout" title="Sign out" aria-label="Sign out">${icon('out')}</button></div>
+        <div class="foot-row">${themeBtn('btn btn-sm btn-ghost', true)}${alertBtn()}<a class="btn btn-sm btn-ghost" href="../" target="_blank" rel="noopener" title="Open the website">${icon('site')}<span class="lbl">Website</span></a><button type="button" class="btn btn-sm btn-ghost side-mini" data-act="navMini" aria-pressed="${!!S.navMini}" aria-label="${S.navMini ? 'Show the full menu' : 'Shrink the menu to icons'}" title="${S.navMini ? 'Show the full menu' : 'Shrink the menu'}">${icon(S.navMini ? 'expand' : 'collapse')}</button></div></div>
     </aside>
     <main class="main" id="main" tabindex="-1"><div class="main-in${S.enter ? ' enter' : ''}">${loadingNote()}${S.infoMissing && isBoss() ? setupBanner() : ''}${elevBanner()}${OWNER_TABS.includes(tab) && !isBoss() ? vLocked(tab) : TAB_VIEWS[tab]()}</div></main>
   </div>`;
@@ -386,3 +401,27 @@ export function apptRow(a, compact) {
 export function init() {
   trackNav();
 }
+
+// Side menu: on phones and tablets it slides out from the left (☰); on bigger screens it can shrink to icons.
+const burger = () => document.querySelector('[data-act="navOpen"]');
+function navFocus() { const a = document.querySelector('#side [aria-current="page"]') || document.querySelector('#side a, #side button'); if (a) a.focus({ preventScroll: true }); }
+export function closeNav(back) { if (!S.navOpen) return; S.navOpen = false; render(); document.body.classList.remove('no-scroll'); if (back) { const b = burger(); if (b) b.focus({ preventScroll: true }); } }
+Object.assign(ACT, {
+  navOpen() { S.navOpen = true; render(); document.body.classList.add('no-scroll'); setTimeout(navFocus, 30); },
+  navClose() { closeNav(true); },
+  navMini() { S.navMini = !S.navMini; try { localStorage.setItem('rb-nav-mini', S.navMini ? '1' : '0'); } catch (_) {} render(); const b = document.querySelector('[data-act="navMini"]'); if (b) b.focus({ preventScroll: true }); },
+});
+// Escape closes the menu; Tab stays inside it while it's open over the page
+document.addEventListener('keydown', e => {
+  if (!S.navOpen) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeNav(true); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...document.querySelectorAll('#side a[href], #side button:not([disabled])')].filter(x => x.offsetParent !== null); if (!f.length) return;
+  const first = f[0], last = f[f.length - 1], side = document.getElementById('side');
+  if (!side.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+// picking a page closes it; so does making the window wide again
+window.addEventListener('hashchange', () => closeNav(false));
+matchMedia('(min-width: 861px)').addEventListener('change', e => { if (e.matches) closeNav(false); });
