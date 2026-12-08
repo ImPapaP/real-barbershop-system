@@ -373,3 +373,15 @@ test('roleOf: no role means owner, an unknown role gets the least access', () =>
   assert.equal(roleOf({ role: 'Owner' }), 'staff');
   assert.equal(roleOf({ role: null }), 'staff');
 });
+
+test('purchase order: email lists the items and total; the text stays short', async () => {
+  const { poEmail, poSms, payslipEmail, shiftOf } = await import('../src/core.js');
+  const info = { shop: { name: 'REAL Barbers', address: 'Antipolo', phone: '0917 000 0000' } };
+  const po = { no: 'PO-0003', date: '2026-12-08', expected: '2026-12-10', items: [{ name: 'Razor blades', qty: 3, cost: 450, unit: 'boxes' }, { name: 'Skip me', qty: 0 }] };
+  const m = poEmail(po, { contact: 'Joy' }, info);
+  assert.match(m.subject, /PO-0003/); assert.match(m.html, /Razor blades/); assert.match(m.html, /1,350\.00/); assert.doesNotMatch(m.html, /Skip me/);
+  assert.ok(poSms(po, {}, info).length <= 450); assert.match(poSms(po, {}, info), /Razor blades x3/);
+  const p = payslipEmail({ name: 'Vince', from: '2026-11-16', to: '2026-11-30', base: 1000, comm: 5000, svc: 10000, rate: 50, tips: 0, gross: 6000, fines: 0, adv: [], gov: { sss: 150, ph: 125, hdmf: 100, ee: 375 }, net: 5625, paidOn: '2026-12-01' }, info);
+  assert.match(p.html, /SSS/); assert.match(p.html, /5,625\.00/);
+  assert.equal(shiftOf({ shifts: { 1: ['09:00', '18:00'] }, dates: { '2026-12-14': null } }, '2026-12-14'), null);
+});

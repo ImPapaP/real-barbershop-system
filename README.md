@@ -244,8 +244,8 @@ The dashboard and website work with a keyboard and screen readers: a **Skip to p
 ## Tests
 
 - `cd functions && npm test`: server rules and messages.
-- `node --test tests/unit/*.test.mjs`: the dashboard's money math (checkout totals, split bills, cash drawer, commission, late deductions, coupons, cutoffs, payslip net pay), the no-show model (it must learn a known pattern and beat guessing), forecast scoring, and the evaluation scoring.
-- `python tests/e2e/run.py`: the website and dashboard in a real browser, in demo mode: online booking and its alert, checkout (cash and split), coupons, payslips adding up, the owner's code, offline checkout, the no-show model and accuracy panel, the evaluation questionnaire and its results, keyboard use, contrast and labels. First time: `pip install playwright && python -m playwright install chromium`.
+- `node --test tests/unit/*.test.mjs`: the dashboard's money math (checkout totals, split bills, cash drawer, commission, late deductions, coupons, cutoffs, payslip net pay), payment fees, VAT, SSS / PhilHealth / Pag-IBIG (checked against the published examples), one-day schedule changes, CSV import, the no-show model (it must learn a known pattern and beat guessing), forecast scoring, and the evaluation scoring.
+- `python tests/e2e/run.py`: the website and dashboard in a real browser, in demo mode: online booking and its alert, checkout (cash and split), coupons, payslips adding up, the owner's code, offline checkout, the no-show model and accuracy panel, the evaluation questionnaire and its results, held sales with card fees and VAT, ordering from a supplier and receiving it, contributions and the payroll lock, the PIN kiosk and an approved extra day reaching the website, the Help page for each role, keyboard use, contrast and labels. First time: `pip install playwright && python -m playwright install chromium`.
 - GitHub runs all three on every push (`.github/workflows/tests.yml`).
 
 ## Security
@@ -285,6 +285,48 @@ After deploying (`firebase deploy --only hosting,firestore,storage,functions`):
   - time in/out and time fixes
   - cash counts, the owner PIN (including wrong tries) and sign-ins
   Filter by person, type or a search. Nobody can edit or delete an entry, not even the owner.
+
+## Checkout extras
+
+- **Held sales.** ⏸ **Hold** parks the ticket (client, items, barber, discount) so the desk can serve someone else. **Held sales** lists them on every front-desk device; **Resume** opens one and takes it off the list.
+- **Service timer.** Starts when a visit is set to **In chair** (or **Start** in the walk-in queue). The row shows “23 of 60 min” and turns amber when it runs over. The time is saved on the sale, and **Reports → Time in the chair** shows each barber's average against the set time.
+- **Payment fees.** **Shop setup → Payments & tax**: what card, GCash, Maya and bank transfers cost the shop (percent + fixed), and who pays it. “The client” adds it to the bill as a payment fee. Each sale saves its fee, and PayMongo's fee on online down payments (with 12% VAT on the fee) is counted automatically, so **Income & expenses** shows what the shop really kept.
+- **VAT.** Choose **VAT-registered** in the same place: prices include 12% VAT, and receipts show VATable sales, VAT-exempt sales and the VAT. Senior / PWD sales are VAT-exempt (20% off the price without VAT). Non-VAT shops see a 3% percentage-tax estimate. Nothing is filed with the BIR.
+- **Email receipts.** Type the client's email at checkout (it's saved on their record), or **Email receipt** from any receipt to send or resend it (Cloud Function `emailReceipt`).
+- **Cash shifts.** **Open shift** with a drawer count when someone starts at the counter; **Close shift** with a count at handover. Each shift shows starting cash + cash sales − cash expenses, what it should be, and any difference. They're listed under **Day check → Cash drawer**; the day's own count stays as before.
+
+## Suppliers and purchase orders (Inventory, owner)
+
+- **Suppliers:** name, contact person, mobile, email, Messenger, Viber, address, payment terms and delivery days. Link each item to its supplier and set how many to order at a time.
+- **Low stock asks to order.** When an item reaches its reorder level the owner gets a pop-up (and a phone notification), and Overview / Inventory show **Order now**. The order is filled in with that supplier's low items.
+- **Send it:** by email (copy to the shop, replies go to the shop) or text from the server (`sendPurchaseOrder`), or copy it and open Messenger.
+- **Track it:** Sent → Confirmed → On the way → **Receive items** (count what arrived; stock goes up) → **Record payment** (adds a “Stock purchase” expense). **Received, not paid yet** shows what's owed to suppliers.
+
+## Government contributions and the payroll lock (Payroll, owner)
+
+- Turn on **SSS, PhilHealth and Pag-IBIG** per person in **Staff → Edit**. The month's pay is what they really earned (base + commission + kept down payments, without tips) or a fixed amount you set.
+- Rates (2025 onward): SSS 15% of the salary credit (₱5,000–₱35,000 in ₱500 steps; employee 5%, employer 10% + EC ₱10/₱30); PhilHealth 5% of ₱10,000–₱100,000, split equally; Pag-IBIG 2% each (1% for the employee at ₱1,500 and below) up to ₱10,000. Check each agency's latest table before paying.
+- Deducted **half on each payslip** (the 16th–end one trues up to the real month) or **all on the 16th–end payslip**. **Contributions to remit** shows each person and agency for the month, exports to Excel, and records the shop's share as an expense.
+- **Lock payroll** once everyone's paid: payslips can't be undone, and sales, time records, leave and expenses in that cutoff can't be changed until the owner unlocks it.
+- **Email payslips:** from the payslip, **Email paid payslips**, or automatically when marked paid. They go to the email in Staff → Edit, or the person's sign-in email (`emailPayslip`).
+
+## Schedule changes, expense requests and the time clock kiosk
+
+- **Schedule changes** (Staff page, or **My day → Change my schedule** for staff to ask): an **extra day** on a day off, a **day swap**, or **a colleague covers** a shift. Once approved it's saved on the staff record (`dates`), so the booking website, the time clock (late from the new start) and daily pay all follow it. Nobody is marked late on a day off.
+- **Expense requests** (My day, or the front desk's Schedule page): money spent on the shop or taken from the drawer. The owner approves it on Income & expenses and it becomes an expense; “paid with my own money” reminds the owner to pay it back.
+- **Time clock kiosk** (side menu): leave it open on the shop's tablet. Each person taps their name and types their own 4-digit PIN (set in **My day**, or by the owner in Staff → Edit). Wrong PINs lock that person for 10 minutes after 5 tries (`kioskPunch`, `setClockPin`; PINs are kept hashed on the server). Demo PIN: 2468.
+
+## Import from Excel (Shop setup)
+
+Download a template for **services**, **products** or **clients**, fill it in, and upload it (.xlsx or .csv). A preview shows what's new, what will update an existing item (same name; clients by mobile number) and any rows that will be skipped, then **Import**.
+
+## Phone notifications
+
+Each phone or tablet turns them on in the side menu (📵 / 📲). The server sends new online bookings, GCash screenshots, QR walk-ins (owner and front desk), staff requests and low stock (owner) through Firebase Cloud Messaging, even when the dashboard is closed. Set up once: Firebase console → Project settings → Cloud Messaging → **Web Push certificates → Generate key pair**, then paste the key as `VAPID_KEY` in `public/assets/firebase-config.js`. On iPhone, add the dashboard to the Home Screen first. Without the key (and in the demo), notifications still show while the dashboard is open in the background.
+
+## Help & training
+
+**Help & training** (side menu, every role) has short step-by-step guides for each job, with a search box. Each person ticks off what they've learned; the owner sees the team's progress.
 
 ## Payroll, payslips and cash advances (Payroll page, owner)
 
@@ -500,6 +542,13 @@ public/
     alerts.js · offline.js · data.js   booking alerts, offline mode, live data
     ml.js                   no-show model and forecast scoring (unit-tested)
     survey.js               system evaluation results
+    paytax.js               Payments & tax settings, the fees and tax panel
+    stockorders.js          suppliers, purchase orders, the low-stock "Order now?"
+    teamx.js                schedule changes, expense requests, the time clock kiosk
+    drawer.js               cash drawer shifts
+    importer.js             import from Excel / CSV
+    push.js                 phone notifications
+    help.js                 Help & training
   r3al-hq-7m2k/sw.js       keeps the dashboard's files on the device so it opens offline
 tests/unit · tests/e2e    money math tests and browser tests (see Tests)
 .github/workflows/pages.yml   publishes public/ to GitHub Pages

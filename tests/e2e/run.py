@@ -116,13 +116,14 @@ async def coupon_used_at_checkout(c):
 @t
 async def payslips_add_up(c):
     pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers'); await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1500)
-    rows = await pg.evaluate("""() => [...document.querySelectorAll('.tbl tbody tr')].map(tr => [...tr.cells].map(td => td.innerText.trim())).filter(r => r.length >= 10)""")
+    gov = await pg.locator('.tbl thead th:has-text("Gov")').count() > 0  # SSS, PhilHealth, Pag-IBIG column when anyone has them
+    rows = await pg.evaluate("""() => [...document.querySelector('.tbl').tBodies[0].rows].map(tr => [...tr.cells].map(td => td.innerText.trim())).filter(r => r.length >= 10)""")
     check(len(rows) > 2, 'no payslips')
     n = lambda v: 0 if v in ('', '—') else float(re.sub(r'[^\d.]', '', v.split('\n')[0]) or 0) * (-1 if v.strip().startswith(('−', '-')) else 1)
-    for r in rows:  # Name, Days, Base, Commission(+DP), Tips, Leave, Late, Vale, Net
+    for r in rows:  # Name, Days, Base, Commission(+DP), Tips, Leave, Late, Vale, [Gov't], Net
         dp = re.search(r'\+ ₱([\d,.]+) kept DP', r[3]); dpv = float(dp.group(1).replace(',', '')) if dp else 0
-        gross = n(r[2]) + n(r[3]) + dpv + n(r[4]); net = gross + n(r[6]) + n(r[7])
-        check(abs(net - n(r[8])) < 1.01, f'payslip for {r[0].splitlines()[0]} does not add up: {r}')
+        gross = n(r[2]) + n(r[3]) + dpv + n(r[4]); net = gross + n(r[6]) + n(r[7]) + (n(r[8]) if gov else 0)
+        check(abs(net - n(r[9 if gov else 8])) < 1.01, f'payslip for {r[0].splitlines()[0]} does not add up: {r}')
 
 @t
 async def owner_two_step(c):
@@ -297,6 +298,84 @@ async def names_and_labels(c):
         problems += [f'/{page}: {x}' for x in await pg.evaluate(NAMES_JS)]
     problems = sorted(set(problems))
     check(not problems, f'{len(problems)} problems:\n  ' + '\n  '.join(problems[:60]))
+
+@t
+async def held_sale_fees_and_vat(c):
+    pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers')
+    await pg.goto(D + '#setup'); await pg.wait_for_timeout(1000)
+    f = pg.locator('form[data-form=payTax]')
+    await f.locator('input[name="pct_Card"]').fill('3'); await f.locator('select[name="client_Card"]').select_option('1'); await f.locator('input[value=vat]').check()
+    await f.locator('button[type=submit]').click(); await pg.wait_for_timeout(700)
+    await pg.goto(D + '#checkout'); await pg.wait_for_timeout(900)
+    check(await pg.locator('.held-panel').count() == 1, 'the sample held sale shows')
+    await pg.click('[data-act=posResume]'); await pg.wait_for_timeout(400)
+    check(await pg.locator('.held-panel').count() == 0 or 'Jerome' not in await pg.locator('.held-panel').inner_text(), 'resuming takes it off the held list')
+    await pg.click('[data-act=posMethod][data-v=Card]'); await pg.wait_for_timeout(200)
+    await pg.click('[data-act=posComplete]'); await pg.wait_for_timeout(1300)
+    s = await latest_sale(pg)
+    check(abs(s['surcharge'] - 13.47) < 0.01 and abs(s['total'] - 462.47) < 0.01, f"card fee added to the bill: {s.get('surcharge')} {s.get('total')}")
+    check(s['tax']['type'] == 'vat' and abs(s['tax']['vat'] + s['tax']['vatable'] - 462.47) < 0.02, f"VAT split: {s.get('tax')}")
+    check('VAT (12%)' in await pg.locator('.receipt').inner_text(), 'the receipt shows the VAT')
+    held = await store_get(pg, 'held/'); check(not held, 'the held ticket is gone after the sale')
+
+@t
+async def supplier_order_and_receive(c):
+    pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers')
+    await pg.goto(D + '#stock'); await pg.wait_for_timeout(1000)
+    check(await pg.locator('.order-banner').count() >= 1, 'low stock asks to order')
+    await pg.locator('.order-banner [data-act=poNew]').first.click(); await pg.wait_for_timeout(500)
+    check(await pg.locator('.po-tbl tbody tr').count() >= 1, 'the low items are filled in')
+    await pg.click('button[type=submit][value=send]'); await pg.wait_for_timeout(700)
+    await pg.locator('[data-act=poSend]').first.click(); await pg.wait_for_timeout(700)
+    o = sorted(await store_get(pg, 'orders/'), key=lambda x: x.get('createdAt', 0))[-1]
+    check(o['status'] == 'sent' and o['no'].startswith('PO-'), f"order sent: {o.get('status')}")
+    item = [i for i in await store_get(pg, 'inventory/') if i['_id'] == o['items'][0]['itemId']][0]
+    await pg.click('[data-act=poReceive]'); await pg.wait_for_timeout(300); await pg.locator('form[data-form=poReceive] input[value=now]').check()
+    await pg.click('form[data-form=poReceive] button[type=submit]'); await pg.wait_for_timeout(900)
+    after = [i for i in await store_get(pg, 'inventory/') if i['_id'] == item['_id']][0]
+    check(after['stock'] == item['stock'] + o['items'][0]['qty'], f"stock went up: {item['stock']} → {after['stock']}")
+    exps = [e for e in await store_get(pg, 'expenses/') if e.get('orderId') == o['_id']]
+    check(len(exps) == 1 and exps[0]['cat'] == 'Stock purchase', 'paying records the stock purchase')
+
+@t
+async def contributions_and_payroll_lock(c):
+    pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers')
+    await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
+    check(await pg.locator('h2:has-text("Contributions to remit")').count() == 1, 'contributions panel')
+    await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(200); await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(2500)
+    slips = await store_get(pg, 'payslips/'); lyn = [x for x in slips if x['staffId'] == 'lyndon'][0]
+    check(lyn['gov']['ee'] > 0 and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'])) < 0.02, 'contributions come off the net pay')
+    await pg.click('[data-act=payLock]'); await pg.wait_for_timeout(700)
+    check(await pg.locator('.lock-banner').count() == 1, 'payroll locked')
+    cut = (await store_get(pg, 'paylocks/'))[0]['_id']; d = cut[:8] + ('05' if cut.endswith('-1') else '20')
+    await store_edit(pg, f"m.set('expenses/lk1', {{ date: '{d}', cat: 'Supplies', desc: 'Locked test', amount: 10, method: 'Cash' }})")
+    await pg.goto(D + '#money'); await pg.wait_for_timeout(300); await pg.click('[data-act=period][data-v=custom]'); await pg.fill('#p-from', d); await pg.fill('#p-to', d); await pg.wait_for_timeout(600)
+    await pg.locator('tr:has-text("Locked test") [data-act=editExpense]').click(); await pg.wait_for_timeout(400)
+    check(await pg.locator('form[data-form=expense]').count() == 0 and 'locked' in (await pg.locator('#toast').inner_text()).lower(), 'a locked period can’t be edited')
+
+@t
+async def kiosk_pin_and_schedule_change(c):
+    pg = await c.new_page(); await sign_in(pg, 'airyl@demo.realbarbers')
+    await pg.goto(D + '#kiosk'); await pg.wait_for_timeout(1000)
+    await pg.click('[data-act=kioskWho][data-id=renz]'); await pg.wait_for_timeout(200)
+    for k in '2468': await pg.click(f'[data-act=kioskKey][data-k="{k}"]'); await pg.wait_for_timeout(60)
+    await pg.wait_for_timeout(800)
+    check('Renz' in await pg.locator('.kiosk-msg').inner_text(), 'the kiosk timed Renz in')
+    recs = [x for x in await store_get(pg, 'timeclock/') if x.get('staffId') == 'renz' and x.get('via') == 'kiosk']
+    check(len(recs) == 1, 'a kiosk time record')
+    p2 = await c.new_page(); await sign_in(p2, 'alex@demo.realbarbers'); await p2.goto(D + '#team'); await p2.wait_for_timeout(1200)
+    await p2.click('[data-act=shiftDecide][data-v=approved]'); await p2.wait_for_timeout(1500)
+    vin = [x for x in await store_get(p2, 'staff/') if x['_id'] == 'vince'][0]
+    info = [x for x in await store_get(p2, 'public/') if x['_id'] == 'info'][0]
+    pub = [b for b in info['barbers'] if b['id'] == 'vince'][0]
+    check(vin.get('dates') and pub.get('dates') == vin['dates'], 'the extra day reaches the staff record and the website')
+
+@t
+async def help_page_every_role(c):
+    for email, n in [('alex@demo.realbarbers', 10), ('airyl@demo.realbarbers', 6), ('vince@demo.realbarbers', 3)]:
+        pg = await c.new_page(); await sign_in(pg, email); await pg.goto(D + '#help'); await pg.wait_for_timeout(900)
+        check(await pg.locator('.guide').count() == n, f'{email}: {n} guides')
+        await pg.close()
 
 async def main():
     only = sys.argv[1] if len(sys.argv) > 1 else ''
