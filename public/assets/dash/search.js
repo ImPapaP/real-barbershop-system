@@ -3,6 +3,7 @@
 // (new walk-in, + expense...). Only what this person is allowed to open is listed.
 // Open it with the box in the menu, or press "/" or Ctrl+K (⌘K) anywhere. Arrow keys move, Enter opens, Esc closes.
 // The results list lives outside #app, so the dashboard re-drawing every few seconds never closes it.
+import { tabFor } from './pagetabs.js';
 import { esc, fmtTime } from '../shared.js';
 import { ACT, S, TABS } from './state.js';
 import { fmtDate, icon, money, render, services, staffAll, today } from './core.js';
@@ -70,8 +71,9 @@ function jumpTo(head) {
 }
 export function go(item) {
   close(); const g = item.go; S.navQ = ''; const box = document.getElementById('nav-q'); if (box) { box.value = ''; box.blur(); } if (S.navOpen) { S.navOpen = false; document.body.classList.remove('no-scroll'); }
-  const here = location.hash.slice(1) === g.tab;
-  if (!here) location.hash = '#' + g.tab; else render();
+  const sub = g.head ? tabFor(g.tab, g.head) : '', dest = '#' + g.tab + (sub ? '/' + sub : '');
+  const here = location.hash === dest || (!sub && location.hash.split('/')[0] === '#' + g.tab);
+  if (!here) location.hash = dest; else render();
   setTimeout(() => {
     if (g.act && ACT[g.act]) { const el = document.createElement('button'); if (g.id) el.dataset.id = g.id; ACT[g.act](el); }
     else if (g.head) jumpTo(g.head);

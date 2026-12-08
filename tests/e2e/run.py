@@ -118,7 +118,7 @@ async def coupon_used_at_checkout(c):
 
 @t
 async def payslips_add_up(c):
-    pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers'); await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1500)
+    pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers'); await pg.goto(D + '#payroll/slips'); await pg.wait_for_timeout(1500)
     head = await pg.evaluate("""() => [...document.querySelector('.tbl').tHead.rows[0].cells].map(th => th.innerText.trim().toLowerCase())""")
     rows = await pg.evaluate("""() => [...document.querySelector('.tbl').tBodies[0].rows].map(tr => [...tr.cells].map(td => td.innerText.trim())).filter(r => r.length >= 10)""")
     check(len(rows) > 2, 'no payslips')
@@ -210,7 +210,7 @@ async def evaluation_survey_and_results(c):
     check(await pg.locator('.ev-thanks').count(), 'no thank-you after sending')
     saved = [e for e in await store_get(pg, 'evaluations/') if not e.get('sample')]
     check(len(saved) == 1 and saved[0]['group'] == 'staff' and set(saved[0]['answers'].values()) == {4}, f'answers not saved right: {saved}')
-    d = await c.new_page(); await sign_in(d, 'alex@demo.realbarbers'); await d.goto(D + '#reports'); await d.wait_for_timeout(1500)
+    d = await c.new_page(); await sign_in(d, 'alex@demo.realbarbers'); await d.goto(D + '#reports/eval'); await d.wait_for_timeout(1500)
     sec = d.locator('[data-rep=evaluation]'); check(await sec.count(), 'no evaluation panel on Reports')
     await d.select_option('#ev-g', 'staff'); await d.wait_for_timeout(400)
     check('staff' in (await sec.locator('.kpi').nth(1).inner_text()), 'group filter did not apply')
@@ -307,7 +307,7 @@ async def names_and_labels(c):
 @t
 async def held_sale_fees_and_vat(c):
     pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers')
-    await pg.goto(D + '#setup'); await pg.wait_for_timeout(1000)
+    await pg.goto(D + '#setup/payments'); await pg.wait_for_timeout(1000)
     f = pg.locator('form[data-form=payTax]')
     await f.locator('input[name="pct_Card"]').fill('3'); await f.locator('select[name="client_Card"]').select_option('1'); await f.locator('input[value=vat]').check()
     await f.locator('button[type=submit]').click(); await pg.wait_for_timeout(700)
@@ -345,9 +345,9 @@ async def supplier_order_and_receive(c):
 @t
 async def contributions_and_payroll_lock(c):
     pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers')
-    await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
+    await pg.goto(D + '#payroll/gov'); await pg.wait_for_timeout(1300)
     check(await pg.locator('h2:has-text("Contributions to remit")').count() == 1, 'contributions panel')
-    await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(400)
+    await pg.goto(D + '#payroll/slips'); await pg.wait_for_timeout(1000); await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(400)
     await pg.select_option('select[name=m_lyndon]', 'GCash'); check(await pg.locator('input[name=r_lyndon]').is_visible(), 'online shows a reference box')
     await pg.fill('input[name=r_lyndon]', '7012345678'); await pg.check('input[name=d_angelo]'); await pg.click('form[data-form=payAll] button[type=submit]'); await pg.wait_for_timeout(2500)
     slips = await store_get(pg, 'payslips/'); lyn = [x for x in slips if x['staffId'] == 'lyndon'][0]
@@ -357,13 +357,13 @@ async def contributions_and_payroll_lock(c):
     check(cashers and close and abs(sum(x['amount'] for x in close[0]['drawerOut']) - sum(x['net'] for x in cashers)) < 0.02, 'cash from the drawer is noted for Close the day')
     await pg.goto(D + '#overview'); await pg.wait_for_timeout(900); await pg.click('[data-act=closeDay]'); await pg.wait_for_timeout(500)
     check(await pg.locator('#modal :text("Staff pay from the drawer")').count() == 1, 'Close the day subtracts staff pay taken from the drawer')
-    await pg.keyboard.press('Escape'); await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
+    await pg.keyboard.press('Escape'); await pg.goto(D + '#payroll/slips'); await pg.wait_for_timeout(1300)
     check(lyn['gov']['ee'] > 0 and lyn.get('wtax', 0) > 0 and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'] - lyn.get('wtax', 0))) < 0.02, 'contributions and withholding tax come off the net pay')
     await pg.click('[data-act=payLock]'); await yes(pg); await pg.wait_for_timeout(700)
     check(await pg.locator('.lock-banner').count() == 1, 'payroll locked')
     cut = (await store_get(pg, 'paylocks/'))[0]['_id']; d = cut[:8] + ('05' if cut.endswith('-1') else '20')
     await store_edit(pg, f"m.set('expenses/lk1', {{ date: '{d}', cat: 'Supplies', desc: 'Locked test', amount: 10, method: 'Cash' }})")
-    await pg.goto(D + '#money'); await pg.wait_for_timeout(300); await pg.click('[data-act=period][data-v=custom]'); await pg.fill('#p-from', d); await pg.fill('#p-to', d); await pg.wait_for_timeout(600)
+    await pg.goto(D + '#money/expenses'); await pg.wait_for_timeout(300); await pg.click('[data-act=period][data-v=custom]'); await pg.fill('#p-from', d); await pg.fill('#p-to', d); await pg.wait_for_timeout(600)
     await pg.locator('tr:has-text("Locked test") [data-act=editExpense]').click(); await pg.wait_for_timeout(400)
     check(await pg.locator('form[data-form=expense]').count() == 0 and 'locked' in (await pg.locator('#toast').inner_text()).lower(), 'a locked period can’t be edited')
 
@@ -377,7 +377,7 @@ async def kiosk_pin_and_schedule_change(c):
     check('Renz' in await pg.locator('.kiosk-msg').inner_text(), 'the kiosk timed Renz in')
     recs = [x for x in await store_get(pg, 'timeclock/') if x.get('staffId') == 'renz' and x.get('via') == 'kiosk']
     check(len(recs) == 1, 'a kiosk time record')
-    p2 = await c.new_page(); await sign_in(p2, 'alex@demo.realbarbers'); await p2.goto(D + '#team'); await p2.wait_for_timeout(1200)
+    p2 = await c.new_page(); await sign_in(p2, 'alex@demo.realbarbers'); await p2.goto(D + '#team/schedule'); await p2.wait_for_timeout(1200)
     await p2.click('[data-act=shiftDecide][data-v=approved]'); await p2.wait_for_timeout(1500)
     vin = [x for x in await store_get(p2, 'staff/') if x['_id'] == 'vince'][0]
     info = [x for x in await store_get(p2, 'public/') if x['_id'] == 'info'][0]
@@ -413,9 +413,9 @@ async def supplies_fix_sale_and_access(c):
     await p2.select_option('#se-method', 'Maya'); await p2.fill('#se-why', 'Paid by Maya')
     await p2.click('form[data-form=saleEdit] button[value=ask]'); await p2.wait_for_timeout(800)
     req = await store_get(p2, 'saleEdits/'); check(len(req) == 1 and req[0]['status'] == 'requested', 'the receptionist’s fix waits for the owner')
-    await pg.goto(D + '#money'); await pg.wait_for_timeout(1000); await pg.click('[data-act=seApprove]'); await pg.wait_for_timeout(1100)
+    await pg.goto(D + '#money/sales'); await pg.wait_for_timeout(1000); await pg.click('[data-act=seApprove]'); await pg.wait_for_timeout(1100)
     s3 = [x for x in await store_get(pg, 'sales/') if x['_id'] == req[0]['saleId']][0]; check(s3['method'] == 'Maya', 'the owner approved it')
-    await pg.goto(D + '#team'); await pg.wait_for_timeout(900); await pg.click('[data-act=editStaff][data-id=airyl]'); await pg.wait_for_timeout(400)
+    await pg.goto(D + '#team/pay'); await pg.wait_for_timeout(900); await pg.click('[data-act=editStaff][data-id=airyl]'); await pg.wait_for_timeout(400)
     await pg.locator('.perm-set summary').click(); await pg.locator('input[name=perm][value=stock]').check(); await pg.fill('#m-discmax', '10'); await pg.click('[data-act=saveAccess]'); await pg.wait_for_timeout(700)
     p3 = await c.new_page(); await sign_in(p3, 'airyl@demo.realbarbers'); await p3.goto(D + '#stock'); await p3.wait_for_timeout(1000)
     check(await p3.locator('.locked-page').count() == 0 and await p3.locator('[data-act=stockView]').count() >= 3, 'extra access opens Inventory for her')
@@ -438,8 +438,8 @@ async def day_off_conflicts_partial_delivery_13th(c):
     await pg.click('form[data-form=poReceive] button[type=submit]'); await pg.wait_for_timeout(1000)
     orders = await store_get(pg, 'orders/'); rest = [o for o in orders if o.get('parentId')]
     check(len(rest) == 1 and rest[0]['items'][0]['qty'] == 4 and rest[0]['status'] == 'confirmed', f'the 4 that didn’t arrive stay on order: {rest}')
-    await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
-    check(await pg.locator('h2:has-text("13th month pay")').count() == 1 and await pg.locator('h2:has-text("Holidays for pay")').count() == 1, 'payroll shows the 13th month and holidays')
+    await pg.goto(D + '#payroll/holidays'); await pg.wait_for_timeout(1300)
+    check(await pg.locator('h2:has-text("Holidays for pay")').count() == 1, 'payroll shows the holidays'); await pg.click('.page-tabs a:has-text("13th month")'); await pg.wait_for_timeout(900); check(await pg.locator('h2:has-text("13th month pay")').count() == 1 and await pg.locator('h2:has-text("Holidays for pay")').count() == 0, 'the 13th month tab shows only the 13th month')
     await pg.locator('[data-act=pay13]').first.click(); await pg.wait_for_timeout(400)
     await pg.click('form[data-form=pay13] .seg-opt:has-text("Bank")'); await pg.click('form[data-form=pay13] button[type=submit]'); await pg.wait_for_timeout(700)
     check(any(p.get('bonus13') and p.get('method') == 'Bank transfer' for p in await store_get(pg, 'payouts/')), '13th month marked paid by bank transfer')
@@ -452,7 +452,7 @@ async def search_and_owner_set_pay(c):
     await pg.keyboard.type('philhealth'); await pg.wait_for_timeout(200)
     first = await pg.locator('#nav-results [role=option]').first.inner_text(); check('Contributions' in first, f'top result for philhealth: {first}')
     await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1400)
-    check(pg.url.endswith('#payroll'), 'went to payroll'); check(await pg.locator('.panel.found h2:has-text("Contributions")').count() == 1, 'the contributions panel is highlighted')
+    check(pg.url.endswith('#payroll/gov'), f'went to the payroll contributions tab: {pg.url}'); check(await pg.locator('.panel.found h2:has-text("Contributions")').count() == 1, 'the contributions panel is highlighted')
     check(await pg.locator('summary:has-text("Where these amounts come from")').count() == 1, 'the deductions explain where they come from')
     name = (await store_get(pg, 'customers/'))[0]['name']
     await pg.keyboard.press('Control+k'); await pg.keyboard.type(name.split()[0]); await pg.wait_for_timeout(200)
@@ -461,7 +461,7 @@ async def search_and_owner_set_pay(c):
     check(pg.url.endswith('#clients') and name.split()[0].lower() in (await pg.evaluate("document.getElementById('modal').hidden ? '' : document.getElementById('modal').innerText")).lower(), f'a client result opens the client: {pg.url} {opts}')
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     # payslip: change amounts and add a bonus
-    await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
+    await pg.goto(D + '#payroll/slips'); await pg.wait_for_timeout(1300)
     await pg.locator('[data-act=cutPrev]').click(); await pg.wait_for_timeout(700)
     await pg.locator('[data-act=viewSlip]').first.click(); await pg.wait_for_timeout(500)
     before = float(re.sub(r'[^0-9.]', '', (await pg.locator('#modal .ps-net b').first.inner_text()) or '0') or 0)
@@ -475,11 +475,13 @@ async def search_and_owner_set_pay(c):
     check(abs(after - before - 1000) < 0.01, f'net went up by the bonus: {before} → {after}')
     await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
     # 13th month set by hand
+    await pg.goto(D + '#payroll/13th'); await pg.wait_for_timeout(1000)
     await pg.locator('[data-act=edit13]').first.click(); await pg.wait_for_timeout(400)
     await pg.fill('#a13-amt', '12345'); await pg.click('form[data-form=adj13] button[type=submit]'); await pg.wait_for_timeout(800)
     check(any(a.get('amount') == 12345 for a in await store_get(pg, 'slipAdjust/')), '13th month amount saved')
     check(await pg.locator('text=₱12,345').count() >= 1, 'the 13th month table shows the new amount')
     # shop event with its own pay
+    await pg.goto(D + '#payroll/holidays'); await pg.wait_for_timeout(1000)
     await pg.select_option('#ph-type', 'event'); check(await pg.locator('#ph-w').is_visible(), 'event pay fields show for a shop event')
     await pg.fill('#ph-date', '2026-12-28'); await pg.fill('#ph-label', 'Shop anniversary'); await pg.fill('#ph-w', '150')
     await pg.click('form[data-form=payHoliday] button[type=submit]'); await pg.wait_for_timeout(900)

@@ -612,3 +612,15 @@ to that panel and outlines it for a moment. Code: `public/assets/dash/search.js`
   from the DOLE rates. **Shop event**: a day with its own pay (worked % and off %), e.g. the shop's anniversary.
 - **Contributions → Where these amounts come from** explains the pay base and the legal sources (SSS Circular 2024-006 /
   RA 11199, PhilHealth under RA 11223, Pag-IBIG HDMF Circular 460).
+
+## Page tabs
+
+Long pages show one section at a time (Payroll, Income & expenses, Staff, Reports, Website, Shop setup, Overview).
+The address says which tab is open (`#payroll/gov`); `#payroll` alone reopens the tab used last. Tabs and the panel
+headings they hold are listed in `public/assets/dash/pagetabs.js` (a panel not listed lands on the first tab). The open
+page's tabs also show under it in the side menu, and search results open the right tab.
+
+## Confirmations
+
+Crucial actions (deleting, voiding, undoing payments, locking payroll, sending texts/emails/orders…) call `armed(el)`,
+which opens an "Are you sure?" dialog with wording per action (`public/assets/dash/confirm.js`).

@@ -1,4 +1,5 @@
 // Dashboard · Helpers, saving to the database, routing and drawing, metrics, staff pay and pay plans, clients, appointment rows.
+import { navSubs, tabify } from './pagetabs.js';
 import { bdayDays, bdaySelects, brand, canServe, cleanBday, DAYS, DEFAULT_POLICY, esc, fmtTime, hasDeposit, initials, isServiceStaff, shiftOf, lateLimit, LOGO_LG, loyaltyPlan, MONTHS, morph, pad, phoneKey, ROLES, STARTER, startMs, sum, themeBtn, toMin, withOption } from '../shared.js';
 import { db, demoBar, login, logout } from '../fb.js';
 import { ACT, APPT, COLS, METHOD_NAMES, NAV_GROUPS, OWNER_TABS, S, STATUS_CHOICES, TABS, TAB_VIEWS } from './state.js';
@@ -137,7 +138,7 @@ export function armed(el) { if (el.dataset.ok === '1') return true; ask(el); ret
 
 // ---------- routing & render ----------
 export function route() {
-  const h = location.hash.replace('#', ''), ok = allowedTabs();
+  const h = location.hash.replace('#', '').split('/')[0], ok = allowedTabs();
   if (ok.includes(h)) return h;
   if (myRole() !== 'staff' && OWNER_TABS.includes(h)) return h; // shows the owner-PIN lock screen
   return ok[0];
@@ -166,7 +167,7 @@ export function inner() {
   const badges = { schedule: attention, stock: low, money: (S.expenseRequests || []).filter(r => r.status === 'requested').length + (S.saleEdits || []).filter(r => r.status === 'requested').length, team: (S.shiftChanges || []).filter(c => c.status === 'requested').length };
   if (tab === 'kiosk') return `<div class="admin kiosk-mode"><main class="main" id="main" tabindex="-1"><div class="main-in">${loadingNote()}${TAB_VIEWS.kiosk()}</div></main></div>`;
   const tabs = navTabs(), label = (TABS.find(t => t[0] === tab) || [, ''])[1];
-  const link = ([id, l, locked]) => `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}${locked ? ' class="locked"' : ''} title="${esc(l)}">${icon(id)}<span class="lbl">${l}</span>${locked ? `<span class="lock-ic" aria-label="Needs the owner PIN">${icon('lock')}</span>` : badges[id] ? `<span class="badge" aria-label="${badges[id]} need attention">${badges[id]}</span>` : ''}</a>`;
+  const link = ([id, l, locked]) => `<a href="#${id}" ${id === tab ? 'aria-current="page"' : ''}${locked ? ' class="locked"' : ''} title="${esc(l)}">${icon(id)}<span class="lbl">${l}</span>${locked ? `<span class="lock-ic" aria-label="Needs the owner PIN">${icon('lock')}</span>` : badges[id] ? `<span class="badge" aria-label="${badges[id]} need attention">${badges[id]}</span>` : ''}</a>${id === tab && !locked && !S.navMini ? navSubs(id) : ''}`;
   const groups = NAV_GROUPS.map(([g, ids]) => [g, ids.map(id => tabs.find(t => t[0] === id)).filter(Boolean)]).filter(([, ts]) => ts.length);
   const grouped = groups.reduce((n, [, ts]) => n + ts.length, 0) === tabs.length && groups.length > 1;
   const links = grouped ? groups.map(([g, ts]) => `<div class="nav-group" role="group" aria-label="${g}"><p class="nav-h" aria-hidden="true">${g}</p>${ts.map(link).join('')}</div>`).join('') : tabs.map(link).join('');
@@ -183,7 +184,7 @@ export function inner() {
       <div class="side-foot"><div class="foot-who">${whoChip()}<button class="btn btn-sm btn-ghost foot-out" data-act="logout" title="Sign out" aria-label="Sign out">${icon('out')}</button></div>
         <div class="foot-row">${themeBtn('btn btn-sm btn-ghost', true)}${alertBtn()}${pushBtn()}<a class="btn btn-sm btn-ghost" href="../" target="_blank" rel="noopener" title="Open the website">${icon('site')}<span class="lbl">Website</span></a><button type="button" class="btn btn-sm btn-ghost side-mini" data-act="navMini" aria-pressed="${!!S.navMini}" aria-label="${S.navMini ? 'Show the full menu' : 'Shrink the menu to icons'}" title="${S.navMini ? 'Show the full menu' : 'Shrink the menu'}">${icon(S.navMini ? 'expand' : 'collapse')}</button></div></div>
     </aside>
-    <main class="main" id="main" tabindex="-1"><div class="main-in${S.enter ? ' enter' : ''}">${loadingNote()}${S.infoMissing && isBoss() ? setupBanner() : ''}${elevBanner()}${OWNER_TABS.includes(tab) && !isBoss() && !can(tab) ? vLocked(tab) : TAB_VIEWS[tab]()}</div></main>
+    <main class="main" id="main" tabindex="-1"><div class="main-in${S.enter ? ' enter' : ''}">${loadingNote()}${S.infoMissing && isBoss() ? setupBanner() : ''}${elevBanner()}${OWNER_TABS.includes(tab) && !isBoss() && !can(tab) ? vLocked(tab) : tabify(tab, TAB_VIEWS[tab](), label)}</div></main>
   </div>`;
 }
 export function gate(title, msg, signOut) { return `<div class="center"><div><img class="logo-hero" src="${LOGO_LG}" alt="" width="180" height="180"><h1 style="font:400 30px/1.1 var(--f-slab)">${esc(title)}</h1><p class="muted">${esc(msg)}</p>${signOut ? '<button class="btn" data-act="logout">Sign out</button>' : ''}</div></div>`; }
