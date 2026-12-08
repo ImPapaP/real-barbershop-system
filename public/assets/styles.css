@@ -2342,3 +2342,4 @@ html.intro-on,html.intro-on body{overflow:hidden}
 .seg-opt input:focus-visible + span{outline:2px solid var(--ink-2);outline-offset:1px}
 .pay-how .fgrid{margin-top:10px;align-items:end}
 .pay-rows select{width:auto}
+.totals .hint{font-family:var(--f-body,inherit);letter-spacing:0}
