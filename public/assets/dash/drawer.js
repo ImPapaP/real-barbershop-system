@@ -2,6 +2,7 @@
 // (handover). Kept on the day's closing record: closings/{date}.shifts = [{ id, openAt, float, by, byName, closeAt,
 // counted, note, closedByName }]. Expected cash = starting cash + cash sales rung up during the shift − cash
 // expenses recorded during the shift. The day's own count (Close the day) stays as before.
+import { drawerOutSum } from './payout.js';
 import { esc, fmtTime, sum } from '../shared.js';
 import { ACT, FORM, S } from './state.js';
 import { chip, field, money, newId, num, put, round2, today, toast } from './core.js';
@@ -15,7 +16,8 @@ export const openShiftOn = d => shiftsOn(d).find(s => !s.closeAt);
 export function shiftCash(s) {
   const to = s.closeAt || Date.now(), inWin = t => t >= s.openAt && t <= to;
   const cashIn = round2(sum(S.sales.filter(x => inWin(x.at || 0)), x => paidIn(x, 'Cash')));
-  const cashOut = round2(sum(S.expenses.filter(e => e.method === 'Cash' && inWin(e.createdAt || 0)), e => e.amount || 0));
+  const d = new Date(s.openAt + 8 * 3600e3).toISOString().slice(0, 10);
+  const cashOut = round2(sum(S.expenses.filter(e => e.method === 'Cash' && inWin(e.createdAt || 0)), e => e.amount || 0) + drawerOutSum(d, s.openAt, to)); // cash expenses + staff pay taken from the drawer
   const expected = round2((s.float || 0) + cashIn - cashOut);
   return { cashIn, cashOut, expected, diff: s.counted == null ? null : round2(s.counted - expected) };
 }

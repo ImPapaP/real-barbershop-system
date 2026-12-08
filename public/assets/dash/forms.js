@@ -1,4 +1,5 @@
 // Dashboard · Form submissions (data-form).
+import { PAY_METHODS, drawerAdd, methodLabel, readMethod } from './payout.js';
 import { guardLock } from './payroll.js';
 import { warnConflicts } from './teamx.js';
 import { DAYS_LONG, STARTER, cleanCode, defaultFaq, fmtTime, isServiceStaff, lateFine, lateRateOf, phoneKey, publicBarber, startMs, sum, toMin } from '../shared.js';
@@ -133,7 +134,7 @@ Object.assign(FORM, {
     const groups = svcRole ? fd.getAll('groups') : []; if (svcRole && !groups.length) return modalErr(f, 'Pick which services they take bookings for.');
     const shifts = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) if (fd.has('in-' + d)) { const a = String(fd.get('start-' + d) || ''), b = String(fd.get('end-' + d) || ''); if (!a || !b || toMin(b) <= toMin(a)) return modalErr(f, `${DAYS_LONG[d]}: the shift must end after it starts.`); shifts[d] = [a, b]; }
     const productFee = svcRole && fd.has('pf') ? { threshold: Math.max(0, num(fd.get('pfThreshold'))), low: Math.max(0, num(fd.get('pfLow'))), high: Math.max(0, num(fd.get('pfHigh'))) } : null;
-    const data = { name, title: String(fd.get('title') || '').trim(), phone: String(fd.get('phone') || '').trim(), specialty: String(fd.get('specialty') || '').trim(), bio: String(fd.get('bio') || '').trim().slice(0, 300), role, rate, productFee, noDeposit: svcRole && fd.has('noDeposit'), dailyPay: Math.max(0, Number(fd.get('dailyPay')) || 0), payType: ['quota', 'monthly'].includes(fd.get('payType')) ? fd.get('payType') : 'daily', monthlyPay: Math.max(0, Number(fd.get('monthlyPay')) || 0), groups, tiers: svcRole ? fd.getAll('tiers') : [], chair: fd.get('chair') ? +fd.get('chair') : '', shifts, gov: fd.has('gov'), govBasis: Math.max(0, Number(fd.get('govBasis')) || 0), slipEmail: String(fd.get('slipEmail') || '').trim(), wtax: fd.has('wtax'), mwe: fd.has('mwe'), no13: fd.has('no13'), days: Object.keys(shifts).map(Number).sort(), lateFine: String(fd.get('lateFine') ?? '').trim() === '' ? null : Math.max(0, num(fd.get('lateFine'))), shiftStart: '' };
+    const data = { name, title: String(fd.get('title') || '').trim(), phone: String(fd.get('phone') || '').trim(), specialty: String(fd.get('specialty') || '').trim(), bio: String(fd.get('bio') || '').trim().slice(0, 300), role, rate, productFee, noDeposit: svcRole && fd.has('noDeposit'), dailyPay: Math.max(0, Number(fd.get('dailyPay')) || 0), payType: ['quota', 'monthly'].includes(fd.get('payType')) ? fd.get('payType') : 'daily', monthlyPay: Math.max(0, Number(fd.get('monthlyPay')) || 0), groups, tiers: svcRole ? fd.getAll('tiers') : [], chair: fd.get('chair') ? +fd.get('chair') : '', shifts, gov: fd.has('gov'), govBasis: Math.max(0, Number(fd.get('govBasis')) || 0), slipEmail: String(fd.get('slipEmail') || '').trim(), wtax: fd.has('wtax'), mwe: fd.has('mwe'), no13: fd.has('no13'), payBy: PAY_METHODS.includes(String(fd.get('payBy'))) ? String(fd.get('payBy')) : 'Cash', days: Object.keys(shifts).map(Number).sort(), lateFine: String(fd.get('lateFine') ?? '').trim() === '' ? null : Math.max(0, num(fd.get('lateFine'))), shiftStart: '' };
     const id = f.dataset.id, old = id ? staffById(id) : null;
     const ok = id ? await patch('staff', id, { ...data, active: fd.has('active') }) : await put('staff', newId(), { ...data, active: true, since: today() });
     if (ok && id && fd.has('idSss')) { const g = k => String(fd.get(k) || '').trim().slice(0, 20); await put('staffPrivate', id, { sss: g('idSss'), philhealth: g('idPh'), pagibig: g('idHdmf'), tin: g('idTin'), at: Date.now() }); }
@@ -146,7 +147,8 @@ Object.assign(FORM, {
   async payout(f) {
     const fd = new FormData(f), amt = num(fd.get('amount')), bid = f.dataset.id;
     if (amt <= 0) return modalErr(f, 'Enter an amount above zero.');
-    if (await put('payouts', newId(), { barberId: bid, amount: round2(amt), date: String(fd.get('date') || today()), note: String(fd.get('note') || '').trim(), createdAt: Date.now() })) { logAct('money', `Paid ${staffName(bid)} ${money(amt, 1)}`); closeModal(); toast(`Paid ${staffName(bid)} ${money(amt, 1)}`); }
+    const how = readMethod(fd), id = newId();
+    if (await put('payouts', id, { barberId: bid, amount: round2(amt), date: how.paidOn, note: String(fd.get('note') || '').trim(), method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() })) { if (how.fromDrawer) await drawerAdd(how.paidOn, id, amt); logAct('money', `Paid ${staffName(bid)} ${money(amt, 1)} by ${methodLabel(how)}`); closeModal(); toast(`Paid ${staffName(bid)} ${money(amt, 1)} by ${how.method}`); }
   },
   async client(f) {
     const fd = new FormData(f), name = String(fd.get('name') || '').trim();

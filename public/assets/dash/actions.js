@@ -1,4 +1,5 @@
 // Dashboard · Button actions (data-act) and change handlers (data-change).
+import { drawerDel } from './payout.js';
 import { guardLock } from './payroll.js';
 import { STARTER, STARTER_PRODUCTS, STARTER_STAFF, canServe, commissionFor, esc, fmtBday, fmtTime, isServiceStaff, phoneKey, publicBarber, startMs, sum, withOption } from '../shared.js';
 import { bannerBlob } from '../banner.js';
@@ -282,7 +283,7 @@ Object.assign(ACT, {
     const ok = !on === def ? await del('attendance', id) : await put('attendance', id, { date: d, barberId: b.id, present: !on, at: Date.now() });
     if (ok) { logAct('staff', `Marked ${b.name} ${!on ? 'in' : 'absent'} on ${fmtDate(d)}`); toast(`${b.name}: ${!on ? 'in' : 'absent'} on ${fmtDate(d)}`); }
   },
-  async delPayout(el) { if (!armed(el)) return; const p = S.payouts.find(x => x.id === el.dataset.id); if (await del('payouts', el.dataset.id)) { logAct('money', `Deleted a ${money(p ? p.amount : 0, 1)} payout to ${staffName(p && p.barberId)} (${p ? fmtDate(p.date) : ''})`); toast('Payout deleted'); } },
+  async delPayout(el) { if (!armed(el)) return; const p = S.payouts.find(x => x.id === el.dataset.id); if (await del('payouts', el.dataset.id)) { if (p && p.fromDrawer) await drawerDel(p.date, p.id); logAct('money', `Deleted a ${money(p ? p.amount : 0, 1)} payout to ${staffName(p && p.barberId)} (${p ? fmtDate(p.date) : ''})`); toast('Payout deleted'); } },
   newClient() { clientModal(null); },
   async remind(el) {
     S.reminding = el.dataset.id; render();

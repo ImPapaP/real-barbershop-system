@@ -344,8 +344,17 @@ async def contributions_and_payroll_lock(c):
     pg = await c.new_page(); await sign_in(pg, 'alex@demo.realbarbers')
     await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
     check(await pg.locator('h2:has-text("Contributions to remit")').count() == 1, 'contributions panel')
-    await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(200); await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(2500)
+    await pg.click('[data-act=payAll]'); await pg.wait_for_timeout(400)
+    await pg.select_option('select[name=m_lyndon]', 'GCash'); check(await pg.locator('input[name=r_lyndon]').is_visible(), 'online shows a reference box')
+    await pg.fill('input[name=r_lyndon]', '7012345678'); await pg.check('input[name=d_angelo]'); await pg.click('form[data-form=payAll] button[type=submit]'); await pg.wait_for_timeout(2500)
     slips = await store_get(pg, 'payslips/'); lyn = [x for x in slips if x['staffId'] == 'lyndon'][0]
+    check(lyn['method'] == 'GCash' and lyn['ref'] == '7012345678' and not lyn['fromDrawer'], f'paid by GCash with the reference: {lyn.get("method")}')
+    cashers = [x for x in slips if x['method'] == 'Cash' and x.get('fromDrawer')]
+    close = [x for x in await store_get(pg, 'closings/') if x.get('drawerOut')]
+    check(cashers and close and abs(sum(x['amount'] for x in close[0]['drawerOut']) - sum(x['net'] for x in cashers)) < 0.02, 'cash from the drawer is noted for Close the day')
+    await pg.goto(D + '#overview'); await pg.wait_for_timeout(900); await pg.click('[data-act=closeDay]'); await pg.wait_for_timeout(500)
+    check(await pg.locator('#modal :text("Staff pay from the drawer")').count() == 1, 'Close the day subtracts staff pay taken from the drawer')
+    await pg.keyboard.press('Escape'); await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
     check(lyn['gov']['ee'] > 0 and lyn.get('wtax', 0) > 0 and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'] - lyn.get('wtax', 0))) < 0.02, 'contributions and withholding tax come off the net pay')
     await pg.click('[data-act=payLock]'); await pg.wait_for_timeout(700)
     check(await pg.locator('.lock-banner').count() == 1, 'payroll locked')
@@ -428,8 +437,9 @@ async def day_off_conflicts_partial_delivery_13th(c):
     check(len(rest) == 1 and rest[0]['items'][0]['qty'] == 4 and rest[0]['status'] == 'confirmed', f'the 4 that didn’t arrive stay on order: {rest}')
     await pg.goto(D + '#payroll'); await pg.wait_for_timeout(1300)
     check(await pg.locator('h2:has-text("13th month pay")').count() == 1 and await pg.locator('h2:has-text("Holidays for pay")').count() == 1, 'payroll shows the 13th month and holidays')
-    await pg.locator('[data-act=pay13]').first.click(); await pg.wait_for_timeout(700)
-    check(any(p.get('bonus13') for p in await store_get(pg, 'payouts/')), '13th month marked paid')
+    await pg.locator('[data-act=pay13]').first.click(); await pg.wait_for_timeout(400)
+    await pg.click('form[data-form=pay13] .seg-opt:has-text("Bank")'); await pg.click('form[data-form=pay13] button[type=submit]'); await pg.wait_for_timeout(700)
+    check(any(p.get('bonus13') and p.get('method') == 'Bank transfer' for p in await store_get(pg, 'payouts/')), '13th month marked paid by bank transfer')
 
 @t
 async def search_and_owner_set_pay(c):
