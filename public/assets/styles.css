@@ -2357,7 +2357,7 @@ html.intro-on,html.intro-on body{overflow:hidden}
 .tbl-tight td,.tbl-tight th{padding-block:8px}
 /* ---------- tabs inside a page (#payroll/gov) ---------- */
 .page-tabs{position:sticky;top:0;z-index:20;margin:-6px 0 18px;background:var(--bg);border-bottom:1px solid var(--line)}
-.pt-in{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pt-in{position:relative;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .pt-in::-webkit-scrollbar{display:none}
 .pt{position:relative;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:11px 14px 12px;font-weight:600;font-size:14.5px;color:var(--muted);text-decoration:none;border-radius:8px 8px 0 0}
 .pt:hover{color:var(--ink);background:var(--surface-2)}
