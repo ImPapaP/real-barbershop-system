@@ -1,6 +1,7 @@
 // "Your booking" page, opened from the confirmation email or after paying on PayMongo.
 // Shows the booking status and lets the customer reschedule or cancel within the policy.
 import { db, call, demoBar, resetDemo } from './fb.js';
+import { clientPushOn, disableClientPush, enableClientPush, installCard, isIOS, netBanner, pushSupported, registerSW, standalone } from './pwa.js';
 import { worksOn, celebrate, $, esc, money, priceLabel, fmtTime, fmtDate, DAYS, MONTHS, dowOf, sum, policyOf, availableTimes, bookableDates, timeChips, STARTER, icsFor, brand, LOGO_LG, resizeImage, phNow, monthGrid, shiftMonth, BACK_IC, receiptHTML, loyaltyState, loyaltyStamps, loyaltySummary } from './shared.js';
 
 const q = new URLSearchParams(location.search);
@@ -124,12 +125,19 @@ function rateCard(b) {
 }
 const cutCard = b => b.cutPhoto ? `<section class="panel"><div class="panel-h"><h2>Your cut</h2></div><img class="cut-photo" src="${b.cutPhoto}" alt="Photo of your haircut"><p class="muted small" style="margin-top:8px">Show this next time to get the same cut.</p></section>` : '';
 // ---------- walk-in ticket (joined from the QR poster) ----------
+// Phone notifications for this booking (and the client's later ones on this phone)
+function pushCard(b, walkin) {
+  const on = clientPushOn(), ios = isIOS() && !standalone() && !pushSupported();
+  return `<section class="panel push-card"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><div><h2 style="margin:0">${on ? 'Notifications on' : 'Get notified on this phone'}</h2>
+    <p class="muted small" style="margin:4px 0 0">${walkin ? 'We’ll tell you when you’re next, so you can step out while you wait.' : 'Your confirmation, a reminder the day before and 2 hours before, and any change to your booking.'}${ios ? ' On iPhone, add REAL Barbers to your Home Screen first.' : ''}</p>${S.push && S.push.err ? `<p class="err small">${esc(S.push.err)}</p>` : ''}</div>
+    ${on ? '<button class="btn btn-sm btn-ghost" data-act="pushOff">Turn off</button>' : `<button class="btn btn-sm btn-primary" data-act="pushOn" ${S.push && S.push.busy ? 'disabled' : ''}>${S.push && S.push.busy ? '<span class="spinner"></span>' : ios ? 'How to' : 'Turn on'}</button>`}</div></section>`;
+}
 function walkinView(b) {
   const Q = b.queue;
   if (b.status === 'inchair') return `<div class="status-hero">${chipHTML('good', '✂', 'In the chair')}<h1>You’re up, ${esc(String(b.name).split(' ')[0])}</h1><p class="muted">Enjoy your cut.</p></div>`;
   if (b.status !== 'waiting') return `<div class="status-hero">${chipHTML('mute', '–', b.status === 'done' ? 'Completed' : 'Not in the queue')}<h1>${b.status === 'done' ? 'Thanks for visiting' : 'You’re no longer in the queue'}</h1><a class="btn btn-accent" href="./#book">Book your next cut</a></div>${b.status === 'done' ? receiptCard(b) + rateCard(b) + cutCard(b) + loyaltyCard(b) : ''}`;
   return `<div class="status-hero walkin-ticket"><p class="eyebrow">Walk-in queue · ${fmtDate(b.date)}</p><div class="qbig" aria-label="Queue number">#${esc(Q ? Q.queueNo : '')}</div>
-    <h1>${Q && Q.ahead ? `${Q.ahead} ahead of you` : 'You’re next'}</h1><p class="muted">Stay close to the shop. We’ll call your name. This page updates by itself.</p><span class="live-dot">Live</span></div>${refCard(b)}`;
+    <h1>${Q && Q.ahead ? `${Q.ahead} ahead of you` : 'You’re next'}</h1><p class="muted">Stay close to the shop. We’ll call your name. This page updates by itself.</p><span class="live-dot">Live</span></div>${pushCard(b, true)}${refCard(b)}`;
 }
 
 function body() {
@@ -156,6 +164,7 @@ function body() {
     case 'booked': return `<div class="status-hero">${S.justPaid ? '<span class="success-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : chipHTML('good', '✓', 'Confirmed')}<h1>${S.justPaid ? 'You’re booked!' : 'See you ' + fmtDate(b.date)}</h1>
         <p class="muted">${fmtTime(b.time)} with ${esc(b.barberName || 'your barber')}. Please arrive on time: ${(b.deposit && b.deposit.status === 'none') ? `if you’re ${pol.lateMinutes} minutes late or more, your slot may go to a walk-in.` : `you have ${pol.lateMinutes} minutes; after that the down payment is kept and the full price is still due.`}</p></div>
         ${todayCards(b)}
+        ${pushCard(b)}
         ${refCard(b)}
         ${details(b)}
         ${guestsCard(b)}
@@ -212,6 +221,12 @@ const fileToData = blob => new Promise((res, rej) => { const r = new FileReader(
 
 const ACT = {
   resetDemo,
+  async pushOn() {
+    if (isIOS() && !standalone() && !pushSupported()) { const { install } = await import('./pwa.js'); install('REAL Barbers'); return; }
+    S.push = { busy: true, err: '' }; render();
+    const r = await enableClientPush(ID, TOKEN); S.push = { busy: false, err: r.error || '' }; render(); if (r.ok) toast('Notifications are on');
+  },
+  async pushOff() { await disableClientPush(ID, TOKEN); S.push = { busy: false, err: '' }; render(); toast('Notifications off on this phone'); },
   async refRemove() { try { S.b = { ...S.b, ...(await call('removeRefPhoto', { id: ID, token: TOKEN })) }; S.ref = { busy: false, preview: '', err: '' }; } catch (e) { S.ref.err = e.message || 'Couldn’t remove it.'; } render(); },
   rsCal(el) { S.rs.calM = shiftMonth(el.dataset.m, +el.dataset.v); render(); },
   async copy(el) { try { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); } catch (_) { toast(el.dataset.text); } },
@@ -282,3 +297,4 @@ document.addEventListener('change', async e => {
 
 render();
 if (ID && TOKEN) load();
+registerSW('sw.js'); netBanner('You’re offline. Your booking will update when the internet is back.'); installCard({ text: 'Keep this booking, get reminders and book again in two taps.' });

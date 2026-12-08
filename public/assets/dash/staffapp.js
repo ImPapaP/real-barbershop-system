@@ -1,5 +1,6 @@
 // Dashboard · Time clock, My day / My pay, closing the day, owner PIN and sign-in settings.
 import { myTargetPanel } from './staff2.js';
+import { appBtn, pushOn } from './push.js';
 import { drawerOutSum, methodLabel } from './payout.js';
 import { guardLock, otMinsOf } from './payroll.js';
 import { clockPinForm, myRequestsPanel } from './teamx.js';
@@ -98,6 +99,7 @@ export function vMe() {
     ${lv ? `<p>You’re on ${lv.paid ? 'paid' : 'unpaid'} leave today${lv.note ? ` (${esc(lv.note)})` : ''}.</p>` : tc ? `<p class="clock-big">${esc(clockLine(tc))}</p>${tc.outHM ? '' : '<p class="muted small">Scan the time clock QR again when you leave.</p>'}` : `<p class="clock-big muted">Not timed in yet</p><p class="muted small">Scan the time clock QR by the door with your phone camera. Time in by ${fmtTime(shiftStartOf(b, pol(), today()))}; each started 15 minutes late is ${money(lateRateOf(b))} off your pay.</p>`}</section>
   <section class="panel"><div class="panel-h"><h2>Today</h2><span class="muted small">${todays.length} client${todays.length === 1 ? '' : 's'}</span></div>${todays.length ? `<ul class="list">${todays.map(row).join('')}</ul>` : '<p class="empty">No bookings with you today yet. Walk-ins show here when the front desk assigns them to you.</p>'}</section>
   ${myRequestsPanel()}
+  ${pushOn() ? '' : `<section class="panel me-app"><div class="panel-h"><h2>Get it on your phone</h2></div><p class="muted small">Turn on notifications to hear about new bookings for you, answers to your requests and your payslip, even with the app closed.</p><div class="row"><button class="btn btn-sm btn-primary" data-act="pushToggle">Turn on notifications</button>${appBtn()}</div></section>`}
   <section class="panel"><div class="panel-h"><h2>Time clock PIN</h2>${b.clockPin ? chip({ kind: 'good', icon: '✓', label: 'Set' }) : chip({ kind: 'warn', icon: '!', label: 'Not set' })}</div><p class="muted small">Use it on the shop’s tablet (Time clock kiosk) when you can’t scan the QR with your phone.</p>${clockPinForm('', b.clockPin)}</section>
   <section class="panel"><div class="panel-h"><h2>Next 7 days</h2></div>${next.length ? next.reduce((h, a, i, arr) => h + (i === 0 || arr[i - 1].date !== a.date ? `${i ? '</ul>' : ''}<h3 class="dc-h">${fmtDate(a.date)}</h3><ul class="list">` : '') + row(a) + (i === arr.length - 1 ? '</ul>' : ''), '') : '<p class="empty">Nothing booked with you yet.</p>'}</section>`;
 }

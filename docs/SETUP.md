@@ -176,7 +176,7 @@ When a client books online, sends a GCash screenshot, or joins the walk-in queue
 
 ## Phone notifications
 
-Each phone or tablet turns them on in the side menu (📵 / 📲). The server sends new online bookings, GCash screenshots, QR walk-ins (owner and front desk), staff requests and low stock (owner) through Firebase Cloud Messaging, even when the dashboard is closed. Set up once: Firebase console → Project settings → Cloud Messaging → **Web Push certificates → Generate key pair**, then paste the key as `VAPID_KEY` in `public/assets/firebase-config.js`. On iPhone, add the dashboard to the Home Screen first. Without the key (and in the demo), notifications still show while the dashboard is open in the background.
+Each phone or tablet turns them on in the side menu (📵 / 📲). The server sends new online bookings, GCash screenshots, QR walk-ins (owner and front desk), staff requests and low stock (owner) through Firebase Cloud Messaging, even when the dashboard is closed. Set up once: Firebase console → Project settings → Cloud Messaging → **Web Push certificates → Generate key pair**, then paste the key as `VAPID_KEY` in `public/assets/firebase-config.js`. The same key turns on notifications in the customer app (`clientPush/`) and for barbers in the staff app. On iPhone, add the app to the Home Screen first. Without the key (and in the demo), notifications still show while the dashboard is open in the background.
 
 ## Live Google reviews
 

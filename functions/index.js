@@ -103,6 +103,7 @@ async function notify(kind, id, a, info, { sms = true, email = true, shop = null
   if (sms && a.phone) results.sms = await sendSms(smsCfg, a.phone, smsText(kind, v, info));
   if (email && a.email && a.token) results.email = await sendEmail(mailCfg, a.email, emailContent(kind, v, info, bookingLink(id, a.token)));
   if (shop) results.shop = await sendEmail(mailCfg, SHOP_EMAIL.value(), emailContent(shop, v, info, `${site()}/r3al-hq-7m2k/#schedule`));
+  if (!kind.startsWith('shop_') && a.phone && a.token) results.push = await pushClient(a.phone, smsText(kind, v, info), bookingLink(id, a.token), `${kind}-${id}`, info);
   await apptRef(id).update({ notices: FieldValue.arrayUnion({ at: Date.now(), kind, ...results }) }).catch(() => {});
   return results;
 }
@@ -114,6 +115,7 @@ async function sendTo(kind, person, info, link, { email = true } = {}) {
   const out = {};
   if (person.phone) out.sms = await sendSms(smsCfg, normalizePhone(person.phone) || person.phone, smsText(kind, person, info));
   if (email && person.email) out.email = await sendEmail(mailCfg, person.email, emailContent(kind, person, info, link));
+  if (person.phone) out.push = await pushClient(person.phone, smsText(kind, person, info), link || site(), kind, info);
   return out;
 }
 // Owner (after the two-step code), receptionist, or any account the owner PIN has unlocked. Not plain staff accounts.
@@ -1250,6 +1252,52 @@ export const nightlyBackup = onSchedule({ schedule: '0 3 * * *', timeZone: 'Asia
 });
 // =============== texts to staff (Dashboard → Staff → Team → Texts to staff) ===============
 // Off until the owner turns each one on (info.policy.staffTexts); a staff member can be left out (staff.textMe false).
+// =============== phone notifications in the customer app (clientPush/) ===============
+// A client turns them on from their booking page; the phone's push address is saved against their mobile number, so
+// every later booking on that number reaches the same phone. Only this server reads clientPush/.
+const pushKey = t => String(t).replace(/[/\s]/g, '_').slice(0, 400);
+export const clientPush = onCall(async req => {
+  await limit(req, 'cpush', 20, 60);
+  const { id, a } = await bookingFromToken({ id: req.data && req.data.id, token: req.data && req.data.t });
+  const phone = normalizePhone(a.phone || ''); if (!phone) throw new HttpsError('failed-precondition', 'This booking has no mobile number.');
+  const tok = String(req.data.push || '').slice(0, 4096); if (tok.length < 20) throw new HttpsError('invalid-argument', 'This phone didn’t give a push address. Try again.');
+  const ref = db.doc(`clientPush/${pushKey(tok)}`);
+  if (req.data.off) { await ref.delete().catch(() => {}); return { ok: true, on: false }; }
+  await ref.set({ token: tok, phone, bookingId: id, at: Date.now() }, { merge: true });
+  return { ok: true, on: true };
+});
+// body: the same words as the text message, without the "REAL Barbers:" in front (the notification shows the name)
+async function pushClient(phone, body, link, tag, info) {
+  const num = normalizePhone(phone || ''); if (!num || !body) return 0;
+  const snap = await db.collection('clientPush').where('phone', '==', num).limit(10).get(); if (snap.empty) return 0;
+  const docs = snap.docs, title = (info && info.shop && info.shop.name) || 'REAL Barbers', text = String(body).replace(/^[^:]{1,40}:\s*/, '');
+  try {
+    const r = await getMessaging().sendEachForMulticast({ tokens: docs.map(d => d.data().token), webpush: { notification: { title, body: text, icon: `${site()}/assets/icons/app-192.png` }, fcmOptions: { link } }, data: { link, tag: String(tag || '').slice(0, 60) } });
+    await Promise.all(r.responses.map((x, i) => !x.success && /registration-token-not-registered|invalid-argument|invalid-registration-token/.test((x.error && x.error.code) || '') ? docs[i].ref.delete().catch(() => {}) : null));
+    return r.successCount;
+  } catch (e) { logger.warn('client push failed', e.message); return 0; }
+}
+// Walk-in queue (QR): when someone leaves the queue, the person now first in line gets "You're next".
+export const pushQueueNext = onDocumentWritten({ document: 'appointments/{id}' }, async event => {
+  const b = event.data.before.exists ? event.data.before.data() : null, a = event.data.after.exists ? event.data.after.data() : null;
+  const x = a || b; if (!x || x.source !== 'walk-in' || !b || b.status !== 'waiting' || (a && a.status === 'waiting')) return;
+  const q = await db.collection('appointments').where('date', '==', x.date).where('source', '==', 'walk-in').where('status', '==', 'waiting').get();
+  const next = q.docs.sort((m, n) => (m.data().queueNo || 0) - (n.data().queueNo || 0))[0]; if (!next || next.data().nextPushed) return;
+  const n = next.data(), info = await loadInfo();
+  if (await pushClient(n.phone, `You're next, ${String(n.name || '').split(' ')[0] || 'there'}. Please head back to the shop.`, bookingLink(next.id, n.token), `next-${next.id}`, info)) await next.ref.update({ nextPushed: true }).catch(() => {});
+});
+
+// Staff app: barbers who turned on notifications get their own news (free, unlike the texts below)
+async function pushStaff(staffId, title, body, link = 'me') {
+  if (!staffId) return 0;
+  const snap = await db.collection('pushTokens').where('staffId', '==', staffId).get(); if (snap.empty) return 0;
+  const docs = snap.docs.filter(d => d.data().token), url = `/${DASH_DIR}/#${link}`; if (!docs.length) return 0;
+  try {
+    const r = await getMessaging().sendEachForMulticast({ tokens: docs.map(d => d.data().token), webpush: { notification: { title, body, icon: '/assets/icons/staff-192.png' }, fcmOptions: { link: url } }, data: { link: url, tag: title.slice(0, 40) } });
+    await Promise.all(r.responses.map((x, i) => !x.success && /registration-token-not-registered|invalid-argument|invalid-registration-token/.test((x.error && x.error.code) || '') ? docs[i].ref.delete().catch(() => {}) : null));
+    return r.successCount;
+  } catch (e) { logger.warn('staff push failed', e.message); return 0; }
+}
 async function textStaffMember(info, staffId, message) {
   if (!staffId) return false;
   const snap = await db.doc(`staff/${staffId}`).get(); const b = snap.exists ? snap.data() : null;
@@ -1260,23 +1308,26 @@ const ST = info => ({ booking: false, schedule: false, payslip: false, ...((info
 export const textStaffBookings = onDocumentWritten({ document: 'appointments/{id}', secrets: NOTIFY_SECRETS }, async event => {
   const b = event.data.before.exists ? event.data.before.data() : null, a = event.data.after.exists ? event.data.after.data() : null;
   if (!a || a.source === 'walk-in' || !a.barberId || !a.date || a.date < phNow().date) return;
-  const info = await loadInfo(); if (!ST(info).booking) return;
+  const info = await loadInfo(), sms = ST(info).booking;
+  const tell = async (id, title, msg) => { await pushStaff(id, title, msg, 'me'); if (sms) await textStaffMember(info, id, `${title}: ${msg}`); };
   const live = x => x && ['booked', 'waiting'].includes(x.status), when = `${fmtDatePH(a.date)} ${fmt12(a.time)}`, what = `${a.name || 'a client'}${a.serviceIds ? ', ' + servicesById(info, a.serviceIds).map(s => s && s.name).filter(Boolean).join(' + ') : ''}`;
-  if (live(a) && (!live(b) || b.barberId !== a.barberId)) await textStaffMember(info, a.barberId, `New booking for you: ${when} with ${what}.`);
-  else if (live(a) && live(b) && b.barberId === a.barberId && (b.date !== a.date || b.time !== a.time)) await textStaffMember(info, a.barberId, `Booking moved: ${what} is now ${when}.`);
-  else if (b && live(b) && a.status === 'cancelled' && b.barberId === a.barberId) await textStaffMember(info, a.barberId, `Booking cancelled: ${what} on ${when}.`);
-  if (live(b) && live(a) && b.barberId && b.barberId !== a.barberId) await textStaffMember(info, b.barberId, `${b.name || 'A booking'} on ${fmtDatePH(b.date)} ${fmt12(b.time)} was moved to another barber.`);
+  if (live(a) && (!live(b) || b.barberId !== a.barberId)) await tell(a.barberId, 'New booking for you', `${when} with ${what}.`);
+  else if (live(a) && live(b) && b.barberId === a.barberId && (b.date !== a.date || b.time !== a.time)) await tell(a.barberId, 'Booking moved', `${what} is now ${when}.`);
+  else if (b && live(b) && a.status === 'cancelled' && b.barberId === a.barberId) await tell(a.barberId, 'Booking cancelled', `${what} on ${when}.`);
+  if (live(b) && live(a) && b.barberId && b.barberId !== a.barberId) await tell(b.barberId, 'Booking moved to another barber', `${b.name || 'A booking'} on ${fmtDatePH(b.date)} ${fmt12(b.time)}.`);
 });
 export const textStaffSchedule = onDocumentWritten({ document: 'shiftChanges/{id}', secrets: NOTIFY_SECRETS }, async event => {
   const b = event.data.before.exists ? event.data.before.data() : null, a = event.data.after.exists ? event.data.after.data() : null;
   if (!a || !b || b.status !== 'requested' || !['approved', 'declined'].includes(a.status)) return;
-  const info = await loadInfo(); if (!ST(info).schedule) return;
-  await textStaffMember(info, a.staffId, `Your schedule change for ${fmtDatePH(a.date)} was ${a.status}.`);
+  const info = await loadInfo(), msg = `Your schedule change for ${fmtDatePH(a.date)} was ${a.status}.`;
+  await pushStaff(a.staffId, `Schedule change ${a.status}`, msg, 'me');
+  if (ST(info).schedule) await textStaffMember(info, a.staffId, msg);
 });
 export const textStaffPayslip = onDocumentCreated({ document: 'payslips/{id}', secrets: NOTIFY_SECRETS }, async event => {
   const s = event.data && event.data.data(); if (!s || s.draft) return;
-  const info = await loadInfo(); if (!ST(info).payslip) return;
-  await textStaffMember(info, s.staffId, `Your payslip is ready: P${Math.round(s.net || 0).toLocaleString('en-PH')} net${s.method ? ` by ${s.method}` : ''}. See it in My pay on the dashboard.`);
+  const info = await loadInfo(), net = `P${Math.round(s.net || 0).toLocaleString('en-PH')} net${s.method ? ` by ${s.method}` : ''}`;
+  await pushStaff(s.staffId, 'Your payslip is ready', `${net}. Tap to see it in My pay.`, 'me');
+  if (ST(info).payslip) await textStaffMember(info, s.staffId, `Your payslip is ready: ${net}. See it in My pay on the dashboard.`);
 });
 const fmt12 = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return `${h % 12 || 12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 

@@ -38,7 +38,7 @@ without the PIN, unlock payroll. The **owner PIN** lets a receptionist do one ow
 - **Time in / out**: scan the time clock QR at the shop, or use the kiosk with your PIN.
 - **My day**: today's clients, the next 7 days, your target progress, and requests (change my schedule, ask for an expense refund).
 - **My pay**: payslips, commission and tips. Ask the owner if something looks wrong.
-- Texts about new bookings, schedule answers and payslips come to your phone if the owner turns them on.
+- **The REAL Staff app**: install it from the dashboard (Install app in the menu; on iPhone, Share → Add to Home Screen), then tap **Turn on notifications** on My day. New bookings for you, schedule answers and payslips arrive for free. Texts come too if the owner turns them on.
 
 ## Accounts the shop owns
 

@@ -85,4 +85,13 @@ test('a receptionist can block time and park a sale; a barber can’t', async ()
   await assertSucceeds(setDoc(doc(as('desk'), 'blocks/k1'), { date: '2026-12-20', time: '12:00', mins: 60 }));
   await assertFails(setDoc(doc(as('barber'), 'blocks/k2'), { date: '2026-12-20', time: '12:00', mins: 60 }));
 });
+test('notification addresses: each device saves only its own role and staff member; client ones are server-only', async () => {
+  await assertSucceeds(setDoc(doc(as('barber'), 'pushTokens/t1'), { token: 'x', uid: 'barber', role: 'staff', staffId: 'lyndon' }));
+  await assertFails(setDoc(doc(as('barber'), 'pushTokens/t2'), { token: 'x', uid: 'barber', role: 'owner', staffId: 'lyndon' }));
+  await assertFails(setDoc(doc(as('barber'), 'pushTokens/t3'), { token: 'x', uid: 'barber', role: 'staff', staffId: 'vince' }));
+  await assertSucceeds(setDoc(doc(as('desk'), 'pushTokens/t4'), { token: 'x', uid: 'desk', role: 'desk', staffId: '' }));
+  await assertFails(getDoc(doc(as('owner'), 'pushTokens/t1')));
+  await assertFails(setDoc(doc(anon(), 'clientPush/c1'), { token: 'x', phone: '639170000100' }));
+  await assertFails(getDoc(doc(as('owner'), 'clientPush/c1')));
+});
 assert.ok(true);

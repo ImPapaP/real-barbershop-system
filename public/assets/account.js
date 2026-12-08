@@ -1,6 +1,7 @@
 // My visits: clients log in with their mobile number and a code sent by text, then see their bookings,
 // past visits, receipts and loyalty card, and can book the same again in one tap.
 import { db, call, demo, demoBar } from './fb.js';
+import { installCard, netBanner, registerSW } from './pwa.js';
 import { $, esc, money, fmtDate, fmtTime, MONTHS, STARTER, brand, BACK_IC, fmtBday, phNow, loyaltyState, loyaltySummary } from './shared.js';
 
 const KEY = 'rb-session';
@@ -109,3 +110,4 @@ document.addEventListener('click', async e => {
 render();
 db.doc('public/info').get().then(s => { if (s.exists) { S.info = { ...STARTER, ...s.data(), shop: { ...STARTER.shop, ...(s.data().shop || {}) } }; render(); } }).catch(() => {});
 if (S.session) load();
+registerSW('sw.js'); netBanner(); installCard();

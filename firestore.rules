@@ -131,10 +131,13 @@ service cloud.firestore {
     match /training/{uid} { allow read: if boss() || (signedIn() && request.auth.uid == uid); allow write: if isAdmin() && request.auth.uid == uid; }
     // phone notification addresses: each signed-in device saves or removes its own; only the server reads them
     match /pushTokens/{id} {
-      allow create, update: if isAdmin() && request.resource.data.uid == request.auth.uid;
+      // the role and staff member saved with the address must be the device's own, so nobody gets another role's news
+      allow create, update: if isAdmin() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == (role() in ['owner', 'desk', 'staff'] ? role() : 'staff') && request.resource.data.get('staffId', '') == me().get('staffId', '');
       allow delete: if isAdmin() && resource.data.uid == request.auth.uid;
       allow read: if false;
     }
+    match /clientPush/{id} { allow read, write: if false; } // customer app push addresses (Cloud Function clientPush)
     match /orders/{id} { allow read, write: if can('stock'); } // purchase orders to suppliers
     match /staffPrivate/{id} { allow read, write: if boss(); } // SSS, PhilHealth, Pag-IBIG and TIN numbers
     match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, receipt numbers ...

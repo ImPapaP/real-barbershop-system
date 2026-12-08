@@ -3,7 +3,7 @@
 //  - pages: from the internet first, the saved copy when offline
 //  - versioned files (?v=...): the saved copy (they never change; a new version has a new address)
 //  - other files and the Firebase library: the saved copy right away, refreshed in the background
-const CACHE = 'rb-dash-v2';
+const CACHE = 'rb-dash-v3';
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'login.html']).catch(() => {}))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('rb-dash-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 const keep = (req, res) => { if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {}); } return res; };
@@ -25,7 +25,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { notification: { title: 'REAL Barbers', body: e.data ? e.data.text() : '' } }; }
   const n = d.notification || d.data || {}, link = (d.data && d.data.link) || (d.fcmOptions && d.fcmOptions.link) || './';
-  e.waitUntil(self.registration.showNotification(n.title || 'REAL Barbers', { body: n.body || '', icon: '../assets/logo-192.png', badge: '../assets/favicon-64.png', tag: (d.data && d.data.tag) || undefined, data: { link } }));
+  e.waitUntil(self.registration.showNotification(n.title || 'REAL Barbers', { body: n.body || '', icon: '../assets/icons/staff-192.png', badge: '../assets/favicon-64.png', tag: (d.data && d.data.tag) || undefined, data: { link } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const link = new URL((e.notification.data && e.notification.data.link) || './', self.registration.scope).href;

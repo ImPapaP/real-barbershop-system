@@ -22,6 +22,17 @@ Men first choose **Deluxe** or **Regular**. Only that level's haircuts are shown
 - Change it in the dashboard: **Barbers → Edit → Men’s haircuts they do**, and **Shop setup → Services → Booking type / Haircut level**.
 - The booking functions check the same rules, so they can't be skipped.
 
+## The two apps (install on a phone)
+
+The website and the dashboard install as apps. They are the same pages, so they use the same database: a booking made in the customer app shows in the staff app right away.
+
+| App | Who | Install from | Notifications | Offline |
+|---|---|---|---|---|
+| **REAL Barbers** | Clients | The website: the Get the app card on phones, or Get the app in the footer | Booking confirmed, reminder the day before and 2 hours before, moved or cancelled, GCash not confirmed, "You're next" in the walk-in queue, thank-you and rating, waitlist slot open | Opens with the saved prices, hours, team and last booking; booking and paying need internet |
+| **REAL Staff** | Owner, receptionist, barbers (each sees their own screens after signing in) | The dashboard: Install app in the side menu, or the card on My day | Owner and front desk: new bookings, GCash screenshots, walk-ins, requests, low stock. Barbers: new or moved bookings for them, schedule answers, payslip ready | Opens and checkout keeps working; changes are sent when the internet is back |
+
+Android and computers (Chrome, Edge) show an Install button. iPhone has no install button in Safari: the app shows the steps (Share → Add to Home Screen), and notifications work only after the app is opened from the Home Screen (iOS 16.4 or later). Client notifications are free and come on top of the texts; each client turns them on from their booking page, and every later booking on the same mobile number reaches the same phone. Code: `public/assets/pwa.js`, `public/sw.js`, `public/app.webmanifest`, `public/r3al-hq-7m2k/app.webmanifest`; server: `clientPush`, `pushQueueNext` and `pushStaff` in `functions/index.js`.
+
 ## Light and dark mode (dashboard)
 
 The dashboard has a sun / moon button at the bottom of the sidebar, and the staff sign-in page has one at the top. The choice is saved on that phone or computer. Before anyone picks, it follows the device's own setting. The saved mode is applied before the page draws, so there's no white flash. The public website has no button: it always follows each visitor's own phone or computer setting.

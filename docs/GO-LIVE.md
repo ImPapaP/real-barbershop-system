@@ -36,6 +36,10 @@ staff member's phone and your own phone as test clients. Tick each line; if one 
 
 ## 5. Phone notifications
 - [ ] Turn on notifications in the dashboard on the owner's phone; a new online booking pops up.
+- [ ] Install the **REAL Staff** app on a barber's phone, sign in, turn on notifications on My day; book for that barber and check the notification arrives.
+- [ ] Install the **REAL Barbers** app on a client phone (Android: Install; iPhone: Share → Add to Home Screen), open a booking, tap **Turn on**; move the booking in the dashboard and check the notification arrives.
+- [ ] Join the walk-in queue as two people, turn on notifications for the second, start the first in the chair: the second gets "You're next".
+- [ ] Put a phone in airplane mode and open each app: it opens with the saved pages (prices, hours, My day) and shows the offline strip.
 
 ## 6. The shop day
 - [ ] Open a cash shift, ring up a cash sale, a GCash sale and a split bill, close the shift and close the day: the drawer matches.
