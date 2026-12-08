@@ -6,7 +6,7 @@ import { addDays, pol, payIndex, payStart, inR, $, activeStaff, av, chip, cur, d
 import { saveBlob } from './money.js';
 import { mFoot, openModal } from './modals.js';
 import { myRole } from './access.js';
-import { cutoffOf, cutoffRange, cutoffShift, cutoffIdx, slipNet, govSlip, wtaxSemi, holidayExtra, otPay, dailyOfMonthly, rateTable, PAY_RATES } from './calc.js';
+import { cutoffOf, cutoffRange, cutoffShift, cutoffIdx, slipNet, govSlip, holidayExtra, otPay, dailyOfMonthly, rateTable, PAY_RATES } from './calc.js';
 import { holidayOf, shiftOf, toMin } from '../shared.js';
 export { cutoffOf, cutoffRange, cutoffShift, cutoffIdx };
 
@@ -74,13 +74,6 @@ export function overtimeFor(b, r) {
   return { hours, pay: round2(pay) };
 }
 export const otMinsOf = (b, t) => { const sh = b && t.outHM ? shiftOf(b, t.date, info()) : null; return sh ? Math.max(0, toMin(t.outHM) - toMin(sh.end)) : 0; };
-// Withholding tax for one payslip (staff with "Withhold income tax" on). Minimum wage earners: only pay above the
-// minimum (commission, kept down payments) is taxed.
-export function taxOf(b, P, gov) {
-  if (!b.wtax) return 0;
-  const taxable = b.mwe ? (P.comm || 0) + (P.dep || 0) : (P.base || 0) + (P.comm || 0) + (P.dep || 0) + (P.hol || 0) + (P.ot || 0) - ((gov && gov.ee) || 0);
-  return wtaxSemi(taxable);
-}
 export function payslip(b, c) {
   const saved = slipFor(c, b.id); if (saved) return saved;
   const r = cutoffRange(c), P = payFor(b, r), lv = leaveCount(b, r), adv = advanceDue(b.id, c);
@@ -91,19 +84,18 @@ export function payslip(b, c) {
   const extras = (A.extras || []).filter(x => x.amount > 0), extraEarn = round2(sum(extras.filter(x => x.kind === 'earn'), x => x.amount)), less = round2(sum(extras.filter(x => x.kind === 'deduct'), x => x.amount));
   let gov = govOf(b, c, { ...P, comm: (P.comm || 0) + sum(extras.filter(x => x.kind === 'earn' && x.taxable), x => x.amount) });
   if (A.gov && gov) { gov = { ...gov, ...Object.fromEntries(['sss', 'ph', 'hdmf'].filter(k => A.gov[k] != null).map(k => [k, A.gov[k]])), edited: true }; gov.ee = round2(gov.sss + gov.ph + gov.hdmf); }
-  let tax = taxOf(b, { ...P, comm: (P.comm || 0) + sum(extras.filter(x => x.kind === 'earn' && x.taxable), x => x.amount) }, gov); if (A.wtax != null) tax = A.wtax;
-  const { gross, net } = slipNet({ base: P.base, comm: P.comm, dep: P.dep, tips: P.tips, hol: P.hol, ot: P.ot, fines: P.fines || 0, adv, gov: gov ? gov.ee : 0, tax, extra: extraEarn, less });
+  const { gross, net } = slipNet({ base: P.base, comm: P.comm, dep: P.dep, tips: P.tips, hol: P.hol, ot: P.ot, fines: P.fines || 0, adv, gov: gov ? gov.ee : 0, tax: 0, extra: extraEarn, less });
   return { id: `${c}_${b.id}`, cutoff: c, staffId: b.id, name: b.name, title: b.title || roleName(b), payType: P.t, rule: payRule(b), from: r[0], to: r[1],
     days: P.days, daily: P.daily, base: P.base, topUps: P.topUps || 0, svc: round2(P.svc), rate: Number(b.rate) || 0, comm: P.comm, dep: P.dep, tips: round2(P.tips), clients: P.x.length,
     paidLeave: lv.paid, unpaidLeave: lv.unpaid, lates: P.lates || 0, fines: P.fines || 0, adv: adv.map(x => ({ id: x.id, amount: x.amount, note: x.a.note || '', left: round2(x.left - x.amount) })),
-    holidayPay: P.hol, holidays: hols, otPay: P.ot, otHours: OT.hours, wtax: tax, extras, adjusted: !!(A.at), adjNote: A.note || '', taxEdited: A.wtax != null, otEdited: !!OT.edited, ...(gov ? { gov } : {}), gross, net, draft: true };
+    holidayPay: P.hol, holidays: hols, otPay: P.ot, otHours: OT.hours, extras, adjusted: !!(A.at), adjNote: A.note || '', otEdited: !!OT.edited, ...(gov ? { gov } : {}), gross, net, draft: true };
 }
 export function vPayroll() {
   const c = S.cutoff || (S.cutoff = cutoffShift(cutoffOf(today()), -1)); // default: the last cutoff that has ended
   const list = staffAll().filter(b => b.active !== false || slipFor(c, b.id)).sort((a, b) => (a.chair || 99) - (b.chair || 99));
   const slips = list.map(b => [b, payslip(b, c)]), r = cutoffRange(c), ended = r[1] < today();
   const tot = k => round2(sum(slips, ([, s]) => s[k] || 0)), paidN = slips.filter(([, s]) => !s.draft).length;
-  const xN = slips.filter(([, s]) => s.holidayPay || s.otPay).length, taxN = slips.filter(([, s]) => s.wtax).length;
+  const xN = slips.filter(([, s]) => s.holidayPay || s.otPay).length;
   const govN = slips.filter(([, s]) => s.gov).length, govT = round2(sum(slips, ([, s]) => govEE(s))), govEr = round2(sum(slips, ([, s]) => (s.gov && s.gov.er) || 0)), locked = !!lockOf(c);
   const opts = Array.from({ length: 12 }, (_, i) => cutoffShift(cutoffOf(today()), -i));
   return `${pageHead(cutoffLabel(c), 'Payroll', `<div class="row"><button class="btn" data-act="cutPrev" aria-label="Earlier cutoff">‹</button><select id="pr-cut" data-change="cutPick" aria-label="Cutoff" style="width:auto">${opts.map(o => opt(o, cutoffLabel(o), o === c)).join('')}${opts.includes(c) ? '' : opt(c, cutoffLabel(c), true)}</select><button class="btn" data-act="cutNext" aria-label="Later cutoff" ${c >= cutoffOf(today()) ? 'disabled' : ''}>›</button></div>`)}
@@ -113,12 +105,12 @@ export function vPayroll() {
   <div class="kpis"><div class="kpi"><span class="k">Gross pay</span><span class="v">${money(tot('gross'))}</span></div><div class="kpi"><span class="k">Late deductions</span><span class="v">−${money(tot('fines'))}</span></div>${govN ? `<div class="kpi"><span class="k">SSS, PhilHealth, Pag-IBIG</span><span class="v">−${money(govT)}</span><span class="d">+ shop’s share ${money(govEr)}</span></div>` : ''}<div class="kpi"><span class="k">Cash advances taken back</span><span class="v">−${money(round2(sum(slips, ([, s]) => sum(s.adv || [], x => x.amount))))}</span></div><div class="kpi"><span class="k">Net to pay</span><span class="v">${money(tot('net'))}</span><span class="d">${paidN} of ${slips.length} paid</span></div></div>
   <section class="panel"><div class="panel-h"><h2>Payslips</h2><div class="row">${paidN < slips.length && ended ? `<button class="btn btn-sm btn-primary" data-act="payAll">Mark all paid</button>` : ''}${paidN ? `<button class="btn btn-sm" data-act="slipEmailAll">Email paid payslips</button>` : ''}<button class="btn btn-sm" data-act="exportPayroll">Export Excel</button></div></div>
     <label class="row small slip-auto"><input type="checkbox" data-change="slipAuto" ${pol().emailSlips ? 'checked' : ''}> Email each payslip to the staff member when it’s marked paid</label>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th class="r">Days</th><th class="r">Base pay</th><th class="r">Commission</th><th class="r">Tips</th>${xN ? '<th class="r">Holiday &amp; OT</th>' : ''}<th class="r">Leave</th><th class="r">Late</th><th class="r">Vale</th>${govN ? '<th class="r">Gov’t</th>' : ''}${taxN ? '<th class="r">Tax</th>' : ''}<th class="r">Net pay</th><th>Status</th><th></th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th class="r">Days</th><th class="r">Base pay</th><th class="r">Commission</th><th class="r">Tips</th>${xN ? '<th class="r">Holiday &amp; OT</th>' : ''}<th class="r">Leave</th><th class="r">Late</th><th class="r">Vale</th>${govN ? '<th class="r">Gov’t</th>' : ''}<th class="r">Net pay</th><th>Status</th><th></th></tr></thead><tbody>
     ${slips.map(([b, s]) => { const advT = round2(sum(s.adv || [], x => x.amount));
       return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(b)}<div><b>${esc(b.name)}</b><div class="muted small">${esc(s.title || '')}</div></div></div></td><td class="r">${s.days}</td>
       <td class="r">${money(s.base)}${s.payType === 'quota' && s.topUps ? `<div class="muted small">top-up ${s.topUps} day${s.topUps > 1 ? 's' : ''}</div>` : ''}</td><td class="r">${money(s.comm)}${s.dep ? `<div class="muted small">+ ${money(s.dep)} kept DP</div>` : ''}</td><td class="r">${s.tips ? money(s.tips) : '—'}</td>${xN ? `<td class="r">${s.holidayPay || s.otPay ? money(round2((s.holidayPay || 0) + (s.otPay || 0))) : '—'}</td>` : ''}
       <td class="r small">${s.paidLeave ? `${s.paidLeave} paid` : ''}${s.paidLeave && s.unpaidLeave ? '<br>' : ''}${s.unpaidLeave ? `${s.unpaidLeave} unpaid` : ''}${!s.paidLeave && !s.unpaidLeave ? '—' : ''}</td>
-      <td class="r">${s.fines ? `−${money(s.fines)}` : '—'}</td><td class="r">${advT ? `−${money(advT)}` : '—'}</td>${govN ? `<td class="r">${s.gov ? `−${money(s.gov.ee)}` : '—'}</td>` : ''}${taxN ? `<td class="r">${s.wtax ? `−${money(s.wtax)}` : '—'}</td>` : ''}<td class="r"><b>${money(s.net)}</b></td>
+      <td class="r">${s.fines ? `−${money(s.fines)}` : '—'}</td><td class="r">${advT ? `−${money(advT)}` : '—'}</td>${govN ? `<td class="r">${s.gov ? `−${money(s.gov.ee)}` : '—'}</td>` : ''}<td class="r"><b>${money(s.net)}</b></td>
       <td>${s.draft ? chip({ kind: ended ? 'warn' : 'mute', icon: ended ? '!' : '…', label: ended ? 'Not paid' : 'Running' }) : chip({ kind: 'good', icon: '✓', label: `Paid ${shortDate(s.paidOn)}` })}${!s.draft && s.method ? `<div class="muted small">${esc(methodLabel(s))}</div>` : ''}</td>
       <td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="viewSlip" data-id="${esc(b.id)}">Payslip</button>${s.draft ? (ended ? `<button class="btn btn-sm btn-primary" data-act="paySlip" data-id="${esc(b.id)}">Mark paid</button>` : '') : locked ? '' : `<button class="btn btn-sm btn-ghost" data-act="unpaySlip" data-id="${esc(b.id)}">Undo</button>`}</div></td></tr>`; }).join('')}
     </tbody></table></div>
@@ -126,7 +118,6 @@ export function vPayroll() {
   ${govPanel(c)}
   ${holidaysPanel(c)}
   ${thirteenthPanel(c)}
-  ${taxPanelPay(c)}
   ${advancesPanel()}`;
 }
 // Contributions to remit for the month of this cutoff: both payslips of the month (paid or not yet)
@@ -183,17 +174,6 @@ export function thirteenthPanel(c) {
     <label class="row small" style="margin-top:10px"><input type="checkbox" data-change="comm13" ${pol().comm13 ? 'checked' : ''}> Count commission as basic pay too</label>
     <p class="muted small">By law (P.D. 851) rank-and-file staff who worked at least a month get one twelfth of the basic pay they earned in the year. Overtime, holiday pay and tips don’t count. Whether commission counts depends on how it’s paid; ask your accountant. Up to ₱90,000 of 13th month and other bonuses a year is tax-free. Turn it off per person in Staff → Edit (the owner, or people paid purely by commission).</p></section>`;
 }
-// Withholding tax this year, per person, for the monthly remittance (BIR 1601-C) and the year-end certificate (2316)
-export function taxPanelPay(c) {
-  const y = c.slice(0, 4), list = staffAll().filter(b => b.wtax);
-  if (!list.length) return `<section class="panel"><div class="panel-h"><h2>Withholding tax</h2></div><p class="empty">No one has income tax withheld. Turn it on per person in Staff → Edit for staff earning above the tax-free level (about ₱20,833 a month after contributions).</p></section>`;
-  const cuts = Array.from({ length: 24 }, (_, i) => `${y}-${String(Math.floor(i / 2) + 1).padStart(2, '0')}-${i % 2 + 1}`).filter(x => cutoffRange(x)[0] <= today());
-  const rows = list.map(b => { const sl = cuts.map(x => payslip(b, x)); return { b, taxable: round2(sum(sl, s => (s.base || 0) + (s.comm || 0) + (s.dep || 0) + (s.holidayPay || 0) + (s.otPay || 0) - govEE(s))), tax: round2(sum(sl, s => s.wtax || 0)), month: round2(sum(sl.filter(s => s.cutoff.slice(0, 7) === c.slice(0, 7)), s => s.wtax || 0)) }; });
-  return `<section class="panel"><div class="panel-h"><h2>Withholding tax · ${y}</h2><button class="btn btn-sm" data-act="expTax" data-y="${y}">Export Excel (1601-C / 2316)</button></div>
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Name</th><th class="r">Taxable pay so far</th><th class="r">Withheld so far</th><th class="r">This month (to remit)</th></tr></thead><tbody>
-    ${rows.map(x => `<tr><td><b>${esc(x.b.name)}</b>${x.b.mwe ? '<div class="muted small">minimum wage earner</div>' : ''}</td><td class="r">${money(x.taxable)}</td><td class="r">${money(x.tax)}</td><td class="r"><b>${money(x.month)}</b></td></tr>`).join('')}
-    </tbody></table></div><p class="muted small" style="margin-top:10px">Uses the BIR semi-monthly table (TRAIN law, from 2023) on pay minus SSS, PhilHealth and Pag-IBIG. Tips and the 13th month (up to ₱90,000) aren’t included. In December your accountant does the year-end adjustment and the 2316 certificates; this export gives them each person’s totals.</p></section>`;
-}
 // Payroll → Payslip → Change amounts: the owner sets any line by hand, and adds pay or deductions
 export function adjustModal(b, c) {
   const raw = (() => { const A = adjOf(c, b.id); if (!A.at) return null; return A; })(), S0 = payslip(b, c), A = raw || {};
@@ -203,7 +183,7 @@ export function adjustModal(b, c) {
   openModal(`Change amounts · ${b.name}`, `<form class="stack" data-form="slipAdjust" data-id="${esc(b.id)}" data-c="${esc(c)}">
     <p class="muted small">${esc(cutoffLabel(c))}. Leave a box empty to use the amount worked out for you (shown faded). The payslip shows which lines you set.</p>
     ${(auto.holidays || []).length ? `<fieldset class="field"><legend>Holiday pay</legend><div class="fgrid">${auto.holidays.map(h => num2('hol_' + h.date, A.hol && A.hol[h.date] != null ? A.hol[h.date] : null, h.amount, `${h.label} (${fmtDate(h.date)})`)).join('')}</div></fieldset>` : ''}
-    <div class="fgrid">${num2('ot', A.ot, auto.otPay || 0, `Overtime (${auto.otHours || 0} h approved)`)}${b.wtax ? num2('wtax', A.wtax, auto.wtax || 0, 'Withholding tax') : ''}</div>
+    <div class="fgrid">${num2('ot', A.ot, auto.otPay || 0, `Overtime (${auto.otHours || 0} h approved)`)}</div>
     ${auto.gov ? `<fieldset class="field"><legend>Government contributions (employee share)</legend><div class="fgrid three">${num2('sss', A.gov && A.gov.sss, auto.gov.sss, 'SSS')}${num2('ph', A.gov && A.gov.ph, auto.gov.ph, 'PhilHealth')}${num2('hdmf', A.gov && A.gov.hdmf, auto.gov.hdmf, 'Pag-IBIG')}</div></fieldset>` : ''}
     <fieldset class="field"><legend>Extra pay or deductions</legend><div id="aj-extras">${extrasRows(ex)}</div><button type="button" class="btn btn-sm btn-ghost" data-act="ajAdd">+ Add a line</button>
       <p class="hint">For example a Christmas bonus, a performance incentive, a rice allowance, or a deduction for a uniform or a broken tool. Tick “taxable” if it should count for contributions and tax.</p></fieldset>

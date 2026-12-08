@@ -31,7 +31,6 @@ export const PAGE_TABS = {
     ['gov', 'Contributions', ['Contributions to remit']],
     ['holidays', 'Holidays & rates', ['Holidays for pay']],
     ['13th', '13th month', ['13th month']],
-    ['tax', 'Withholding tax', ['Withholding tax']],
     ['vale', 'Cash advances', ['Cash advances']],
   ],
   reports: [

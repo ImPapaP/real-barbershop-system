@@ -358,7 +358,7 @@ async def contributions_and_payroll_lock(c):
     await pg.goto(D + '#overview'); await pg.wait_for_timeout(900); await pg.click('[data-act=closeDay]'); await pg.wait_for_timeout(500)
     check(await pg.locator('#modal :text("Staff pay from the drawer")').count() == 1, 'Close the day subtracts staff pay taken from the drawer')
     await pg.keyboard.press('Escape'); await pg.goto(D + '#payroll/slips'); await pg.wait_for_timeout(1300)
-    check(lyn['gov']['ee'] > 0 and lyn.get('wtax', 0) > 0 and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'] - lyn.get('wtax', 0))) < 0.02, 'contributions and withholding tax come off the net pay')
+    check(lyn['gov']['ee'] > 0 and not lyn.get('wtax') and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'])) < 0.02, 'contributions come off the net pay, and no withholding tax')
     await pg.click('[data-act=payLock]'); await yes(pg); await pg.wait_for_timeout(700)
     check(await pg.locator('.lock-banner').count() == 1, 'payroll locked')
     cut = (await store_get(pg, 'paylocks/'))[0]['_id']; d = cut[:8] + ('05' if cut.endswith('-1') else '20')

@@ -58,11 +58,8 @@ test('one-day schedule changes: extra day, day off and the new start time', () =
   assert.equal(worksOn(b, '2026-12-21'), false); // on leave
   assert.equal(shiftStartOf(b, {}, '2026-12-16'), '12:00');
 });
-import { wtaxSemi, holidayExtra, otPay, dailyOfMonthly, thirteenth } from '../../public/assets/dash/calc.js';
+import { holidayExtra, otPay, dailyOfMonthly, thirteenth } from '../../public/assets/dash/calc.js';
 import { holidayOf } from '../../public/assets/shared.js';
-test('withholding tax: the BIR semi-monthly table', () => {
-  assert.deepEqual([0, 10417, 16667, 20000, 33333, 50000, 90000].map(wtaxSemi), [0, 0, 937.5, 1604.1, 4270.7, 8437.45, 18770.8]);
-});
 test('holiday pay and overtime follow the DOLE rates', () => {
   assert.equal(holidayExtra('regular', true, 700), 700); // worked: 200%, so +100%
   assert.equal(holidayExtra('regular', false, 700), 700); // off but paid

@@ -338,12 +338,12 @@ Each phone or tablet turns them on in the side menu (📵 / 📲). The server se
 - **Fix a sale** (Fix on any sale or receipt): change the client, barber, items, prices, discount, tip or payment method. The time and receipt number stay; commission, fees, VAT, the cash drawer and stock follow the change, and the sale keeps who changed what, why, and who approved it. The owner saves it straight away. A receptionist either has the owner type the PIN on the spot, or sends it to the owner, who approves it on Income & expenses (`saleEdits/`).
 - **Extra access** (Staff → Edit → Sign-in, receptionists): on top of the receptionist pages, tick Inventory and orders, Income & expenses, Reports, Void sales, or Fix sales without asking, and set the biggest discount they can give without the owner. Saved on their sign-in by `setAccess`; the security rules check it (`can()` in firestore.rules).
 
-## Holiday pay, overtime, 13th month and withholding tax (Payroll, owner)
+## Holiday pay, overtime and 13th month (Payroll, owner)
 
 - **Holidays for pay.** The Philippine regular holidays and special non-working days for late 2026 and 2027 are built in (DOLE Labor Advisory No. 17, s. 2026); add proclaimed or local ones in Payroll → Holidays for pay. A regular holiday worked pays 200% (the payslip adds +100%); one the person would normally work but the shop gave off is still paid (daily pay plans; a monthly salary already covers it). A special day worked pays 130%; off is no work, no pay.
 - **Overtime.** Time past the end of the shift shows on Staff → Time in and out as “Approve OT 1.5 h”. Only approved overtime is paid, in half hours: +25% on a normal day, the holiday rate +30% on a holiday. A day's pay for these is the daily pay (or daily minimum), or the monthly salary × 12 ÷ 313.
 - **13th month pay.** One twelfth of the basic pay earned in the year, due by December 24 (P.D. 851). Commission counts only if you tick it. Turn it off per person (the owner, or people paid purely by commission). **Mark paid** records the payout; Excel export for the year.
-- **Withholding tax.** Turn it on per person in Staff → Edit. Each payslip uses the BIR semi-monthly table (TRAIN law, from 2023) on pay minus SSS, PhilHealth and Pag-IBIG; for minimum wage earners only pay above the minimum is taxed. The year's totals export to Excel for the monthly 1601-C and the year-end 2316; the year-end adjustment is left to the accountant.
+- **Withholding tax** is not deducted from staff pay (removed at the shop's request). Payslips paid before the change still show what was taken.
 - **ID numbers.** SSS, PhilHealth, Pag-IBIG and TIN are kept in `staffPrivate/` (owner only, not on the staff list the front desk can read) and go into the contributions and tax exports.
 - **The payroll lock is in the security rules too.** Sales, expenses, time records, attendance and leave dated inside a locked cutoff can't be added, changed or deleted, and locked payslips can't be undone, until the owner unlocks it.
 
@@ -604,8 +604,8 @@ to that panel and outlines it for a moment. Code: `public/assets/dash/search.js`
 
 ## Owner-set payroll amounts
 
-- **Payslip → Change amounts** (drafts only, not locked): set any holiday line, overtime, SSS, PhilHealth, Pag-IBIG or
-  withholding tax by hand, and add extra pay or deductions (bonus, allowance, uniform…), each marked taxable or not, with
+- **Payslip → Change amounts** (drafts only, not locked): set any holiday line, overtime, SSS, PhilHealth or Pag-IBIG
+  by hand, and add extra pay or deductions (bonus, allowance, uniform…), each marked taxable or not, with
   a note printed on the payslip. Saved in `slipAdjust/{cutoff}_{staffId}`; "Use the worked-out amounts" removes it.
 - **13th month → Change**: pay a different amount (`slipAdjust/13_{year}_{staffId}`).
 - **Holidays for pay → Pay rates**: the shop's own holiday and overtime percentages (`info.policy.payRates`), starting
