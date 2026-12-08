@@ -1,4 +1,5 @@
 // Dashboard · Shop setup, backups, Facebook photos, promos and promo codes, walk-in QR, Website page, client search.
+import { defaultsPanel } from './staff2.js';
 import { packagesPanel } from './clients2.js';
 import { bdayDays, cleanBday, DAYS_LONG, defaultFaq, esc, fmtTime, initials, loyaltyPlan, loyaltySummary, priceLabel, resizeImage, sum } from '../shared.js';
 import { call, db, deleteImage, demo, uploadImage } from '../fb.js';
@@ -105,6 +106,7 @@ export function vSetup() {
   ${signinsPanel()}
   <div class="grid2e">${pinPanel()}${clockSetupPanel()}</div>
   ${twoStepPanel()}
+  ${defaultsPanel()}
   ${importPanel()}
   ${backupPanel()}`;
 }

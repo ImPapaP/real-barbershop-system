@@ -1,4 +1,5 @@
 // Dashboard · Income & expenses and Staff pages.
+import { performancePanel, staffTextsPanel } from './staff2.js';
 import { teamPanel } from './pages2.js';
 import { methodLabel } from './payout.js';
 import { buildXlsx, colName, xlDate, xlTime } from '../xlsx.js';
@@ -241,6 +242,8 @@ export function vTeam() {
   return `${pageHead(rangeLabel(r), 'Staff', `<button class="btn btn-primary" data-act="newStaff">+ Staff member</button>`)}
   ${periodBar()}
   ${teamPanel()}
+  ${staffTextsPanel()}
+  ${performancePanel()}
   <section class="panel"><div class="panel-h"><h2>Pay and commissions</h2>${filterDD('pay', S.showArchived ? 1 : 0, `<label class="row small"><input type="checkbox" id="t-arch" data-bind="showArchived" data-live ${S.showArchived ? 'checked' : ''}> Show former staff</label>`)}</div>
     ${list.length ? `<div class="tbl-wrap"><table class="tbl pay-tbl"><thead><tr><th>Name</th><th class="r">Days</th><th class="r">Base pay</th><th class="r">Sales</th><th class="r">Commission</th><th class="r">Earned</th><th class="r">Owed now</th><th></th></tr></thead><tbody>
     ${list.map(b => { const P = payFor(b, r), owed = owedFor(b.id);

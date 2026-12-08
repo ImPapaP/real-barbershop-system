@@ -5,7 +5,7 @@
 // on the first tab, so nothing can disappear. Toolbars, banners and the page header stay on every tab.
 import { esc } from '../shared.js';
 import { S } from './state.js';
-import { today } from './core.js';
+import { info, today } from './core.js';
 import { billsDue } from './money2.js';
 
 const pending = (list, k = 'status') => (list || []).filter(x => x[k] === 'requested').length;
@@ -17,12 +17,13 @@ export const PAGE_TABS = {
     ['clients', 'Clients & busy times', ['New and returning clients', 'Where clients come from', 'No-shows and cancellations', 'Busiest hours']],
   ],
   team: [
-    ['people', 'Team', ['Team members']],
+    ['people', 'Team', ['Team members', 'Texts to staff']],
     ['pay', 'Pay', ['Pay and commissions']],
     ['rules', 'Pay plans', ['How each person is paid', 'Pay vs what each person brings in']],
     ['clock', 'Time clock', ['Time in and out']],
     ['schedule', 'Schedule & leave', ['Schedule changes', 'Leave'], { badge: () => pending(S.shiftChanges) }],
     ['payouts', 'Payouts', ['Payout history']],
+    ['perf', 'Performance', ['Performance this month']],
   ],
   schedule: [
     ['list', 'Day list', ['Paid, but the slot was taken', 'Bookings on a day off', 'GCash screenshots']],
@@ -66,7 +67,7 @@ export const PAGE_TABS = {
     ['shop', 'Shop & hours', ['Shop details', 'Opening hours', 'Holidays and special days']],
     ['booking', 'Booking & services', ['Online booking rules', 'Services & prices', 'Promo codes', 'Packages']],
     ['payments', 'Payments & tax', ['Payments & tax']],
-    ['access', 'Access & security', ['Who can use this dashboard', 'Owner PIN', 'Time clock', 'Two-step sign-in']],
+    ['access', 'Access & security', ['Who can use this dashboard', 'Owner PIN', 'Time clock', 'Two-step sign-in', 'Dashboard defaults']],
     ['data', 'Import & backup', ['Import from Excel', 'Backups']],
   ],
 };
@@ -84,7 +85,7 @@ export const subOfHash = () => (location.hash.split('/')[1] || '').replace(/[^a-
 export function curSub(page) {
   const T = tabsOf(page); if (!T) return '';
   const want = subOfHash(), mem = (S.subMem = S.subMem || {});
-  const id = T.some(t => t[0] === want) ? want : T.some(t => t[0] === mem[page]) ? mem[page] : T[0][0];
+  const def = ((info().policy || {}).defaultTabs || {})[page], id = T.some(t => t[0] === want) ? want : T.some(t => t[0] === mem[page]) ? mem[page] : T.some(t => t[0] === def) ? def : T[0][0];
   mem[page] = id; return id;
 }
 export const subHref = (page, id) => `#${page}/${id}`;

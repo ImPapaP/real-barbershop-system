@@ -1,4 +1,5 @@
 // Dashboard · Payroll, payslips and cash advances.
+import { tooOld } from './staff2.js';
 import { methodLabel } from './payout.js';
 import { MONTHS, esc, pad, sum } from '../shared.js';
 import { S } from './state.js';
@@ -46,7 +47,7 @@ export const adjOf = (c, id) => (S.slipAdj || []).find(a => a.id === `${c}_${id}
 // Payroll lock: once a cutoff is locked, its payslips and the records behind them (sales, time clock, leave, expenses) can't change
 export const lockOf = c => (S.paylocks || []).find(l => l.id === c);
 export const lockedOn = d => !!d && (S.paylocks || []).some(l => { const r = cutoffRange(l.id); return d >= r[0] && d <= r[1]; });
-export function guardLock(d, what = 'this') { if (!lockedOn(d)) return false; toast(`Payroll for ${cutoffLabel(cutoffOf(d))} is locked, so ${what} can’t change. The owner can unlock it in Payroll.`, 'bad'); return true; }
+export function guardLock(d, what = 'this') { if (tooOld(d)) { toast(`Only the owner can change ${what} from more than ${pol().editDays} days ago.`, 'bad'); return true; } if (!lockedOn(d)) return false; toast(`Payroll for ${cutoffLabel(cutoffOf(d))} is locked, so ${what} can’t change. The owner can unlock it in Payroll.`, 'bad'); return true; }
 // A day's pay for holiday premiums and overtime: daily pay (or the daily minimum), or the monthly salary × 12 ÷ 313
 export const dailyRateOf = b => payType(b) === 'monthly' ? dailyOfMonthly(b.monthlyPay) : Number(b.dailyPay) || 0;
 // Holidays in a cutoff: worked → regular +100%, special +30%; a regular holiday they'd normally work but the shop
