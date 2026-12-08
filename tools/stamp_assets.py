@@ -45,6 +45,7 @@ for page in pages:
     html = re.sub(r'<script type="importmap" id="asset-versions">.*?</script>\n', '', html, flags=re.S)
     # stylesheet and entry script get the version directly
     html = re.sub(rf'href="{re.escape(pre)}styles\.css(\?v=\w+)?"', f'href="{pre}styles.css?v={ver["styles.css"]}"', html)
+    html = re.sub(rf'<script src="{re.escape(pre)}intro\.js(\?v=\w+)?"></script>', f'<script src="{pre}intro.js?v={ver["intro.js"]}"></script>', html)  # the loading screen
     m = re.search(rf'<script type="module" src="{re.escape(pre)}(\w[\w-]*\.js)(\?v=\w+)?"></script>', html)
     if m:
         entry = m.group(1)

@@ -203,6 +203,10 @@ Men first choose **Deluxe** or **Regular**. Only that level's haircuts are shown
 - Change it in the dashboard: **Barbers → Edit → Men’s haircuts they do**, and **Shop setup → Services → Booking type / Haircut level**.
 - The booking functions check the same rules, so they can't be skipped.
 
+## Loading screen
+
+Every page (website, booking, account, receipt, legal pages, time clock and dashboard) opens with the REAL Barbers loading screen (`assets/intro.js`, loaded right after `<body>`). On the first page of a visit a pair of scissors snips across the screen, the cut glows, the logo stamps in and the two halves open. Every page after that shows the same logo animation, shorter. It ends as soon as the page is ready, never longer than 7 seconds, and is cut down for “reduce motion”.
+
 ## Light and dark mode (dashboard)
 
 The dashboard has a sun / moon button at the bottom of the sidebar, and the staff sign-in page has one at the top. The choice is saved on that phone or computer. Before anyone picks, it follows the device's own setting. The saved mode is applied before the page draws, so there's no white flash. The public website has no button: it always follows each visitor's own phone or computer setting.

@@ -416,7 +416,7 @@ async def main():
             if only and only not in fn.__name__: continue
             c = await b.new_context(viewport={'width': 1366, 'height': 900}); errs = []
             c.on('weberror', lambda e: errs.append(str(e.error)))
-            await c.add_init_script("try{sessionStorage.setItem('rb-intro','1')}catch(e){}")  # skip the homepage's opening screen
+            await c.add_init_script("try{sessionStorage.setItem('rb-intro','1');sessionStorage.setItem('rb-intro-skip','1')}catch(e){}")  # skip the loading screen
             try:
                 await fn(c); check(not errs, f'page errors: {errs[:3]}'); results.append((fn.__name__, None)); print('ok  ', fn.__name__)
             except Exception as e:
