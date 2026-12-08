@@ -118,8 +118,8 @@ export function watchRequests() {
   const fresh = [...(S.expenseRequests || []).filter(r => r.status === 'requested').map(r => ['e:' + r.id, r]), ...(S.shiftChanges || []).filter(c => c.status === 'requested').map(c => ['s:' + c.id, c])].filter(([k]) => !seenReq.has(k));
   fresh.forEach(([k]) => seenReq.add(k));
   if (primedReq) for (const [k, x] of fresh) {
-    if (k[0] === 'e') alertCard({ kind: 'req', icon: '₱', title: `${x.byName || staffName(x.staffId)} asks for ${money(x.amount, 1)}`, detail: `${esc(x.desc)} · ${x.paidFrom === 'own' ? 'paid with their own money' : 'from the cash drawer'}`, buttons: `<a class="btn btn-sm btn-primary" href="#money">Review</a>` });
-    else alertCard({ kind: 'req', icon: '⇄', title: `${staffName(x.staffId)} asks for a schedule change`, detail: esc(changeLine(x)), buttons: `<a class="btn btn-sm btn-primary" href="#team">Review</a>` });
+    if (k[0] === 'e') alertCard({ kind: 'req', icon: '₱', title: `${x.byName || staffName(x.staffId)} asks for ${money(x.amount, 1)}`, detail: `${esc(x.desc)} · ${x.paidFrom === 'own' ? 'paid with their own money' : 'from the cash drawer'}`, buttons: `<a class="btn btn-sm btn-primary" href="#money/expenses">Review</a>` });
+    else alertCard({ kind: 'req', icon: '⇄', title: `${staffName(x.staffId)} asks for a schedule change`, detail: esc(changeLine(x)), buttons: `<a class="btn btn-sm btn-primary" href="#team/schedule">Review</a>` });
   }
   if (S.loaded.expenseRequests && S.loaded.shiftChanges) primedReq = true;
 }

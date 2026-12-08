@@ -2355,3 +2355,22 @@ html.intro-on,html.intro-on body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.rb-confirm,.rbc-card{animation:none}}
 .ov-sec{font:700 13px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:28px 0 -4px}
 .tbl-tight td,.tbl-tight th{padding-block:8px}
+/* ---------- tabs inside a page (#payroll/gov) ---------- */
+.page-tabs{position:sticky;top:0;z-index:20;margin:-6px 0 18px;background:var(--bg);border-bottom:1px solid var(--line)}
+.pt-in{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.pt-in::-webkit-scrollbar{display:none}
+.pt{position:relative;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:11px 14px 12px;font-weight:600;font-size:14.5px;color:var(--muted);text-decoration:none;border-radius:8px 8px 0 0}
+.pt:hover{color:var(--ink);background:var(--surface-2)}
+.pt[aria-current="page"]{color:var(--ink)}
+.pt[aria-current="page"]::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--ink)}
+.pt .badge{position:static;transform:none}
+.pt:focus-visible{outline:2px solid var(--ink-2);outline-offset:-2px}
+@media (max-width:860px){.page-tabs{top:calc(env(safe-area-inset-top,0px) + 56px);margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px)))}.pt-in{padding-inline:max(12px,env(safe-area-inset-left,0px))}}
+.grid-one{grid-template-columns:1fr!important}
+/* the open page's tabs in the side menu */
+.nav-subs{display:grid;gap:1px;margin:2px 0 6px 30px;padding-left:10px;border-left:1px solid var(--line)}
+.nav-sub{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:7px;font-size:13.5px;color:var(--muted);text-decoration:none}
+.nav-sub:hover{color:var(--ink);background:var(--surface-2)}
+.nav-sub[aria-current="true"]{color:var(--ink);font-weight:600;background:var(--surface-2)}
+.nav-sub .badge{position:static;transform:none}
+.page-tabs{min-width:0;contain:inline-size}

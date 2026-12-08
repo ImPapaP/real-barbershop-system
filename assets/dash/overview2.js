@@ -51,7 +51,7 @@ function staffToday() {
     const status = lv ? { kind: 'mute', icon: '☾', label: 'On leave' } : inChair ? { kind: 'info', icon: '✂', label: 'In chair' } : tc && tc.outHM ? { kind: 'mute', icon: '⏏', label: 'Went home' } : tc ? { kind: 'good', icon: '●', label: 'In' } : on ? { kind: 'warn', icon: '!', label: 'Not in yet' } : { kind: 'mute', icon: '–', label: 'Day off' };
     return { b, tc, status, clients: mine.length, sales: round2(sum(mine, netOf)), next: ap.filter(a => a.barberId === b.id && a.status === 'booked').sort((x, y) => x.time.localeCompare(y.time))[0] };
   });
-  return `<section class="panel"><div class="panel-h"><h2>Staff today</h2><a class="btn btn-sm btn-ghost" href="#team">Staff</a></div>
+  return `<section class="panel"><div class="panel-h"><h2>Staff today</h2><a class="btn btn-sm btn-ghost" href="#team/clock">Time clock</a></div>
     <div class="tbl-wrap"><table class="tbl tbl-tight"><caption class="sr">Staff today</caption><thead><tr><th>Name</th><th>Status</th><th>Time in</th><th class="r">Clients</th><th class="r">Sales</th><th>Next</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td><span class="row" style="gap:8px;flex-wrap:nowrap">${av(r.b)}<b>${esc(r.b.name)}</b></span></td><td>${chip(r.status)}</td><td class="num small">${r.tc ? esc(fmtTime(r.tc.inHM)) + (r.tc.lateMin ? ` <span class="down">${r.tc.lateMin}m late</span>` : '') : '—'}</td><td class="r num">${r.clients || ''}</td><td class="r num">${r.sales ? money(r.sales) : ''}</td><td class="small">${r.next ? `${esc(fmtTime(r.next.time))} ${esc(r.next.name || '')}` : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
