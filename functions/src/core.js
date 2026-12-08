@@ -498,3 +498,22 @@ export function poEmail(po, sup, info) {
     <p>Please reply to confirm the order and the delivery date.${sh.phone ? ` You can also call or text ${esc(sh.phone)}.` : ''}</p><p>Thank you,<br>${esc(sh.name || '')}</p></div>`;
   return { subject: `Purchase order ${po.no} from ${shopName(info)}`, html, text: poText(po, sup, info) };
 }
+
+// ---------- payslip by email (Payroll → Email it) ----------
+export function payslipEmail(p, info) {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sh = info.shop || {}, M = n => pesoPO(n), adv = (p.adv || []).reduce((t, x) => t + (Number(x.amount) || 0), 0), g = p.gov || null;
+  const row = (k, v, b) => `<tr><td style="padding:4px 16px 4px 0;color:#555">${esc(k)}</td><td style="padding:4px 0;text-align:right">${b ? '<b>' : ''}${esc(v)}${b ? '</b>' : ''}</td></tr>`;
+  const ded = [row(`Late (${p.lates || 0} time${p.lates === 1 ? '' : 's'})`, '−' + M(p.fines || 0)), adv ? row('Cash advance', '−' + M(adv)) : '', g ? row('SSS', '−' + M(g.sss)) + row('PhilHealth', '−' + M(g.ph)) + row('Pag-IBIG', '−' + M(g.hdmf)) : ''].join('');
+  const period = `${fmtDate(p.from || '')} – ${fmtDate(p.to || '')}`;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;color:#111"><h2 style="margin:0">${esc(sh.name || '')} · Payslip</h2><p style="color:#555;margin:4px 0 16px">${esc(p.name || '')} · ${esc(period)}</p>
+    <table style="border-collapse:collapse;width:100%;font-size:14px"><tr><td colspan="2" style="padding:8px 0 4px"><b>Earnings</b></td></tr>
+    ${row('Base pay', M(p.base))}${row(`Commission (${p.rate || 0}% of ${M(p.svc)})`, M(p.comm))}${p.dep ? row('Share of kept down payments', M(p.dep)) : ''}${row('Tips', M(p.tips))}${row('Gross pay', M(p.gross), true)}
+    <tr><td colspan="2" style="padding:12px 0 4px"><b>Deductions</b></td></tr>${ded}
+    <tr><td style="padding:12px 16px 0 0;font-size:16px"><b>Net pay</b></td><td style="padding:12px 0 0;text-align:right;font-size:16px"><b>${M(p.net)}</b></td></tr></table>
+    <p style="color:#555;font-size:13px;margin-top:16px">Days in: ${p.days || 0}${p.paidLeave ? ` · paid leave ${p.paidLeave}` : ''}${p.unpaidLeave ? ` · unpaid leave ${p.unpaidLeave}` : ''}. Paid ${esc(fmtDate(p.paidOn || ''))}${p.method ? ' by ' + esc(p.method) : ''}.</p>
+    <p style="color:#555;font-size:13px">Questions about this payslip? Talk to the owner. You can also see it any time in the dashboard under My pay.</p></div>`;
+  const text = `${sh.name || ''} payslip for ${p.name || ''}, ${period}: gross ${M(p.gross)}, deductions ${M(round2c((p.fines || 0) + adv + (g ? g.ee : 0)))}, net ${M(p.net)}.`;
+  return { subject: `${shopName(info)}: your payslip for ${period}`, html, text };
+}
+const round2c = n => Math.round((Number(n) || 0) * 100) / 100;

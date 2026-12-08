@@ -38,7 +38,7 @@ import { getAuth } from 'firebase-admin/auth';
 import {
   validateRequest, policyOf, slotId, isActiveSlot, desiredSlots, slotStateFor, apptMins, startMs,
   verifyPaymongoSignature, rebookLink, newToken, tokenMatches, bookingCode, smsText, emailContent, eligibleBarbers,
-  servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches, poEmail, poSms, poLines,
+  servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches, poEmail, poSms, poLines, payslipEmail,
   maskEmail, maskPhone, cleanEvaluation, googleReviewsView, promoCheck, cleanCode, validProofImage, cleanBday, receiptView, receiptSms, receiptEmail, queueItems, accountView, depositFor, cleanOptions, withOption, hasDeposit, lateLimit, refundOnCancel,
   lateFine, lateRateOf, shiftStartOf, roleOf, ACCESS, loyaltyFor, hoursFor
 } from './src/core.js';
@@ -776,6 +776,22 @@ export const emailReceipt = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   await ref.update({ email: to, receiptSent: { ...(s.receiptSent || {}), at: Date.now(), email: out } }).catch(() => {});
   await logActivity(me, 'sale', `Emailed the receipt for ${s.name || 'a walk-in'} to ${to}`);
   return { ok: true, email: out };
+});
+
+// Payroll: email a paid payslip to the staff member (their payslip email, or their sign-in email)
+export const emailPayslip = onCall({ secrets: NOTIFY_SECRETS }, async req => {
+  const me = await bossOf(req); if (!me) throw new HttpsError('permission-denied', 'Only the owner can send payslips.');
+  const c = String(req.data && req.data.cutoff || ''), staffId = String(req.data && req.data.staffId || '');
+  if (!/^\d{4}-\d{2}-[12]$/.test(c) || !staffId || staffId.includes('/')) throw new HttpsError('invalid-argument', 'Which payslip?');
+  const p = await db.doc(`payslips/${c}_${staffId}`).get(); if (!p.exists) throw new HttpsError('failed-precondition', 'Mark the payslip paid first.');
+  const st = await db.doc(`staff/${staffId}`).get(), b = st.exists ? st.data() : {};
+  const to = String(b.slipEmail || (b.login && b.login.email) || '').trim();
+  if (!validEmail(to)) throw new HttpsError('failed-precondition', 'Add their email in Staff → Edit first.');
+  const info = await loadInfo(), ok = await sendEmail({ user: SHOP_EMAIL.value(), pass: GMAIL_APP_PASSWORD.value(), fromName: (info.shop && info.shop.name) || 'Barbershop' }, to, payslipEmail(p.data(), info));
+  if (!ok) throw new HttpsError('unavailable', 'The email couldn’t be sent. Check the shop’s email settings.');
+  await p.ref.update({ emailedAt: Date.now(), emailedTo: to });
+  await logActivity(me, 'money', `Emailed ${b.name || 'a staff member'}'s payslip (${c}) to ${to}`);
+  return { ok: true, to };
 });
 
 // Inventory → Orders: send a purchase order to the supplier by email (copy to the shop, replies go to the shop) or text

@@ -38,6 +38,7 @@ export function startWatches() {
   watchCol('inventory', db.collection('inventory'));
   watchCol('leaves', db.collection('leaves'));
   watchCol('held', db.collection('held'));
+  watchCol('paylocks', db.collection('paylocks'));
   watchCol('timeclock', db.collection('timeclock').where('date', '>=', addDays(today(), -120)));
   bossWatches();
   watchCol('attendance', db.collection('attendance'));

@@ -91,6 +91,7 @@ service cloud.firestore {
     match /payouts/{id} { allow read: if boss() || own('barberId'); allow write: if boss(); }
     match /payslips/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
     match /advances/{id} { allow read: if boss() || own('staffId'); allow write: if boss(); }
+    match /paylocks/{id} { allow read: if front(); allow write: if boss(); } // locked payroll cutoffs
     match /suppliers/{id} { allow read, write: if boss(); }
     match /orders/{id} { allow read, write: if boss(); } // purchase orders to suppliers
     match /private/{id} { allow read, write: if boss(); } // PIN hash, Facebook token, receipt numbers ...

@@ -35,7 +35,7 @@ export function cutoffRange(c) { const ym = c.slice(0, 7), half = c.slice(8); co
 export function cutoffShift(c, n) { let [y, m] = c.slice(0, 7).split('-').map(Number), h = +c.slice(8); let k = (y * 12 + m - 1) * 2 + (h - 1) + n; return `${Math.floor(k / 24)}-${pad(Math.floor(k / 2) % 12 + 1)}-${k % 2 + 1}`; }
 export const cutoffIdx = c => { const [y, m] = c.slice(0, 7).split('-').map(Number); return (y * 12 + m - 1) * 2 + (+c.slice(8) - 1); };
 // what's left to pay on a payslip
-export const slipNet = ({ base = 0, comm = 0, dep = 0, tips = 0, fines = 0, adv = [] }) => { const gross = round2(base + comm + dep + tips); return { gross, net: round2(gross - fines - round2(sum(adv, x => x.amount || 0))) }; };
+export const slipNet = ({ base = 0, comm = 0, dep = 0, tips = 0, fines = 0, adv = [], gov = 0 }) => { const gross = round2(base + comm + dep + tips); return { gross, net: round2(gross - fines - round2(sum(adv, x => x.amount || 0)) - (gov || 0)) }; };
 
 // ---------- payment fees ----------
 // rates: { Card: { pct: 3.125, fixed: 13.39, client: false }, GCash: {...} }. client: true adds the fee to the client's bill.
@@ -64,3 +64,32 @@ export function vatOf(amount, exempt) {
 }
 // Senior / PWD on a VAT-registered shop: the price without VAT, less 20%. Returns the discount amount.
 export const seniorDiscount = (sub, vatShop) => round2(vatShop ? sub - sub / (1 + VAT_RATE) * 0.8 : sub * 0.2);
+
+// ---------- government contributions (Philippines, 2025 onward) ----------
+// SSS: 15% of the monthly salary credit (MSC) — employee 5%, employer 10% — MSC from ₱5,000 to ₱35,000 in ₱500 steps
+//      (pay below ₱5,250 → ₱5,000 MSC), plus the employer's EC of ₱10 (MSC below ₱15,000) or ₱30.
+// PhilHealth: 5% of monthly basic pay between ₱10,000 and ₱100,000, split equally.
+// Pag-IBIG: employee 1% (pay ₱1,500 and below) or 2%, employer 2%, of pay up to ₱10,000 (₱200 each at most).
+export const GOV = { sss: { floor: 5000, cap: 35000, step: 500, ee: 0.05, er: 0.10, ecAt: 15000, ecLow: 10, ecHigh: 30 }, ph: { rate: 0.05, floor: 10000, cap: 100000 }, hdmf: { cap: 10000, lowAt: 1500, eeLow: 0.01, ee: 0.02, er: 0.02 } };
+export function sssMsc(pay, g = GOV.sss) { if (!(pay > 0)) return 0; return Math.min(g.cap, Math.max(g.floor, Math.floor((pay + g.step / 2) / g.step) * g.step)); }
+export function govFor(pay, g = GOV) {
+  const p = Math.max(0, Number(pay) || 0);
+  if (!p) return { pay: 0, msc: 0, sss: { ee: 0, er: 0, ec: 0 }, ph: { ee: 0, er: 0 }, hdmf: { ee: 0, er: 0 }, ee: 0, er: 0 };
+  const msc = sssMsc(p, g.sss), sss = { ee: round2(msc * g.sss.ee), er: round2(msc * g.sss.er), ec: msc < g.sss.ecAt ? g.sss.ecLow : g.sss.ecHigh };
+  const phT = round2(Math.min(g.ph.cap, Math.max(g.ph.floor, p)) * g.ph.rate), ph = { ee: round2(phT / 2), er: round2(phT - round2(phT / 2)) };
+  const hb = Math.min(g.hdmf.cap, p), hdmf = { ee: round2(hb * (p <= g.hdmf.lowAt ? g.hdmf.eeLow : g.hdmf.ee)), er: round2(hb * g.hdmf.er) };
+  return { pay: p, msc, sss, ph, hdmf, ee: round2(sss.ee + ph.ee + hdmf.ee), er: round2(sss.er + sss.ec + ph.er + hdmf.er) };
+}
+// What one payslip deducts. timing 'split': half each cutoff (the 16th–end slip trues up to the real month);
+// 'end': all of it on the 16th–end slip. half: 1 or 2. month: the month's pay (for half 1 with no fixed basis, this cutoff × 2).
+// before: what the 1st–15th slip already took ({ sss, ph, hdmf } employee and employer amounts).
+export function govSlip({ timing = 'split', half, monthPay, before = null }) {
+  const G = govFor(monthPay), part = x => ({ sss: x.sss, ph: x.ph, hdmf: x.hdmf, erSss: x.erSss, erPh: x.erPh, erHdmf: x.erHdmf });
+  const full = { sss: G.sss.ee, ph: G.ph.ee, hdmf: G.hdmf.ee, erSss: round2(G.sss.er + G.sss.ec), erPh: G.ph.er, erHdmf: G.hdmf.er };
+  let out;
+  if (timing === 'end') out = half === 1 ? { sss: 0, ph: 0, hdmf: 0, erSss: 0, erPh: 0, erHdmf: 0 } : full;
+  else if (half === 1) out = Object.fromEntries(Object.entries(full).map(([k, v]) => [k, round2(v / 2)]));
+  else { const b = before || {}; out = Object.fromEntries(Object.entries(full).map(([k, v]) => [k, round2(Math.max(0, v - (b[k] || 0)))])); }
+  out = part(out);
+  return { ...out, ee: round2(out.sss + out.ph + out.hdmf), er: round2(out.erSss + out.erPh + out.erHdmf), msc: G.msc, monthPay: round2(monthPay || 0) };
+}

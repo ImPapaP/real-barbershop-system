@@ -2215,3 +2215,9 @@ html.intro-on,html.intro-on body{overflow:hidden}
 .po-send{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
 .po-text{white-space:pre-wrap;font:13px/1.5 var(--f-body);background:var(--surface-2);padding:10px;border-radius:8px;margin:6px 0 0}
 .alert-stock .alert-ic{background:#b45309;color:#fff}
+
+/* ---------- payroll: contributions, lock ---------- */
+.lock-banner{background:var(--surface-2)}
+.lock-banner .ic{flex:none}
+.slip-auto{margin:-4px 0 12px}
+.gov-tbl th{white-space:normal;min-width:84px}
