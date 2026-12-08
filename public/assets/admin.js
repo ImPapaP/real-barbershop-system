@@ -18,7 +18,6 @@ import './dash/payroll.js';
 import './dash/reports.js';
 import './dash/payadjust.js';
 import './dash/search.js';
-import './dash/colors.js';
 import './dash/data.js';
 import './dash/alerts.js';
 import './dash/offline.js';
