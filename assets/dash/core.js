@@ -152,6 +152,8 @@ export function render() {
   S.enter = S.canAdmin && (tab !== S.lastTab || (all && !S.wasLoaded)); S.lastTab = tab; if (all) S.wasLoaded = true;
   if (S.enter || !$('#app').firstElementChild) $('#app').innerHTML = view(); else morph($('#app'), view());
   applyPaging();
+  const pt = document.querySelector('.pt[aria-current="page"]'), bar = pt && pt.parentElement; // keep the open tab visible on a phone
+  if (bar && (pt.offsetLeft < bar.scrollLeft || pt.offsetLeft + pt.offsetWidth > bar.scrollLeft + bar.clientWidth)) bar.scrollLeft = pt.offsetLeft - 16;
   if (id && !$('#modal').contains(a)) { const n = document.getElementById(id); if (n && n !== document.activeElement) { n.focus({ preventScroll: true }); try { if (s != null) n.setSelectionRange(s, e); } catch (_) {} } }
   if (CP.input && !document.body.contains(CP.input)) cpClose();
 }
