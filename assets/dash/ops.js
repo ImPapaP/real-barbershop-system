@@ -9,6 +9,7 @@ import { riskOf } from './reports.js';
 import { onOrder, orderPrompts } from './stockorders.js';
 import { conflictsPanel, myRequestsPanel, offConflicts } from './teamx.js';
 import { shiftBar, shiftsPanel } from './drawer.js';
+import { moreOverview } from './overview2.js';
 import { feesOf, posTotals, splitOf as splitCalc, surchargeOf, vatOf } from './calc.js';
 export { posTotals };
 export const splitOf = (p, T) => splitCalc(p, T, n => money(n, 1));
@@ -85,7 +86,8 @@ export function vOverview() {
         ${low.filter(i => onOrder(i.id)).slice(0, 4).map(i => `<li><span class="grow"><b>${esc(i.name)}</b><span class="sub" style="display:block">${i.stock} ${esc(i.unit || 'left')} · reorder at ${i.reorder}</span></span>${chip(i.stock <= 0 ? { kind: 'bad', icon: '✕', label: 'Out' } : { kind: 'warn', icon: '!', label: 'Low' })}</li>`).join('')}
         ${!issues.length && !low.length && !lates.length && !S.appointments.some(a => needsBarber(a) && a.date >= today()) ? '<li class="muted">All clear. No booking problems and nothing to restock.</li>' : ''}
       </ul></section>
-  </div>`;
+  </div>
+  ${moreOverview()}`;
 }
 
 // ---------- tab: schedule ----------

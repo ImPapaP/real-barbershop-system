@@ -202,7 +202,7 @@ Object.assign(ACT, {
   poAddLine() { const sel = document.getElementById('m-poadd'), i = S.inventory.find(x => x.id === (sel && sel.value)); if (!i) return; S.poDraft.items.push({ itemId: i.id, name: i.name, unit: i.unit || '', sku: i.sku || '', qty: orderQtyOf(i), cost: Number(i.cost) || 0 }); document.getElementById('po-lines').innerHTML = poLinesHTML(); sel.querySelector(`option[value="${CSS.escape(i.id)}"]`).remove(); sel.value = ''; },
   poDelLine(el) { S.poDraft.items.splice(+el.dataset.i, 1); document.getElementById('po-lines').innerHTML = poLinesHTML(); },
   async poDel(el) { if (!armed(el)) return; if (await del('orders', el.dataset.id)) { closeModal(); toast('Draft deleted'); } },
-  async poSend(el) {
+  async poSend(el) { if (!armed(el)) return;
     const o = (S.orders || []).find(x => x.id === el.dataset.id); if (!o) return; el.disabled = true; const t = el.textContent; el.textContent = 'Sending…';
     try { const r = await call('sendPurchaseOrder', { id: o.id, via: el.dataset.via }); toast(r && r.demo ? `Demo: the order would be ${el.dataset.via === 'sms' ? 'texted' : 'emailed'} to ${r.to}` : `Order sent to ${r.to}`); const n = (S.orders || []).find(x => x.id === o.id); if (n) poView({ ...n, status: n.status === 'draft' ? 'sent' : n.status }); }
     catch (e) { toast(e.message || 'Couldn’t send. Copy the order instead.', 'bad'); el.disabled = false; el.textContent = t; }

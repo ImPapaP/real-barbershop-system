@@ -9,6 +9,7 @@ import { applyPaging } from './tables.js';
 import { riskChip } from './reports.js';
 import { alertBtn } from './alerts.js';
 import { pushBtn } from './push.js';
+import { ask } from './confirm.js';
 import { noteWrite } from './offline.js';
 import { round2, num, atShopOf, paidParts, paidIn, usedMethod, onlineFeeOf, ONLINE_FEES } from './calc.js';
 export { round2, num, atShopOf, paidParts, paidIn, usedMethod }; // the money math lives in calc.js (tested on its own)
@@ -131,7 +132,8 @@ export function errText(e) {
 export async function put(col, id, data) { noteWrite(); try { await db.collection(col).doc(id).set(data); return true; } catch (e) { console.error(e); toast(errText(e), 'bad'); return false; } }
 export async function patch(col, id, data) { noteWrite(); try { await db.collection(col).doc(id).update(data); return true; } catch (e) { console.error(e); toast(errText(e), 'bad'); return false; } }
 export async function del(col, id) { noteWrite(); try { await db.collection(col).doc(id).delete(); return true; } catch (e) { console.error(e); toast(errText(e), 'bad'); return false; } }
-export function armed(el) { if (el.dataset.armed) return true; const t = el.textContent; el.dataset.armed = '1'; el.textContent = 'Tap again to confirm'; setTimeout(() => { if (el.isConnected) { delete el.dataset.armed; el.textContent = t; } }, 3500); return false; }
+// crucial actions: the first call opens the "Are you sure?" dialog (confirm.js); its Yes runs the action again
+export function armed(el) { if (el.dataset.ok === '1') return true; ask(el); return false; }
 
 // ---------- routing & render ----------
 export function route() {
@@ -336,14 +338,14 @@ export function niceScale(v) { if (!(v > 0)) v = 100; const raw = v / 5, p = Mat
 export function barChart(bk, series) {
   const { max, ticks } = niceScale(Math.max(...series.flatMap(s => s.values), 0));
   const every = Math.ceil(bk.length / 10);
-  const cols = bk.map((b, i) => `<div class="col" data-tip="${esc(b.tip + '\n' + series.map(s => `${s.name}: ${money(s.values[i])}`).join('\n'))}">${series.map(s => `<i class="bar ${s.cls}" style="height:${(s.values[i] / max * 100).toFixed(2)}%"></i>`).join('')}</div>`).join('');
+  const cols = bk.map((b, i) => `<div class="col" data-tip="${esc(b.tip + '\n' + series.map(s => `${s.name}: ${(s.fmt || money)(s.values[i])}`).join('\n'))}">${series.map(s => `<i class="bar ${s.cls}" style="height:${(s.values[i] / max * 100).toFixed(2)}%"></i>`).join('')}</div>`).join('');
   return `${series.length > 1 ? `<div class="legend">${series.map(s => `<span><i style="background:var(--${s.cls})"></i>${esc(s.name)}</span>`).join('')}</div>` : ''}
   <div class="chart"><div class="plot" role="img" aria-label="${esc(series.map(s => s.name).join(' and '))} chart">
-    ${ticks.map(t => `<div class="gl" style="bottom:${(t / max * 100).toFixed(2)}%"><span>${short(t)}</span></div>`).join('')}
+    ${ticks.map(t => `<div class="gl" style="bottom:${(t / max * 100).toFixed(2)}%"><span>${series[0].fmt ? t : short(t)}</span></div>`).join('')}
     <div class="cols">${cols}</div></div>
     <div class="xl" aria-hidden="true">${bk.map((b, i) => `<span>${i % every === 0 ? esc(b.label) : ''}</span>`).join('')}</div></div>
   <details class="tbl-view"><summary>View as table</summary><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Period</th>${series.map(s => `<th class="r">${esc(s.name)}</th>`).join('')}</tr></thead><tbody>
-    ${bk.map((b, i) => `<tr><td>${esc(b.tip)}</td>${series.map(s => `<td class="r">${money(s.values[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+    ${bk.map((b, i) => `<tr><td>${esc(b.tip)}</td>${series.map(s => `<td class="r">${(s.fmt || money)(s.values[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 }
 export function hbars(rows, cls) {
   if (!rows.length) return '<p class="empty">Nothing recorded in this period.</p>';

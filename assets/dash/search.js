@@ -10,7 +10,7 @@ import { allowedTabs, can, isBoss, navTabs } from './access.js';
 
 // Sections inside each page: [the panel's heading (start of it), other words people might type]
 const SECTIONS = {
-  overview: [['Needs attention', 'alerts problems to do'], ['Today’s chairs', 'chairs barbers now in chair'], ['Sales, last 14 days', 'chart sales trend'], ['This month', 'month totals'], ['Barbers this week', 'leaderboard'], ['GCash screenshots to check', 'deposit proof gcash verify'], ['Text to confirm', 'sms confirm reminder']],
+  overview: [['Needs attention', 'alerts problems to do'], ['Today’s chairs', 'chairs barbers now in chair'], ['Sales, last 14 days', 'chart sales trend'], ['This month', 'month totals'], ['Barbers this week', 'leaderboard'], ['GCash screenshots to check', 'deposit proof gcash verify'], ['Text to confirm', 'sms confirm reminder'], ['Bookings, next 7 days', 'upcoming week forecast'], ['Today hour by hour', 'rush peak hours'], ['Staff today', 'who is in working attendance'], ['How clients paid', 'payment mix cash gcash'], ['Top services', 'best sellers popular'], ['Stock running low', 'low stock reorder'], ['Income vs costs, 6 months', 'profit trend monthly']],
   schedule: [['Walk-in queue', 'walkin queue waiting line'], ['Who’s in', 'present attendance today'], ['Day check', 'end of day check'], ['Bookings on a day off', 'conflict day off clash'], ['GCash screenshots to check', 'deposit proof']],
   checkout: [['Ticket', 'pos ring up sale cart'], ['Held sales', 'hold park saved sale'], ['Today’s sales', 'sales today receipts']],
   clients: [['Due for a trim', 'remind follow up overdue'], ['Birthdays coming up', 'birthday greet']],

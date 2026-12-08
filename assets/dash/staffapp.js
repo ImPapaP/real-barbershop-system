@@ -225,7 +225,7 @@ Object.assign(ACT, {
   },
   closeDay(el) { closeDayModal(el.dataset.d || today()); },
   async copyDay(el) { const t = daySummaryText(dayData(el.dataset.d)); try { await navigator.clipboard.writeText(t); toast('Summary copied'); } catch (_) { toast('Couldn’t copy. Select the text instead.', 'bad'); } },
-  async textDay(el) {
+  async textDay(el) { if (!armed(el)) return;
     el.disabled = true;
     try { const r = await call('sendDaySummary', { text: daySummaryText(dayData(el.dataset.d)), date: el.dataset.d }); toast(demo ? `Demo: not actually sent (would text ${r.to})` : `Texted to ${r.to}`); }
     catch (e) { toast(e.message || 'Couldn’t send the text.', 'bad'); }
