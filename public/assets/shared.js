@@ -134,7 +134,8 @@ export function timeChips(times, selected, actName = 'pickTime') {
   const groups = [['Morning', t => toMin(t) < 720], ['Afternoon', t => toMin(t) >= 720 && toMin(t) < 1020], ['Evening', t => toMin(t) >= 1020]];
   return groups.map(([label, f]) => {
     const list = times.filter(x => f(x.time)); if (!list.length) return '';
-    return `<div class="tgroup"><p class="eyebrow">${label}</p><div class="chips">${list.map(x => `<button type="button" class="tchip" data-act="${actName}" data-v="${x.time}" aria-pressed="${x.time === selected}" ${x.barbers.length ? '' : 'disabled'}>${fmtTime(x.time)}</button>`).join('')}</div></div>`;
+    const free = list.filter(x => x.barbers.length).length;
+    return `<div class="tgroup${free ? '' : ' full'}"><p class="eyebrow">${label} <span class="tg-n">${free ? `${free} free` : 'Full'}</span></p><div class="chips">${list.map(x => `<button type="button" class="tchip" data-act="${actName}" data-v="${x.time}" aria-pressed="${x.time === selected}" ${x.barbers.length ? '' : 'disabled'}>${fmtTime(x.time)}</button>`).join('')}</div></div>`;
   }).join('');
 }
 
