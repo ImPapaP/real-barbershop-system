@@ -370,6 +370,8 @@ async def contributions_and_payroll_lock(c):
 @t
 async def kiosk_pin_and_schedule_change(c):
     pg = await c.new_page(); await sign_in(pg, 'airyl@demo.realbarbers')
+    # the sample data may already have Renz timed in today (during shop hours); start from no record
+    await store_edit(pg, "[...m.keys()].filter(k => k.startsWith('timeclock/') && k.endsWith('_renz') && !m.get(k).out).forEach(k => m.delete(k))")
     await pg.goto(D + '#kiosk'); await pg.wait_for_timeout(1000)
     await pg.click('[data-act=kioskWho][data-id=renz]'); await pg.wait_for_timeout(200)
     for k in '2468': await pg.click(f'[data-act=kioskKey][data-k="{k}"]'); await pg.wait_for_timeout(60)
