@@ -684,10 +684,13 @@ function booker() {
   const done = [st.picked, st.picked && b.date, st.when, st.details];
   // one step open at a time; the others fold into a one-line summary
   const open = openStep(st), enter = S.bkEnter; S.bkEnter = 0;
+  S.bkShow2 = open === 1 && st.picked && !S.bkWas2; S.bkWas2 = open === 1 && st.picked;
   const sums = ['', picked.length ? `${picked.map(x => esc(x.name)).join(', ')} · ${from ? 'from ' : ''}${m(total)}` : '', st.picked ? (b.barber ? esc(barber(b.barber)?.name || '') : 'Any available') : '', st.when ? `${fmtDate(b.date)}, ${fmtTime(b.time)}` : '', ''];
   const can = [false, true, st.picked, st.picked, st.when];
-  const cls = n => n === open ? `step open${enter === n ? ' enter' : ''}` : `step folded${can[n] ? '' : ' locked'}`;
-  const fold = n => n === open ? '' : `${sums[n] ? `<span class="fold-sum">${sums[n]}</span>` : ''}${can[n] ? `<button type="button" class="link-btn fold-go" data-act="bkGo" data-v="${n}" aria-label="${sums[n] ? 'Change' : 'Open'} ${['', 'services', staffWord(b.group), 'date and time', 'details'][n]}">${sums[n] ? 'Change' : 'Open'}</button>` : ''}`;
+  // once a service is picked, the barbers show right under the services (no need to open step 2)
+  const shown = n => n === open || (n === 2 && open === 1 && st.picked);
+  const cls = n => shown(n) ? `step open${enter === n || (n === 2 && S.bkShow2) ? ' enter' : ''}` : `step folded${can[n] ? '' : ' locked'}`;
+  const fold = n => shown(n) ? '' : `${sums[n] ? `<span class="fold-sum">${sums[n]}</span>` : ''}${can[n] ? `<button type="button" class="link-btn fold-go" data-act="bkGo" data-v="${n}" aria-label="${sums[n] ? 'Change' : 'Open'} ${['', 'services', staffWord(b.group), 'date and time', 'details'][n]}">${sums[n] ? 'Change' : 'Open'}</button>` : ''}`;
   const next = (n, label) => `<div class="step-next"><button type="button" class="btn btn-primary" data-act="bkGo" data-v="${n}">${label} ${ic('arrow')}</button></div>`;
   const chk = (k, on, fallback) => { if (!on) { S.drawn.delete(k); return fallback; } if (S.drawn.has(k)) return ic('check'); S.drawn.add(k); return ic('check', 'chk'); };
   return `<div class="progress" aria-label="Booking progress"><div class="bar-track"><i style="width:${st.n * 25}%"></i></div><ol>${labels.map((l, i) => `<li class="${done[i] ? 'done' : ''}"><span>${chk('p' + i, done[i], i + 1)}</span>${l}</li>`).join('')}</ol></div>
@@ -698,7 +701,6 @@ function booker() {
       <div class="tabs" role="tablist">${groupTabs().map(([k, l]) => `<button role="tab" type="button" aria-selected="${b.group === k}" data-act="bkGroup" data-v="${k}">${l}</button>`).join('')}</div>
       ${hasTiers(b.group) ? tierPicker() : `<div class="pick">${svcs().filter(s => (s.group || 'him') === b.group).map(s => svcCard(s)).join('')}</div>${optionsBox(svcs().filter(s => S.bk.svc[s.id]))}`}
       ${picked.length ? addOnPicker() : ''}
-      ${st.picked ? next(2, `Continue to ${staffWord(b.group)}`) : ''}
     </section>
     <section class="${cls(2)}" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3>${fold(2)}</div>
       <div class="pick barbers-pick">
@@ -871,14 +873,15 @@ function openStep(st) {
   return n;
 }
 // After a pick in step 1, bring the next thing to choose into view (only scrolls down, never past what was tapped):
-// a level → its haircuts; a haircut → its options, then extras or Continue; the first service → options, add-ons or Continue.
-function nudge(find, tapped) {
+// a level → its haircuts; a haircut → its options, else the barbers (extras stay just above); the first service → options,
+// add-ons or the barbers.
+function nudge(find, tapped, at = 0.3) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     const st = document.getElementById('st-1'); const el = st && find(st); if (!el) return;
     const bar = document.getElementById('mbar'), view = innerHeight - (bar && !bar.hidden && bar.offsetHeight ? bar.offsetHeight : 0);
     // the sticky header and booking progress cover the top of the screen
     const cover = Math.max(0, ...[document.querySelector('.site-header, header'), document.querySelector('#book .progress')].filter(Boolean).map(x => { const r = x.getBoundingClientRect(); return r.top < 120 ? r.bottom : 0; }));
-    const top = el.getBoundingClientRect().top, aim = Math.max(view * 0.3, cover + 16);
+    const top = el.getBoundingClientRect().top, aim = Math.max(view * at, cover + 16);
     if (top <= view * 0.62) return;
     let by = top - aim;
     const t = tapped && document.querySelector(`#st-1 [data-id="${CSS.escape(tapped)}"]`); // keep what was tapped on screen
@@ -886,7 +889,8 @@ function nudge(find, tapped) {
     if (by > 24) window.scrollBy({ top: by, behavior: reduced() ? 'auto' : 'smooth' });
   }));
 }
-const nextAfterPick = st => st.querySelector('.optbox') || st.querySelectorAll('.substep')[2] || st.querySelector('.addon') || st.querySelector('.step-next');
+const nextAfterPick = st => st.querySelector('.optbox') || st.querySelector('.addon') || document.getElementById('st-2');
+const barbersNext = st => st.querySelector('.optbox') || document.getElementById('st-2');
 function goStep(n) {
   if (S.bkOpen !== n) { S.bkOpen = n; S.bkEnter = n; renderBooker(); }
   const el = document.getElementById('st-' + n); if (!el) return;
@@ -1087,7 +1091,7 @@ const ACT = {
     const b = barber(S.bk.barber); if (b && (b.tiers || []).length && !b.tiers.includes(t)) S.bk.barber = '';
     renderBooker(); nudge(st => st.querySelectorAll('.substep')[1]);
   },
-  bkBase(el) { const id = el.dataset.id; if (S.bk.svc[id]) return; pickService(id); renderBooker(); nudge(nextAfterPick, id); },
+  bkBase(el) { const id = el.dataset.id; if (S.bk.svc[id]) return; pickService(id); renderBooker(); nudge(barbersNext, null, 0.45); },
   agreeNo() { agreeClose(); },
   agreeYes() { S.agreed = true; agreeClose(); ACT.pay(); },
   bkOpt(el) { S.bk.opt = { ...(S.bk.opt || {}), [el.dataset.id]: el.dataset.v }; renderBooker(); },
