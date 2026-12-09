@@ -2477,3 +2477,24 @@ html.intro-on,html.intro-on body{overflow:hidden}
 .f-cta{gap:8px;flex-wrap:wrap}.f-app{display:inline-flex;align-items:center;gap:8px}.f-app img{border-radius:5px}
 .install-btn img{border-radius:4px;width:16px;height:16px}
 body:has(#mbar:not([hidden])) .app-card{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+
+/* ---------- booking: details step ---------- */
+.field-hint{font-size:12.5px;color:var(--muted);margin:4px 0 0}
+.more-opts{border:1.5px dashed var(--line-2);border-radius:12px;margin:4px 0 12px}
+.more-opts>summary{list-style:none;cursor:pointer;display:grid;gap:2px;padding:12px 40px 12px 14px;position:relative;font-weight:700}
+.more-opts>summary::-webkit-details-marker{display:none}
+.more-opts>summary::after{content:"+";position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:400;color:var(--muted)}
+.more-opts[open]>summary::after{content:"−"}
+.more-opts>summary small{font-weight:400;color:var(--muted);font-size:12.5px}
+.more-opts>summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:10px}
+.more-in{padding:0 14px 6px;display:grid;gap:4px}
+.pay-alt{display:block;margin:2px 0 6px;font-size:13px}
+/* booking bar on phones (replaces the progress bar there) */
+.bkbar{position:fixed;left:0;right:0;bottom:0;z-index:31;display:flex;align-items:center;gap:12px;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.12);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:slideup .3s var(--ease)}
+.bkbar-t{display:grid;min-width:0;flex:1;line-height:1.25}
+.bkbar-t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bkbar-t small{font-size:12.5px;color:var(--muted)}
+.bkbar .btn{flex:none;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.bkbar{animation:none}}
+@media (max-width:920px){.progress{display:none}#book{scroll-padding-bottom:90px}body:has(#bkbar:not([hidden])) .msgr{display:none}body:has(#bkbar:not([hidden])) .app-card{bottom:calc(84px + env(safe-area-inset-bottom,0px))}body:has(#bkbar:not([hidden])) footer{padding-bottom:80px}}
+.welcome.draft{border-color:var(--accent)}

@@ -58,7 +58,29 @@ function renderAll() {
   syncHeader(); syncScrollFx(); syncNav();
   if ((S.loaded || S.slow) && window.rbIntroDone) window.rbIntroDone();
 }
-function renderBooker() { const el = $('#booker'); if (el) morph(el, booker()); syncStickyBar(); maybeApplyPromo(); }
+function renderBooker() { const el = $('#booker'); if (el) morph(el, booker()); syncStickyBar(); maybeApplyPromo(); saveDraft(); }
+// An unfinished booking stays on this phone for 2 days, so a client who leaves halfway can pick up where they stopped.
+// Contact details are kept only when "Remember my details" is ticked. The time is picked again (it may be taken by then).
+const DRAFT = 'rb-bk-draft';
+let draftT = 0;
+function saveDraft() {
+  if (S.draftOffer) return; clearTimeout(draftT);
+  draftT = setTimeout(() => { const b = S.bk, ids = Object.keys(b.svc).filter(k => b.svc[k]);
+    try { if (!ids.length) { localStorage.removeItem(DRAFT); return; }
+      localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), group: b.group, tier: b.tier, svc: ids, opt: b.opt || {}, barber: b.barber, date: b.date, ...(b.remember ? { name: b.name, phone: b.phone, email: b.email } : {}) })); } catch (_) {} }, 400);
+}
+function loadDraft() {
+  let d = null; try { d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (_) {}
+  if (!d || Date.now() - d.at > 2 * 864e5 || !(d.svc || []).length) return null;
+  const ok = d.svc.filter(id => svcs().some(s => s.id === id)); return ok.length ? { ...d, svc: ok } : null;
+}
+const clearDraft = () => { try { localStorage.removeItem(DRAFT); } catch (_) {} };
+function draftCard() {
+  const d = S.draftOffer; if (!d || chosen().length) return '';
+  const names = d.svc.map(id => svcs().find(s => s.id === id)?.name).filter(Boolean), bb = barber(d.barber);
+  return `<div class="welcome draft"><div><b>Continue your booking?</b><small>${esc(names.join(' + '))}${bb ? ` with ${esc(bb.name)}` : ''}${d.date && d.date >= phNow().date ? `, ${esc(dayWord(d.date))}` : ''}</small></div>
+    <div class="row"><button type="button" class="btn btn-sm btn-accent" data-act="draftUse">Continue</button><button type="button" class="link-btn" data-act="draftDrop">Start over</button></div></div>`;
+}
 // A promo picked from Promos & events is applied as soon as there's a service to price it against
 function maybeApplyPromo() { const P = S.promo; if (P.pending && !P.busy && !P.applied && chosen().length) { P.pending = ''; ACT.promoApply(); } }
 function renderMenu() { const el = $('#menu-board'); if (el) { el.innerHTML = menuBoard(S.menuTab); if (!reduced()) { el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); } } document.querySelectorAll('[data-act=menuTab]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === S.menuTab)); }
@@ -236,6 +258,7 @@ function page() {
     </div>
     <div class="wrap f-bottom"><span>© ${today.date.slice(0, 4)} ${esc(shop.name)}</span><span><a href="terms.html">Booking Terms</a> · <a href="privacy.html">Privacy Policy</a></span></div>
   </footer>
+  <div class="bkbar" id="bkbar" hidden><div class="bkbar-t"><b id="bkbar-t"></b><small id="bkbar-s"></small></div><button type="button" class="btn btn-accent" id="bkbar-go" data-act="bkBar"></button></div>
   <div class="mbar" id="mbar" hidden><div><b id="mbar-t">Book a chair</b><small id="mbar-s">${policyOf(I).onlineBooking ? 'Down payment only for senior barbers' : 'Call or message us to book'}</small></div><button class="btn btn-accent" data-act="mbar">Book now</button></div>
   ${messengerLink(shop) ? `<a class="msgr" href="${esc(messengerLink(shop))}" target="_blank" rel="noopener" aria-label="Message us on Messenger">${ic('chat')}<span>Message us</span></a>` : ''}
   <div id="lightbox" hidden></div><div id="profile" hidden></div>`;
@@ -648,7 +671,7 @@ function detailErrors() {
   const b = S.bk, e = {};
   if (b.name.trim().length < 2) e.name = 'Enter your full name.';
   if (!b.phone.trim()) e.phone = 'Enter your mobile number.'; else if (!validPhone(b.phone)) e.phone = 'Enter an 11-digit mobile number, like 0917 123 4567.';
-  if (!b.email.trim()) e.email = 'Enter your email. Your confirmation and booking link go there.'; else if (!validEmail(b.email)) e.email = 'Check your email address, like juan@gmail.com.';
+  if (b.email.trim() && !validEmail(b.email)) e.email = 'Check your email address, like juan@gmail.com, or leave it blank.';
   if (b.guest.on) {
     if (!b.guest.self && b.guest.name.trim().length < 2) e.gname = 'Enter the second person’s name.';
     if (!guestValid()) e.gsvc = 'Pick the second person’s services.'; else if (!b.guest.mode) e.gmode = 'Pick when the second person comes.'; else if (b.guest.mode === 'pick' && !guestPick(availableTimes(info(), { services: chosen(), date: b.date, barberId: b.barber }, S.slots))) e.gmode = 'Pick a day and time for the second person.';
@@ -696,7 +719,7 @@ function booker() {
   return `<div class="progress" aria-label="Booking progress"><div class="bar-track"><i style="width:${st.n * 25}%"></i></div><ol>${labels.map((l, i) => `<li class="${done[i] ? 'done' : ''}"><span>${chk('p' + i, done[i], i + 1)}</span>${l}</li>`).join('')}</ol></div>
   <div class="booker"><div class="steps">
     <section class="${cls(1)}" id="st-1"><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n1', st.picked, 1)}</span><h3>Choose services</h3>${open === 1 && picked.length ? `<span class="done">${picked.length} selected · ${dur(mins)}</span>` : ''}${fold(1)}</div>
-      ${welcomeBack()}
+      ${draftCard() || welcomeBack()}
       ${barberFirst()}
       <div class="tabs" role="tablist">${groupTabs().map(([k, l]) => `<button role="tab" type="button" aria-selected="${b.group === k}" data-act="bkGroup" data-v="${k}">${l}</button>`).join('')}</div>
       ${hasTiers(b.group) ? tierPicker() : `<div class="pick">${svcs().filter(s => (s.group || 'him') === b.group).map(s => svcCard(s)).join('')}</div>${optionsBox(svcs().filter(s => S.bk.svc[s.id]))}`}
@@ -717,16 +740,19 @@ function booker() {
     </section>
     <section class="${cls(4)}" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${chk('n4', st.details, 4)}</span><h3>Your details</h3>${open === 4 ? '<span class="req-note"><span class="req">*</span> Required</span>' : fold(4)}</div>
       <div class="fgrid">
-        ${fieldIn('Full name', 'bk-name', 'name', 'text', 'name')}
-        ${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="16"')}
+        ${fieldIn('Full name', 'bk-name', 'name', 'text', 'name', '', 'autocapitalize="words" enterkeyhint="next"')}
+        ${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="13" enterkeyhint="next" data-fmt="phone"')}
       </div>
-      ${fieldIn('Email (for your confirmation and booking link)', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email"')}
-      ${bdayBox('bk')}
-      ${st.when ? guestBox(times) : ''}
-      ${refBox('bk')}
-      <div class="field"><label for="bk-notes">Notes (optional)</label><textarea id="bk-notes" data-bind="bk.notes" rows="2" placeholder="Style, reference photo on Facebook, anything we should know">${esc(b.notes)}</textarea></div>
+      ${fieldIn('Email', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email" enterkeyhint="done"', true, 'For a copy of your booking. We also text you.')}
+      <details class="more-opts" id="bk-more" ${moreOpen() ? 'open' : ''}><summary><span>Add more <span class="opt">(optional)</span></span><small>${esc(moreSummary())}</small></summary>
+        <div class="more-in">
+          ${st.when ? guestBox(times) : ''}
+          ${refBox('bk')}
+          <div class="field"><label for="bk-notes">Notes <span class="opt">(optional)</span></label><textarea id="bk-notes" data-bind="bk.notes" rows="2" placeholder="Style, anything we should know">${esc(b.notes)}</textarea></div>
+          ${bdayBox('bk')}
+        </div></details>
       <label class="consent remember"><input type="checkbox" id="bk-remember" data-bind="bk.remember" ${b.remember ? 'checked' : ''}><span>Remember my details on this phone for next time</span></label>
-      <label class="consent${showErr('consent') && !b.consent ? ' has-err' : ''}"><input type="checkbox" id="bk-consent" data-bind="bk.consent" data-touch="consent" data-live required aria-required="true" ${b.consent ? 'checked' : ''}><span>I have read and agree to the <a href="terms.html" target="_blank" rel="noopener">Booking Terms</a> and the <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>: ${due ? `the ${m(pol.deposit)} down payment isn’t refunded if I cancel or arrive ${pol.lateMinutes}+ minutes late` : `I’ll cancel or move my booking if I can’t come, and my slot may go to a walk-in if I’m ${pol.lateMinutes}+ minutes late`}, and ${esc(I.shop.name)} may use my name, number and email to manage this booking and send reminders. <span class="req" aria-hidden="true">*</span></span></label>
+      <label class="consent${showErr('consent') && !b.consent ? ' has-err' : ''}"><input type="checkbox" id="bk-consent" data-bind="bk.consent" data-touch="consent" data-live required aria-required="true" ${b.consent ? 'checked' : ''}><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Booking Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>${due ? ` (the ${m(pol.deposit)} down payment isn’t refunded if I cancel or come ${pol.lateMinutes}+ minutes late)` : ` (my slot may go to a walk-in if I’m ${pol.lateMinutes}+ minutes late)`}. <span class="req" aria-hidden="true">*</span></span></label>
       ${showErr('consent') && !b.consent ? '<p class="field-err">Please agree to the Booking Terms and Privacy Policy.</p>' : ''}
     </section>
   </div>
@@ -787,6 +813,7 @@ function promoBox() {
 function payChoice() {
   const sh = info().shop; if (!sh.gcashNumber || policyOf(info()).manualGcash === false) return '';
   const o = (v, t, d) => `<button type="button" class="pm" role="radio" data-act="payM" data-v="${v}" aria-checked="${S.pay === v}" aria-pressed="${S.pay === v}"><span class="tick" aria-hidden="true">${ic('check')}</span><b>${t}</b><small>${d}</small></button>`;
+  if (S.pay !== 'gcash') return `<button type="button" class="link-btn pay-alt" data-act="payM" data-v="gcash">Or send by GCash and upload the screenshot</button>`;
   return `<p class="bill-h" style="margin-top:4px">How do you want to pay?</p><div class="paym" role="radiogroup" aria-label="How to pay the down payment">${o('online', 'Pay online', 'GCash, Maya, card or QR Ph. Confirmed right away.')}${o('gcash', 'Send by GCash', 'Send to our number, then upload the screenshot. The shop confirms it.')}</div>`;
 }
 function welcomeBack() {
@@ -854,17 +881,25 @@ function waitlistBox(times) {
   return `<div class="wl"><div class="wl-h"><b>Waitlist for ${fmtDate(b.date)}${b.barber ? ' with ' + esc(barber(b.barber)?.name || '') : ''}</b><button type="button" class="icon-btn" data-act="wlClose" aria-label="Close">${ic('close')}</button></div>
     <div class="seg" role="group" aria-label="Time of day">${WIN.map(([k, l]) => `<button type="button" data-act="wlWin" data-v="${k}" aria-pressed="${w.window === k}">${l}</button>`).join('')}</div>
     <div class="fgrid">${fieldIn('Full name', 'wl-name', 'name', 'text', 'name')}${fieldIn('Mobile number', 'wl-phone', 'phone', 'tel', 'tel', '0917 123 4567')}</div>
-    ${fieldIn('Email (optional)', 'wl-email', 'email', 'email', 'email', 'you@example.com')}
+    ${fieldIn('Email', 'wl-email', 'email', 'email', 'email', 'you@example.com', '', true)}
     <label class="consent"><input type="checkbox" id="wl-consent" data-bind="wl.consent" ${w.consent ? 'checked' : ''}><span>Text or email me if a slot opens that day. No deposit is taken until I book.</span></label>
     ${w.err ? `<p class="err shake" role="alert">${esc(w.err)}</p>` : ''}
     <button type="button" class="btn btn-primary" data-act="wlJoin" ${w.busy ? 'disabled' : ''}>${w.busy ? '<span class="spinner"></span> Adding you…' : 'Join the waitlist'}</button></div>`;
 }
-function fieldIn(label, id, key, type, ac, ph = '', extra = '') {
-  const err = showErr(key) ? detailErrors()[key] : '';
-  return `<div class="field${err ? ' has-err' : ''}"><label for="${id}">${esc(label)} <span class="req" aria-hidden="true">*</span></label>
-    <input id="${id}" type="${type}" data-bind="bk.${key}" data-touch="${key}" data-live value="${esc(S.bk[key])}" autocomplete="${ac}" required aria-required="true" ${err ? `aria-invalid="true" aria-describedby="${id}-err"` : ''} ${ph ? `placeholder="${esc(ph)}"` : ''} ${extra}>
-    ${err ? `<p class="field-err" id="${id}-err">${esc(err)}</p>` : ''}</div>`;
+function fieldIn(label, id, key, type, ac, ph = '', extra = '', optional = false, hint = '') {
+  const err = showErr(key) ? detailErrors()[key] : '', o = S.bk, path = 'bk.' + key; // the waitlist form shares the booking's name, number and email
+  const desc = [err ? `${id}-err` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ');
+  return `<div class="field${err ? ' has-err' : ''}"><label for="${id}">${esc(label)} ${optional ? '<span class="opt">(optional)</span>' : '<span class="req" aria-hidden="true">*</span>'}</label>
+    <input id="${id}" type="${type}" data-bind="${path}" data-touch="${key}" data-live value="${esc(o[key] ?? '')}" autocomplete="${ac}" ${optional ? '' : 'required aria-required="true"'} ${err ? 'aria-invalid="true"' : ''} ${desc ? `aria-describedby="${desc}"` : ''} ${ph ? `placeholder="${esc(ph)}"` : ''} ${extra}>
+    ${hint && !err ? `<p class="field-hint" id="${id}-hint">${esc(hint)}</p>` : ''}${err ? `<p class="field-err" id="${id}-err">${esc(err)}</p>` : ''}</div>`;
 }
+// "Add more" fold in Your details: open when something in it is filled, or the client opened it
+const moreOpen = () => { const b = S.bk; return S.bkMore || b.guest.on || !!b.ref || !!b.notes.trim() || !!(b.bm || b.bd); };
+const moreSummary = () => { const b = S.bk, x = [b.guest.on && 'second person', b.ref && 'photo', b.notes.trim() && 'notes', bdayOf(b) && 'birthday'].filter(Boolean); return x.length ? x.join(', ') : 'Second person, photo of the cut, notes, birthday treat'; };
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'bk-more') S.bkMore = e.target.open; }, true);
+// mobile number shows as 0917 123 4567 while typing
+const fmtPhone = v => { const d = String(v).replace(/\D/g, '').slice(0, 11); return d.length > 7 ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : d.length > 4 ? `${d.slice(0, 4)} ${d.slice(4)}` : d; };
+document.addEventListener('input', e => { const el = e.target; if (!el.dataset || el.dataset.fmt !== 'phone' || /^\+|^63/.test(el.value)) return; const atEnd = el.selectionStart === el.value.length, f = fmtPhone(el.value); if (f !== el.value && atEnd) { el.value = f; } }, true);
 // Which booking step is open: the one asked for, as long as the steps before it are done
 function openStep(st) {
   let n = S.bkOpen || 1;
@@ -891,8 +926,12 @@ function nudge(find, tapped, at = 0.3) {
 }
 const nextAfterPick = st => st.querySelector('.optbox') || st.querySelector('.addon') || document.getElementById('st-2');
 const barbersNext = st => st.querySelector('.optbox') || document.getElementById('st-2');
-function goStep(n) {
-  if (S.bkOpen !== n) { S.bkOpen = n; S.bkEnter = n; renderBooker(); }
+function goStep(n, fromHistory) {
+  if (S.bkOpen !== n) {
+    // the phone's back button goes back one step instead of leaving the page
+    if (!fromHistory) { try { if (n > (S.bkOpen || 1)) history.pushState({ bk: n }, ''); else history.replaceState({ bk: n }, ''); } catch (_) {} }
+    S.bkOpen = n; S.bkEnter = n; renderBooker();
+  }
   const el = document.getElementById('st-' + n); if (!el) return;
   requestAnimationFrame(() => {
     const r = el.getBoundingClientRect();
@@ -958,6 +997,26 @@ function syncStickyBar() {
   const r = bk.getBoundingClientRect(), inBook = r.top < innerHeight && r.bottom > 0, st = stepState();
   bar.hidden = window.innerWidth > 920 || inBook || scrollY < 300;
   $('#mbar-t').textContent = st.n ? `${chosen().length} service${chosen().length === 1 ? '' : 's'} picked` : 'Book a chair';
+  syncBookBar(inBook && r.top < innerHeight * 0.5, st);
+}
+// Phones: one bar at the bottom while booking (what's picked, the price, and the next step), instead of the progress bar
+function bookBarStep(st) {
+  const open = openStep(st);
+  if (!st.picked) return { label: hasTiers(S.bk.group) ? 'Pick a haircut' : 'Pick a service', off: true };
+  if (open < 3 && !st.when) return { label: 'Next: date and time', go: 3 };
+  if (!st.when) return { label: 'Pick a time', off: true };
+  if (open < 4) return { label: 'Next: your details', go: 4 };
+  const due = dueFor(guestPick(availableTimes(info(), { services: chosen(), date: S.bk.date, barberId: S.bk.barber }, S.slots)));
+  return { label: S.busy ? 'Securing your slot…' : due ? (S.pay === 'gcash' ? `Book, pay ${m(due)} by GCash` : `Pay ${m(due)} deposit`) : 'Confirm booking', pay: true, off: S.busy };
+}
+function syncBookBar(show, st) {
+  const bar = $('#bkbar'); if (!bar) return;
+  const on = show && window.innerWidth <= 920 && policyOf(info()).onlineBooking !== false && !S.walkin;
+  bar.hidden = !on; if (!on) return;
+  const picked = chosen(), b = S.bk, x = bookBarStep(st), total = sum(picked, s => s.price), from = picked.some(s => s.priceFrom);
+  $('#bkbar-t').textContent = picked.length ? [picked.map(s => s.name.split(' · ').pop()).join(' + '), st.picked ? (b.barber ? barber(b.barber)?.name : 'Any barber') : '', st.when ? `${dayWord(b.date)} ${fmtTime(b.time)}` : ''].filter(Boolean).join(' · ') : 'Book an appointment';
+  $('#bkbar-s').textContent = picked.length ? `${from ? 'From ' : ''}${m(total)}${st.when ? ` · ${dueFor(null) ? m(dueFor(null)) + ' now' : 'pay at the shop'}` : ''}` : `${4 - (st.n ? Math.min(st.n, 3) : 0)} quick steps`;
+  const go = $('#bkbar-go'); go.textContent = x.label; go.disabled = !!x.off; go.dataset.go = x.go || ''; go.dataset.pay = x.pay ? '1' : '';
 }
 function lightbox() {
   const el = $('#lightbox'), g = gallery(), i = S.lb;
@@ -999,6 +1058,15 @@ const ACT = {
   top() { window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); },
   scroll(el) { document.getElementById(el.dataset.to)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth' }); },
   mbar() { ACT.scroll({ dataset: { to: 'book' } }); },
+  draftUse() {
+    const d = S.draftOffer; S.draftOffer = null; if (!d) return; const b = S.bk;
+    b.group = d.group || b.group; b.tier = d.tier || ''; b.svc = Object.fromEntries(d.svc.map(id => [id, true])); b.opt = d.opt || {};
+    b.barber = barber(d.barber) ? d.barber : ''; b.date = d.date && d.date >= phNow().date ? d.date : firstDate(); b.time = '';
+    ['name', 'phone', 'email'].forEach(k => { if (d[k] && !b[k]) b[k] = d[k]; });
+    watchSlots(); renderBooker(); goStep(3);
+  },
+  draftDrop() { S.draftOffer = null; clearDraft(); renderBooker(); },
+  bkBar(el) { if (el.dataset.pay) ACT.pay(); else if (el.dataset.go) goStep(+el.dataset.go); },
   async copy(el) { try { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); } catch (_) { toast(el.dataset.text); } },
   menuTab(el) { S.menuTab = el.dataset.v; renderMenu(); },
   teamTab(el) { S.teamTab = el.dataset.v; renderTeam(); },
@@ -1125,7 +1193,7 @@ const ACT = {
     const b = S.bk, when = { date: b.date, time: b.time };
     const errs = detailErrors();
     if (Object.keys(errs).length) {
-      S.tried = true; S.err = ''; S.bkOpen = 4; renderBooker();
+      S.tried = true; S.err = ''; S.bkOpen = 4; if (Object.keys(errs).some(k => k[0] === 'g')) S.bkMore = true; renderBooker();
       const first = { name: 'bk-name', phone: 'bk-phone', email: 'bk-email', gname: 'bk-gname', consent: 'bk-consent' }[Object.keys(errs)[0]];
       const el = first && document.getElementById(first) || document.querySelector('.guest-box');
       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) setTimeout(() => el.focus({ preventScroll: true }), 350); }
@@ -1142,7 +1210,7 @@ const ACT = {
         ...(prodNote() ? { notes: [b.notes, `Set aside for me: ${prodNote()}`].filter(Boolean).join(' · ') } : {}),
         ...(gp ? { guest: { name: b.guest.self ? b.name.trim() : b.guest.name.trim(), ...(b.guest.self ? { sameClient: true } : {}), time: gp.time, barberId: gp.barberId, ...(gp.mode === 'pick' && gp.date !== b.date ? { date: gp.date } : {}), ...(b.guest.own ? { serviceIds: guestSvcs().map(x => x.id) } : {}) } } : {}) });
       await sendRef(b, r);
-      saveMe();
+      saveMe(); clearDraft();
       try { localStorage.setItem('lastBooking', JSON.stringify({ id: r.id, token: r.token, ...when })); } catch (_) {}
       location.href = r.checkoutUrl;
     } catch (e) {
@@ -1170,6 +1238,7 @@ let scrollRaf = 0;
 addEventListener('scroll', () => { syncHeader(); syncStickyBar(); if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; syncScrollFx(); syncNav(); }); }, { passive: true });
 addEventListener('resize', () => { syncStickyBar(); layoutGallery(); syncScrollFx(); }, { passive: true });
 
+addEventListener('popstate', e => { const n = (e.state && e.state.bk) || 1; if (n !== (S.bkOpen || 1) && document.getElementById('st-1')) goStep(n, true); });
 // ---------- start ----------
 renderAll();
 registerSW('sw.js'); netBanner(); installCard();
@@ -1185,6 +1254,7 @@ registerSW('sw.js'); netBanner(); installCard();
       S.me = loadMe(); if (S.me) { const bd = cleanBday(S.me.birthday); Object.assign(S.bk, { name: S.me.name || '', phone: S.me.phone || '', email: S.me.email || '', bm: bd ? String(+bd.slice(0, 2)) : '', bd: bd ? String(+bd.slice(3)) : '' }); }
       const q = new URLSearchParams(location.search), svc = (q.get('svc') || '').split(',').filter(Boolean), bid = q.get('barber') || '';
       if ((svc.length || bid) && applySelection({ svc, barber: bid })) { S.fromLink = true; history.replaceState(null, '', location.pathname + '#book'); }
+      else S.draftOffer = loadDraft();
     }
     schedule();
     if (S.fromLink) { S.fromLink = false; setTimeout(() => goStep(chosen().length ? 3 : 1), 300); }
