@@ -2489,14 +2489,6 @@ body:has(#mbar:not([hidden])) .app-card{bottom:calc(84px + env(safe-area-inset-b
 .more-opts>summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:10px}
 .more-in{padding:0 14px 6px;display:grid;gap:4px}
 .pay-alt{display:block;margin:2px 0 6px;font-size:13px}
-/* booking bar on phones (replaces the progress bar there) */
-.bkbar{position:fixed;left:0;right:0;bottom:0;z-index:31;display:flex;align-items:center;gap:12px;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.12);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));animation:slideup .3s var(--ease)}
-.bkbar-t{display:grid;min-width:0;flex:1;line-height:1.25}
-.bkbar-t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bkbar-t small{font-size:12.5px;color:var(--muted)}
-.bkbar .btn{flex:none;white-space:nowrap}
-@media (prefers-reduced-motion:reduce){.bkbar{animation:none}}
-@media (max-width:920px){.progress{display:none}#book{scroll-padding-bottom:90px}body:has(#bkbar:not([hidden])) .msgr{display:none}body:has(#bkbar:not([hidden])) .app-card{bottom:calc(84px + env(safe-area-inset-bottom,0px))}body:has(#bkbar:not([hidden])) footer{padding-bottom:80px}}
 .welcome.draft{border-color:var(--accent)}
 /* booking: haircut list grouped by level, extras as chips, add-on link */
 .tier-group{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px;display:grid;gap:10px;transition:border-color .2s}
@@ -2517,21 +2509,4 @@ body:has(#mbar:not([hidden])) .app-card{bottom:calc(84px + env(safe-area-inset-b
 .xchip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
 .xchip:disabled{opacity:.5;cursor:not-allowed}
 .addon-open{display:flex;align-items:center;gap:6px;margin:12px 0 4px;font-size:14px}.addon-open small{color:var(--muted);font-weight:400}
-/* booking: next open times on each barber card */
-.bslot{display:grid;gap:6px;align-content:start}
-.qtimes{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 2px 0 58px}
-.qt-day{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
-.qt-day:not(:first-child){margin-left:6px}
-.qt{display:inline-flex;align-items:center;min-height:36px;padding:6px 10px;border:1px solid var(--line-2);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:border-color .15s,background .15s}
-.qt small{font-weight:500;color:var(--muted);font-size:11.5px}
-.qt:hover{border-color:var(--accent);background:var(--accent-soft)}
-.qt-help{margin:0 0 8px}
-.tg-n{font-weight:600;color:var(--muted);letter-spacing:.04em;margin-left:6px}
-.tgroup.full .tchip{display:none}
-/* booking page: quick actions under "You're booked" */
-.quick-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 16px}
-.qa{display:grid;justify-items:center;gap:6px;padding:12px 8px;border:1px solid var(--line-2);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer;transition:border-color .15s,background .15s}
-.qa svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.qa:hover{border-color:var(--accent);background:var(--accent-soft)}
-.qa.on{border-color:var(--good,#2e7d32);color:var(--good,#2e7d32)}
-@media (max-width:560px){.qtimes{padding-left:4px}}
+
