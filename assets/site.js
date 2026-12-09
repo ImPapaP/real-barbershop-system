@@ -539,6 +539,7 @@ function addOnPicker() {
   const groups = addOnGroups(); if (!groups.length) return '';
   const g = S.bk.guest, grp = g.self ? g.group : groups.some(x => x[0] === S.addOnG) ? S.addOnG : groups[0][0], list = svcs().filter(s => (s.group || 'him') === grp && s.kind !== 'extra');
   const who = (info().barbers || []).filter(x => isServiceStaff(x) && x.active !== false && list.some(s => canServe(x, [s]))).map(x => x.name);
+  if (!g.self && !S.addOnOpen) return `<button type="button" class="link-btn addon-open" data-act="addOnOpen">${ic('plus')} Add ${addOnLabel(grp)} to this visit <small>(optional, no extra down payment)</small></button>`;
   return `<div class="addon"><div class="addon-h"><b>${ic('plus')} Add ${addOnLabel(grp)} to this visit?</b><small>${who.length === 1 ? `With ${esc(who[0])}, ` : ''}at the same time or right after. No extra down payment.</small></div>
     ${groups.length > 1 ? `<div class="tabs sm" role="tablist">${groups.map(([k, l]) => `<button role="tab" type="button" aria-selected="${grp === k}" data-act="addOnGroup" data-v="${k}">${l}</button>`).join('')}</div>` : ''}
     <div class="pick">${svcs().filter(s => (s.group || 'him') === grp).map(s => `<button type="button" class="pickcard sm" data-act="addOnSvc" data-g="${grp}" data-id="${esc(s.id)}" aria-pressed="${!!(g.self && g.svc[s.id])}"><span class="tick" aria-hidden="true">${ic('check')}</span><b>${esc(s.name)}</b><small>${dur(s.mins)}</small><span class="p">${esc(priceLabel(s, cur()))}</span></button>`).join('')}</div>
@@ -726,9 +727,10 @@ function booker() {
       ${picked.length ? addOnPicker() : ''}
     </section>
     <section class="${cls(2)}" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3>${fold(2)}</div>
+      ${shown(2) && st.picked ? '<p class="muted small qt-help">Tap a time to book it, or tap a barber to see other days.</p>' : ''}
       <div class="pick barbers-pick">
-        <button type="button" class="pickcard" data-act="bkBarber" data-id="" aria-pressed="${!b.barber}" ${st.picked ? '' : 'disabled'}><span class="av any">${ic('scissors')}</span><b>Any available</b><small>The shop picks your barber</small></button>
-        ${bars.map(x => `<button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>${x.noDeposit ? '<small class="nodep">No down payment</small>' : ''}</button>`).join('')}
+        <div class="bslot"><button type="button" class="pickcard" data-act="bkBarber" data-id="" aria-pressed="${!b.barber}" ${st.picked ? '' : 'disabled'}><span class="av any">${ic('scissors')}</span><b>Any available</b><small>The shop picks your barber</small></button>${shown(2) && st.picked ? quickTimes('') : ''}</div>
+        ${bars.map(x => `<div class="bslot"><button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>${x.noDeposit ? '<small class="nodep">No down payment</small>' : ''}</button>${shown(2) && st.picked ? quickTimes(x.id) : ''}</div>`).join('')}
       </div>
       ${st.picked ? next(3, `Continue with ${b.barber ? esc(barber(b.barber)?.name || '') : 'any available'}`) : ''}
     </section>
@@ -832,6 +834,28 @@ function barberFirst() {
   return `<div class="bf-pick"><div class="row" style="justify-content:space-between"><b>Choose your barber</b><button type="button" class="link-btn" data-act="bfClose">Close</button></div>
     ${groups.map(([k, l]) => { const xs = all.filter(x => inG(x, k)); return xs.length ? `<p class="bf-label">${esc(l)}</p><div class="bf-row">${xs.map(x => `<button type="button" class="bf-chip" data-act="bfPick" data-id="${esc(x.id)}">${avatarOf(x)}<span>${esc(x.name)}</span></button>`).join('')}</div>` : ''; }).join('')}</div>`;
 }
+// Each barber's next open times (and the soonest for Any available): one tap picks the barber, day and time.
+const qtMemo = new Map();
+function nextTimes(barberId, n = 3) {
+  const picked = chosen(); if (!picked.length || !S.range.at) return null;
+  const key = [barberId, picked.map(s => s.id).join('+'), S.range.at, S.slotsDate, Object.keys(S.slots).length].join('|');
+  if (qtMemo.has(key)) return qtMemo.get(key);
+  const bb = barber(barberId), slots = { ...S.range.slots, ...(S.slotsDate ? S.slots : {}) }, out = [];
+  for (const d of bookableDates(info()).slice(0, 14)) {
+    if (d.closed || (bb && !worksOn(bb, d.date, info()))) continue;
+    for (const t of availableTimes(info(), { services: picked, date: d.date, barberId }, slots)) { if (t.barbers.length) out.push({ date: d.date, time: t.time, barber: barberId || t.barbers[0] }); if (out.length >= n) break; }
+    if (out.length >= n) break;
+  }
+  if (qtMemo.size > 80) qtMemo.clear(); qtMemo.set(key, out); return out;
+}
+function quickTimes(barberId) {
+  ensureRange(); const list = nextTimes(barberId);
+  if (!list) return '<div class="qtimes"><span class="muted small"><span class="spinner"></span> Finding times…</span></div>';
+  if (!list.length) return '<div class="qtimes"><span class="muted small">No free times in the next 2 weeks</span></div>';
+  const who = barberId ? barber(barberId)?.name : 'any barber';
+  // the day shows once, before its first time ("Today 2:00 PM 3:00 PM · Tomorrow 10:00 AM")
+  return `<div class="qtimes">${list.map((x, i) => `${i === 0 || list[i - 1].date !== x.date ? `<span class="qt-day">${esc(dayWord(x.date).replace(/^(\w{3}),.*/, '$1'))}</span>` : ''}<button type="button" class="qt" data-act="bkQuick" data-barber="${esc(barberId)}" data-date="${x.date}" data-time="${x.time}" aria-label="Book ${esc(dayWord(x.date))} at ${fmtTime(x.time)} with ${esc(who || '')}">${fmtTime(x.time)}</button>`).join('')}</div>`;
+}
 const avatarOf = x => `<span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span>`;
 function nextFreeCard() {
   ensureRange();
@@ -845,31 +869,27 @@ const perks = s => (s.perks || []).length ? `<span class="perks">${s.perks.map(p
 function svcCard(s, act = 'bkSvc', extra = {}) {
   return `<button type="button" class="pickcard${extra.radio ? ' radio' : ''}" data-act="${act}" data-id="${esc(s.id)}" aria-pressed="${!!S.bk.svc[s.id]}" ${extra.disabled ? 'disabled' : ''}><span class="tick" aria-hidden="true">${ic('check')}</span><b>${esc(s.name)}</b><small>${extra.note ? esc(extra.note) : `${s.mins ? dur(s.mins) : 'Within the same hour'}${s.desc && s.kind === 'base' && /^Save/.test(s.desc) ? ' · ' + esc(s.desc) : ''}`}</small>${perks(s)}<span class="p">${esc(priceLabel(s, cur()))}</span></button>`;
 }
-// Men's step 1: one haircut (Deluxe or Regular), then optional add-ons.
-// Men's step 1: A) Deluxe or Regular, B) one haircut from that level only, C) optional add-ons.
+// Men's step 1: every haircut in one list, grouped under Deluxe and Regular (one tap picks the haircut and its level),
+// then optional extras as small chips.
 function tierPicker() {
   const g = S.bk.group, all = svcs().filter(s => (s.group || 'him') === g);
   const bases = all.filter(s => s.kind === 'base'), extras = all.filter(s => s.kind !== 'base');
   const bb = barber(S.bk.barber);
   const tiers = [...new Set(bases.map(s => s.tier || ''))].filter(t => !bb || !(bb.tiers || []).length || !t || bb.tiers.includes(t));
-  const tier = tiers.includes(S.bk.tier) ? S.bk.tier : (tiers.length === 1 ? tiers[0] : '');
   const base = bases.find(s => S.bk.svc[s.id]), err = chosen().length ? comboError(info(), chosen()) : '';
-  const tierCard = t => {
-    const list = bases.filter(s => (s.tier || '') === t), from = Math.min(...list.map(s => s.price)), names = tierNames(t);
-    return `<button type="button" class="tier-card${tier === t ? ' on' : ''}" data-act="bkTier" data-v="${esc(t)}" aria-pressed="${tier === t}">
-      <span class="tick" aria-hidden="true">${ic('check')}</span>
-      <b>${esc(TIERS[t] || t || 'Haircuts')}</b>
-      <span class="tc-from">Price starts at ${m(from)}</span>
-      ${names.length ? `<small>${esc(listNames(names))}</small>` : ''}
-      <small class="tc-what">${t === 'deluxe' ? 'Senior barbers · shampoo, hot towel and massage included' : t === 'regular' ? 'Junior barbers · signature and regular cuts' : `${list.length} options`}</small></button>`;
+  const what = t => t === 'deluxe' ? 'Senior barbers · shampoo, hot towel and massage included' : t === 'regular' ? 'Junior barbers · signature and regular cuts' : '';
+  const row = s => `<button type="button" class="pickcard row-card" data-act="bkBase" data-id="${esc(s.id)}" aria-pressed="${!!S.bk.svc[s.id]}"><span class="rc-dot" aria-hidden="true">${ic('check')}</span><span class="rc-t"><b>${esc(s.name)}</b><small>${s.mins ? dur(s.mins) : ''}${s.desc && /^Save/.test(s.desc) ? ' · ' + esc(s.desc) : ''}</small>${perks(s)}</span><span class="p">${esc(priceLabel(s, cur()))}</span></button>`;
+  const group = t => {
+    const list = bases.filter(s => (s.tier || '') === t), names = tierNames(t), on = base && (base.tier || '') === t;
+    return `<div class="tier-group${on ? ' on' : ''}"><div class="tg-h"><b>${esc(TIERS[t] || t || 'Haircuts')}</b><small>${esc(what(t))}${names.length ? `${what(t) ? ' · ' : ''}${esc(listNames(names))}` : ''}</small></div>
+      <div class="rows">${list.map(row).join('')}</div></div>`;
   };
-  return `<p class="substep"><span>A</span>Deluxe or Regular? <small>Choose one</small></p>
-    <div class="tier-cards">${tiers.map(tierCard).join('')}</div>
-    ${tier ? `<p class="substep"><span>B</span>Pick your ${esc((TIERS[tier] || '').toLowerCase())} haircut <small>Choose one</small></p>
-    <div class="pick one-col tab-in">${bases.filter(s => (s.tier || '') === tier).map(s => svcCard(s, 'bkBase', { radio: true })).join('')}</div>
-    ${extras.length ? `<p class="substep"><span>C</span>Add extras <small>Optional</small></p>
-    <div class="pick">${extras.map(s => { const inPromo = base && (base.includes || []).includes(s.id); return svcCard(s, 'bkSvc', { disabled: !base || inPromo, note: inPromo ? `Included in ${base.name.split(' · ')[0]}` : '' }); }).join('')}</div>
-    ${base ? '' : '<p class="muted small">Pick a haircut first, then add extras.</p>'}` : ''}` : ''}
+  const chip = s => { const inPromo = base && (base.includes || []).includes(s.id), on = !!S.bk.svc[s.id];
+    return `<button type="button" class="xchip" data-act="bkSvc" data-id="${esc(s.id)}" aria-pressed="${on}" ${!base || inPromo ? 'disabled' : ''}>${on ? ic('check') : ic('plus')}<span>${esc(s.name)}</span><b>${inPromo ? 'Included' : esc(priceLabel(s, cur()))}</b></button>`; };
+  return `<p class="substep"><span>1</span>Pick your haircut <small>Choose one</small></p>
+    ${tiers.map(group).join('')}
+    ${extras.length ? `<p class="substep"><span>2</span>Add extras <small>${base ? 'Optional, done in the same visit' : 'Pick a haircut first'}</small></p>
+    <div class="xchips">${extras.map(chip).join('')}</div>` : ''}
     ${err && base ? `<p class="err" role="alert">${esc(err)}</p>` : ''}`;
 }
 function fitBarber() { const b = barber(S.bk.barber); if (b && chosen().length && !canServe(b, chosen())) S.bk.barber = ''; }
@@ -1066,6 +1086,8 @@ const ACT = {
     watchSlots(); renderBooker(); goStep(3);
   },
   draftDrop() { S.draftOffer = null; clearDraft(); renderBooker(); },
+  bkQuick(el) { S.bk.barber = el.dataset.barber; S.bk.date = el.dataset.date; S.bk.time = el.dataset.time; S.err = ''; S.calM = el.dataset.date.slice(0, 7); watchSlots(); renderBooker(); goStep(4); },
+  addOnOpen() { S.addOnOpen = true; renderBooker(); },
   bkBar(el) { if (el.dataset.pay) ACT.pay(); else if (el.dataset.go) goStep(+el.dataset.go); },
   async copy(el) { try { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); } catch (_) { toast(el.dataset.text); } },
   menuTab(el) { S.menuTab = el.dataset.v; renderMenu(); },
@@ -1157,7 +1179,7 @@ const ACT = {
     const t = el.dataset.v; if (S.bk.tier === t) return;
     S.bk.tier = t; S.bk.svc = {}; S.bk.time = ''; S.err = ''; fitBarber(); // switching level starts the haircut over
     const b = barber(S.bk.barber); if (b && (b.tiers || []).length && !b.tiers.includes(t)) S.bk.barber = '';
-    renderBooker(); nudge(st => st.querySelectorAll('.substep')[1]);
+    renderBooker();
   },
   bkBase(el) { const id = el.dataset.id; if (S.bk.svc[id]) return; pickService(id); renderBooker(); nudge(barbersNext, null, 0.45); },
   agreeNo() { agreeClose(); },
