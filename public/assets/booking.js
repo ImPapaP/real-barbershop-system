@@ -132,18 +132,6 @@ function pushCard(b, walkin) {
     <p class="muted small" style="margin:4px 0 0">${walkin ? 'We’ll tell you when you’re next, so you can step out while you wait.' : 'Your confirmation, a reminder the day before and 2 hours before, and any change to your booking.'}${ios ? ' On iPhone, add REAL Barbers to your Home Screen first.' : ''}</p>${S.push && S.push.err ? `<p class="err small">${esc(S.push.err)}</p>` : ''}</div>
     ${on ? '<button class="btn btn-sm btn-ghost" data-act="pushOff">Turn off</button>' : `<button class="btn btn-sm btn-primary" data-act="pushOn" ${S.push && S.push.busy ? 'disabled' : ''}>${S.push && S.push.busy ? '<span class="spinner"></span>' : ios ? 'How to' : 'Turn on'}</button>`}</div></section>`;
 }
-// Right under "You're booked": the three things most people do next
-const mapsUrl = () => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info().shop.name + ' ' + info().shop.address)}`;
-function quickActs(b) {
-  const bell = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a5 5 0 0 0-5 5v3l-1.5 2.5h13L15 11V8a5 5 0 0 0-5-5zM8 16a2 2 0 0 0 4 0"/></svg>';
-  const cal = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/></svg>';
-  const pin = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17.5s5.5-5 5.5-9a5.5 5.5 0 0 0-11 0c0 4 5.5 9 5.5 9z"/><circle cx="10" cy="8.5" r="2"/></svg>';
-  const on = clientPushOn(), busy = S.push && S.push.busy;
-  return `<div class="quick-acts" role="group" aria-label="Next steps">
-    <button type="button" class="qa" data-act="ics">${cal}<span>Add to calendar</span></button>
-    <a class="qa" href="${mapsUrl()}" target="_blank" rel="noopener">${pin}<span>Get directions</span></a>
-    <button type="button" class="qa${on ? ' on' : ''}" data-act="${on ? 'pushOff' : 'pushOn'}" ${busy ? 'disabled' : ''}>${bell}<span>${busy ? 'Turning on…' : on ? 'Notifications on' : 'Turn on notifications'}</span></button></div>`;
-}
 function walkinView(b) {
   const Q = b.queue;
   if (b.status === 'inchair') return `<div class="status-hero">${chipHTML('good', '✂', 'In the chair')}<h1>You’re up, ${esc(String(b.name).split(' ')[0])}</h1><p class="muted">Enjoy your cut.</p></div>`;
@@ -175,14 +163,13 @@ function body() {
     }
     case 'booked': return `<div class="status-hero">${S.justPaid ? '<span class="success-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>' : chipHTML('good', '✓', 'Confirmed')}<h1>${S.justPaid ? 'You’re booked!' : 'See you ' + fmtDate(b.date)}</h1>
         <p class="muted">${fmtTime(b.time)} with ${esc(b.barberName || 'your barber')}. Please arrive on time: ${(b.deposit && b.deposit.status === 'none') ? `if you’re ${pol.lateMinutes} minutes late or more, your slot may go to a walk-in.` : `you have ${pol.lateMinutes} minutes; after that the down payment is kept and the full price is still due.`}</p></div>
-        ${quickActs(b)}
         ${todayCards(b)}
-        ${clientPushOn() || (S.push && S.push.err) ? pushCard(b) : ''}
+        ${pushCard(b)}
         ${refCard(b)}
         ${details(b)}
         ${guestsCard(b)}
         ${loyaltyCard(b)}
-        <div class="actions-row"><button class="btn btn-ghost" data-act="copyCode">Copy booking code</button></div>
+        <div class="actions-row"><button class="btn btn-primary" data-act="ics">Add to calendar</button><a class="btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(info().shop.name + ' ' + info().shop.address)}" target="_blank" rel="noopener">Get directions</a><button class="btn btn-ghost" data-act="copyCode">Copy booking code</button></div>
         <section class="panel"><div class="panel-h"><h2>Need to change it?</h2></div>
           <p class="muted small" style="margin-bottom:12px">${b.canReschedule ? `You can reschedule online up to ${pol.rescheduleHours} hours before your appointment.` : `Online rescheduling closes ${pol.rescheduleHours} hours before your appointment. Call the shop if you need help.`}</p>
           <div class="row">${b.canReschedule ? '<button class="btn btn-primary" data-act="mode" data-v="reschedule">Reschedule</button>' : ''}${b.canCancel ? '<button class="btn btn-danger" data-act="mode" data-v="cancel">Cancel booking</button>' : ''}<span class="muted small">Shop: <b>${esc(info().shop.phone)}</b></span></div></section>`;

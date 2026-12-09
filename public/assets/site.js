@@ -258,7 +258,6 @@ function page() {
     </div>
     <div class="wrap f-bottom"><span>© ${today.date.slice(0, 4)} ${esc(shop.name)}</span><span><a href="terms.html">Booking Terms</a> · <a href="privacy.html">Privacy Policy</a></span></div>
   </footer>
-  <div class="bkbar" id="bkbar" hidden><div class="bkbar-t"><b id="bkbar-t"></b><small id="bkbar-s"></small></div><button type="button" class="btn btn-accent" id="bkbar-go" data-act="bkBar"></button></div>
   <div class="mbar" id="mbar" hidden><div><b id="mbar-t">Book a chair</b><small id="mbar-s">${policyOf(I).onlineBooking ? 'Down payment only for senior barbers' : 'Call or message us to book'}</small></div><button class="btn btn-accent" data-act="mbar">Book now</button></div>
   ${messengerLink(shop) ? `<a class="msgr" href="${esc(messengerLink(shop))}" target="_blank" rel="noopener" aria-label="Message us on Messenger">${ic('chat')}<span>Message us</span></a>` : ''}
   <div id="lightbox" hidden></div><div id="profile" hidden></div>`;
@@ -727,10 +726,9 @@ function booker() {
       ${picked.length ? addOnPicker() : ''}
     </section>
     <section class="${cls(2)}" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3>${fold(2)}</div>
-      ${shown(2) && st.picked ? '<p class="muted small qt-help">Tap a time to book it, or tap a barber to see other days.</p>' : ''}
       <div class="pick barbers-pick">
-        <div class="bslot"><button type="button" class="pickcard" data-act="bkBarber" data-id="" aria-pressed="${!b.barber}" ${st.picked ? '' : 'disabled'}><span class="av any">${ic('scissors')}</span><b>Any available</b><small>The shop picks your barber</small></button>${shown(2) && st.picked ? quickTimes('') : ''}</div>
-        ${bars.map(x => `<div class="bslot"><button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>${x.noDeposit ? '<small class="nodep">No down payment</small>' : ''}</button>${shown(2) && st.picked ? quickTimes(x.id) : ''}</div>`).join('')}
+        <button type="button" class="pickcard" data-act="bkBarber" data-id="" aria-pressed="${!b.barber}" ${st.picked ? '' : 'disabled'}><span class="av any">${ic('scissors')}</span><b>Any available</b><small>The shop picks your barber</small></button>
+        ${bars.map(x => `<button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>${x.noDeposit ? '<small class="nodep">No down payment</small>' : ''}</button>`).join('')}
       </div>
       ${st.picked ? next(3, `Continue with ${b.barber ? esc(barber(b.barber)?.name || '') : 'any available'}`) : ''}
     </section>
@@ -833,28 +831,6 @@ function barberFirst() {
   const inG = (x, k) => ['her', 'nails', 'braids'].includes(k) ? (x.groups || []).includes(k) : (x.groups || ['him']).includes('him') && (x.tiers || []).includes(k);
   return `<div class="bf-pick"><div class="row" style="justify-content:space-between"><b>Choose your barber</b><button type="button" class="link-btn" data-act="bfClose">Close</button></div>
     ${groups.map(([k, l]) => { const xs = all.filter(x => inG(x, k)); return xs.length ? `<p class="bf-label">${esc(l)}</p><div class="bf-row">${xs.map(x => `<button type="button" class="bf-chip" data-act="bfPick" data-id="${esc(x.id)}">${avatarOf(x)}<span>${esc(x.name)}</span></button>`).join('')}</div>` : ''; }).join('')}</div>`;
-}
-// Each barber's next open times (and the soonest for Any available): one tap picks the barber, day and time.
-const qtMemo = new Map();
-function nextTimes(barberId, n = 3) {
-  const picked = chosen(); if (!picked.length || !S.range.at) return null;
-  const key = [barberId, picked.map(s => s.id).join('+'), S.range.at, S.slotsDate, Object.keys(S.slots).length].join('|');
-  if (qtMemo.has(key)) return qtMemo.get(key);
-  const bb = barber(barberId), slots = { ...S.range.slots, ...(S.slotsDate ? S.slots : {}) }, out = [];
-  for (const d of bookableDates(info()).slice(0, 14)) {
-    if (d.closed || (bb && !worksOn(bb, d.date, info()))) continue;
-    for (const t of availableTimes(info(), { services: picked, date: d.date, barberId }, slots)) { if (t.barbers.length) out.push({ date: d.date, time: t.time, barber: barberId || t.barbers[0] }); if (out.length >= n) break; }
-    if (out.length >= n) break;
-  }
-  if (qtMemo.size > 80) qtMemo.clear(); qtMemo.set(key, out); return out;
-}
-function quickTimes(barberId) {
-  ensureRange(); const list = nextTimes(barberId);
-  if (!list) return '<div class="qtimes"><span class="muted small"><span class="spinner"></span> Finding times…</span></div>';
-  if (!list.length) return '<div class="qtimes"><span class="muted small">No free times in the next 2 weeks</span></div>';
-  const who = barberId ? barber(barberId)?.name : 'any barber';
-  // the day shows once, before its first time ("Today 2:00 PM 3:00 PM · Tomorrow 10:00 AM")
-  return `<div class="qtimes">${list.map((x, i) => `${i === 0 || list[i - 1].date !== x.date ? `<span class="qt-day">${esc(dayWord(x.date).replace(/^(\w{3}),.*/, '$1'))}</span>` : ''}<button type="button" class="qt" data-act="bkQuick" data-barber="${esc(barberId)}" data-date="${x.date}" data-time="${x.time}" aria-label="Book ${esc(dayWord(x.date))} at ${fmtTime(x.time)} with ${esc(who || '')}">${fmtTime(x.time)}</button>`).join('')}</div>`;
 }
 const avatarOf = x => `<span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span>`;
 function nextFreeCard() {
@@ -1017,26 +993,6 @@ function syncStickyBar() {
   const r = bk.getBoundingClientRect(), inBook = r.top < innerHeight && r.bottom > 0, st = stepState();
   bar.hidden = window.innerWidth > 920 || inBook || scrollY < 300;
   $('#mbar-t').textContent = st.n ? `${chosen().length} service${chosen().length === 1 ? '' : 's'} picked` : 'Book a chair';
-  syncBookBar(inBook && r.top < innerHeight * 0.5, st);
-}
-// Phones: one bar at the bottom while booking (what's picked, the price, and the next step), instead of the progress bar
-function bookBarStep(st) {
-  const open = openStep(st);
-  if (!st.picked) return { label: hasTiers(S.bk.group) ? 'Pick a haircut' : 'Pick a service', off: true };
-  if (open < 3 && !st.when) return { label: 'Next: date and time', go: 3 };
-  if (!st.when) return { label: 'Pick a time', off: true };
-  if (open < 4) return { label: 'Next: your details', go: 4 };
-  const due = dueFor(guestPick(availableTimes(info(), { services: chosen(), date: S.bk.date, barberId: S.bk.barber }, S.slots)));
-  return { label: S.busy ? 'Securing your slot…' : due ? (S.pay === 'gcash' ? `Book, pay ${m(due)} by GCash` : `Pay ${m(due)} deposit`) : 'Confirm booking', pay: true, off: S.busy };
-}
-function syncBookBar(show, st) {
-  const bar = $('#bkbar'); if (!bar) return;
-  const on = show && window.innerWidth <= 920 && policyOf(info()).onlineBooking !== false && !S.walkin;
-  bar.hidden = !on; if (!on) return;
-  const picked = chosen(), b = S.bk, x = bookBarStep(st), total = sum(picked, s => s.price), from = picked.some(s => s.priceFrom);
-  $('#bkbar-t').textContent = picked.length ? [picked.map(s => s.name.split(' · ').pop()).join(' + '), st.picked ? (b.barber ? barber(b.barber)?.name : 'Any barber') : '', st.when ? `${dayWord(b.date)} ${fmtTime(b.time)}` : ''].filter(Boolean).join(' · ') : 'Book an appointment';
-  $('#bkbar-s').textContent = picked.length ? `${from ? 'From ' : ''}${m(total)}${st.when ? ` · ${dueFor(null) ? m(dueFor(null)) + ' now' : 'pay at the shop'}` : ''}` : `${4 - (st.n ? Math.min(st.n, 3) : 0)} quick steps`;
-  const go = $('#bkbar-go'); go.textContent = x.label; go.disabled = !!x.off; go.dataset.go = x.go || ''; go.dataset.pay = x.pay ? '1' : '';
 }
 function lightbox() {
   const el = $('#lightbox'), g = gallery(), i = S.lb;
@@ -1086,9 +1042,7 @@ const ACT = {
     watchSlots(); renderBooker(); goStep(3);
   },
   draftDrop() { S.draftOffer = null; clearDraft(); renderBooker(); },
-  bkQuick(el) { S.bk.barber = el.dataset.barber; S.bk.date = el.dataset.date; S.bk.time = el.dataset.time; S.err = ''; S.calM = el.dataset.date.slice(0, 7); watchSlots(); renderBooker(); goStep(4); },
   addOnOpen() { S.addOnOpen = true; renderBooker(); },
-  bkBar(el) { if (el.dataset.pay) ACT.pay(); else if (el.dataset.go) goStep(+el.dataset.go); },
   async copy(el) { try { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); } catch (_) { toast(el.dataset.text); } },
   menuTab(el) { S.menuTab = el.dataset.v; renderMenu(); },
   teamTab(el) { S.teamTab = el.dataset.v; renderTeam(); },
