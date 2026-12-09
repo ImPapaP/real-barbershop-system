@@ -870,6 +870,23 @@ function openStep(st) {
   if (n === 4 && !st.when) n = 3;
   return n;
 }
+// After a pick in step 1, bring the next thing to choose into view (only scrolls down, never past what was tapped):
+// a level → its haircuts; a haircut → its options, then extras or Continue; the first service → options, add-ons or Continue.
+function nudge(find, tapped) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const st = document.getElementById('st-1'); const el = st && find(st); if (!el) return;
+    const bar = document.getElementById('mbar'), view = innerHeight - (bar && !bar.hidden && bar.offsetHeight ? bar.offsetHeight : 0);
+    // the sticky header and booking progress cover the top of the screen
+    const cover = Math.max(0, ...[document.querySelector('.site-header, header'), document.querySelector('#book .progress')].filter(Boolean).map(x => { const r = x.getBoundingClientRect(); return r.top < 120 ? r.bottom : 0; }));
+    const top = el.getBoundingClientRect().top, aim = Math.max(view * 0.3, cover + 16);
+    if (top <= view * 0.62) return;
+    let by = top - aim;
+    const t = tapped && document.querySelector(`#st-1 [data-id="${CSS.escape(tapped)}"]`); // keep what was tapped on screen
+    if (t) by = Math.min(by, t.getBoundingClientRect().top - cover - 12);
+    if (by > 24) window.scrollBy({ top: by, behavior: reduced() ? 'auto' : 'smooth' });
+  }));
+}
+const nextAfterPick = st => st.querySelector('.optbox') || st.querySelectorAll('.substep')[2] || st.querySelector('.addon') || st.querySelector('.step-next');
 function goStep(n) {
   if (S.bkOpen !== n) { S.bkOpen = n; S.bkEnter = n; renderBooker(); }
   const el = document.getElementById('st-' + n); if (!el) return;
@@ -1068,13 +1085,13 @@ const ACT = {
     const t = el.dataset.v; if (S.bk.tier === t) return;
     S.bk.tier = t; S.bk.svc = {}; S.bk.time = ''; S.err = ''; fitBarber(); // switching level starts the haircut over
     const b = barber(S.bk.barber); if (b && (b.tiers || []).length && !b.tiers.includes(t)) S.bk.barber = '';
-    renderBooker();
+    renderBooker(); nudge(st => st.querySelectorAll('.substep')[1]);
   },
-  bkBase(el) { const id = el.dataset.id; if (S.bk.svc[id]) return; pickService(id); renderBooker(); },
+  bkBase(el) { const id = el.dataset.id; if (S.bk.svc[id]) return; pickService(id); renderBooker(); nudge(nextAfterPick, id); },
   agreeNo() { agreeClose(); },
   agreeYes() { S.agreed = true; agreeClose(); ACT.pay(); },
   bkOpt(el) { S.bk.opt = { ...(S.bk.opt || {}), [el.dataset.id]: el.dataset.v }; renderBooker(); },
-  bkSvc(el) { const id = el.dataset.id; if (S.bk.svc[id]) { S.bk.svc[id] = false; S.bk.time = ''; } else pickService(id); renderBooker(); },
+  bkSvc(el) { const id = el.dataset.id, first = !chosen().length; if (S.bk.svc[id]) { S.bk.svc[id] = false; S.bk.time = ''; } else pickService(id); renderBooker(); if (first && S.bk.svc[id]) nudge(nextAfterPick, id); },
   bkBarber(el) { S.bk.barber = el.dataset.id; S.bk.time = ''; S.err = ''; const b = barber(S.bk.barber); if (b && S.bk.date && !worksOn(b, S.bk.date, info())) S.bk.date = firstDate(); watchSlots(); renderBooker(); goStep(3); },
   bkDate(el) { S.bk.date = el.dataset.v; S.bk.time = ''; S.err = ''; S.wl.done = ''; S.wl.err = ''; watchSlots(); renderBooker(); },
   bkGo(el) { goStep(+el.dataset.v); },
