@@ -316,7 +316,7 @@ const FUNCS = {
     const I = info(), pol = policyOf(I);
     if (!String(d.name || '').trim()) fail('invalid-argument', 'Enter your name.');
     if (String(d.phone || '').replace(/\D/g, '').length < 10) fail('invalid-argument', 'Enter a valid mobile number, like 0917 123 4567.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(d.email || '').trim())) fail('invalid-argument', 'Enter a valid email address.');
+    if (String(d.email || '').trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(d.email || '').trim())) fail('invalid-argument', 'Check your email address, or leave it blank.');
     if (!d.consent) fail('invalid-argument', 'Please agree to the booking policy.');
     const services = (d.serviceIds || []).map(s => I.services.find(x => x.id === s)).filter(Boolean);
     if (!services.length) fail('invalid-argument', 'Pick at least one service.');

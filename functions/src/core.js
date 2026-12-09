@@ -111,7 +111,7 @@ export function validateRequest(info, data, now = Date.now()) {
   if (pol.onlineBooking === false) return { ok: false, error: 'Online booking is off right now. Please call or message the shop to book.' };
   if (!name) return { ok: false, error: 'Enter your name.' };
   if (!phone) return { ok: false, error: 'Enter a valid mobile number, like 0917 123 4567.' };
-  if (!validEmail(email)) return { ok: false, error: 'Enter a valid email address.' };
+  if (email && !validEmail(email)) return { ok: false, error: 'Check your email address, or leave it blank.' }; // optional: texts and My visits cover clients without email
   if (r.consent !== true) return { ok: false, error: 'Please agree to the booking policy.' };
   if (!ids.length) return { ok: false, error: 'Pick at least one service.' };
   const services = servicesById(info, ids);
@@ -190,17 +190,18 @@ export const firstName = n => String(n || '').trim().split(/\s+/)[0] || 'there';
 // SMS bodies stay plain text with no links: PH networks may block texts that contain URLs.
 export function smsText(kind, b, info) {
   const pol = policyOf(info), when = `${fmtDate(b.date)}, ${fmtTime(b.time)}`, who = b.barberName || 'your barber', shop = shopName(info);
+  const mail = !!b.email; // clients without email find their booking in My visits on the website (sign in with this number)
   switch (kind) {
-    case 'confirmed': return `${shop}: You're booked with ${who} on ${when}. ${b.depositNone ? 'No down payment needed, pay at the shop.' : `P${pol.deposit} deposit received.`} Code ${b.code}. ${b.depositNone ? `Arriving ${pol.lateMinutes}+ min late, your slot may go to a walk-in.` : `Over ${pol.lateMinutesDeposit ?? 20} min late: deposit kept and full price owed. Cancel ${pol.cancelHours ?? 48}+ hrs before for a refund.`} Details sent to your email.`;
-    case 'reminder': return `${shop}: Reminder, your appointment with ${who} is tomorrow, ${when}. Code ${b.code}. Need to change it? Use the link in your email.`;
+    case 'confirmed': return `${shop}: You're booked with ${who} on ${when}. ${b.depositNone ? 'No down payment needed, pay at the shop.' : `P${pol.deposit} deposit received.`} Code ${b.code}. ${b.depositNone ? `Arriving ${pol.lateMinutes}+ min late, your slot may go to a walk-in.` : `Over ${pol.lateMinutesDeposit ?? 20} min late: deposit kept and full price owed. Cancel ${pol.cancelHours ?? 48}+ hrs before for a refund.`} ${mail ? 'Details sent to your email.' : 'See it in My visits on our website.'}`;
+    case 'reminder': return `${shop}: Reminder, your appointment with ${who} is tomorrow, ${when}. Code ${b.code}. Need to change it? ${mail ? 'Use the link in your email.' : 'Go to My visits on our website.'}`;
     case 'soon': return `${shop}: See you at ${fmtTime(b.time)} today with ${who}. Please arrive on time. Code ${b.code}.`;
     case 'rescheduled': return `${shop}: Your booking ${b.code} is moved to ${when} with ${who}.`;
     case 'cancelled': return `${shop}: Your booking ${b.code} for ${when} is cancelled.`;
     case 'slot_lost': return `${shop}: We got your P${pol.deposit} deposit, but that time was taken while you paid. We'll call you to rebook. Code ${b.code}.`;
     case 'rebook': return `${shop}: Hi ${firstName(b.name)}, it's been ${Math.round(pol.rebookDays / 7)} weeks since your last cut. Book online at our website or call ${(info.shop && info.shop.phone) || 'the shop'}.`;
-    case 'proof_rejected': return `${shop}: We couldn't confirm your GCash payment for booking ${b.code}. Please call ${(info.shop && info.shop.phone) || 'the shop'} or check your email.`;
-    case 'rate': return `${shop}: Thanks for coming in, ${firstName(b.name)}! How was your cut with ${who}? Rate your visit with the link in your email.`;
-    case 'slot_open': return `${shop}: A slot just opened on ${fmtDate(b.date)} at ${fmtTime(b.time)}${b.barberName ? ' with ' + b.barberName : ''}. First to book online gets it. Details in your email.`;
+    case 'proof_rejected': return `${shop}: We couldn't confirm your GCash payment for booking ${b.code}. Please call ${(info.shop && info.shop.phone) || 'the shop'}${mail ? ' or check your email' : ''}.`;
+    case 'rate': return `${shop}: Thanks for coming in, ${firstName(b.name)}! How was your cut with ${who}? Rate your visit ${mail ? 'with the link in your email' : 'in My visits on our website'}.`;
+    case 'slot_open': return `${shop}: A slot just opened on ${fmtDate(b.date)} at ${fmtTime(b.time)}${b.barberName ? ' with ' + b.barberName : ''}. First to book online gets it.${mail ? ' Details in your email.' : ''}`;
   }
   return '';
 }
