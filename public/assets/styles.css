@@ -2510,3 +2510,8 @@ body:has(#mbar:not([hidden])) .app-card{bottom:calc(84px + env(safe-area-inset-b
 .xchip:disabled{opacity:.5;cursor:not-allowed}
 .addon-open{display:flex;align-items:center;gap:6px;margin:12px 0 4px;font-size:14px}.addon-open small{color:var(--muted);font-weight:400}
 
+/* booking: Back button at the top of each step */
+.step-back{display:inline-flex;align-items:center;gap:4px;margin:0 0 12px;padding:6px 10px 6px 4px;min-height:36px;border:0;border-radius:8px;background:none;color:var(--ink-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.step-back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.step-back:hover{background:var(--surface-2);color:var(--ink)}
+.step-back:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
