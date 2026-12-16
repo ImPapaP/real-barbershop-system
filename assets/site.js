@@ -714,6 +714,8 @@ function booker() {
   const shown = n => n === open || (n === 2 && open === 1 && st.picked);
   const cls = n => shown(n) ? `step open${enter === n || (n === 2 && S.bkShow2) ? ' enter' : ''}` : `step folded${can[n] ? '' : ' locked'}`;
   const fold = n => shown(n) ? '' : `${sums[n] ? `<span class="fold-sum">${sums[n]}</span>` : ''}${can[n] ? `<button type="button" class="link-btn fold-go" data-act="bkGo" data-v="${n}" aria-label="${sums[n] ? 'Change' : 'Open'} ${['', 'services', staffWord(b.group), 'date and time', 'details'][n]}">${sums[n] ? 'Change' : 'Open'}</button>` : ''}`;
+  // a Back button at the top of each open step after the first
+  const back = (n, to, label) => open === n ? `<button type="button" class="step-back" data-act="bkGo" data-v="${to}">${BACK_SVG}Back to ${esc(label)}</button>` : '';
   const next = (n, label) => `<div class="step-next"><button type="button" class="btn btn-primary" data-act="bkGo" data-v="${n}">${label} ${ic('arrow')}</button></div>`;
   const chk = (k, on, fallback) => { if (!on) { S.drawn.delete(k); return fallback; } if (S.drawn.has(k)) return ic('check'); S.drawn.add(k); return ic('check', 'chk'); };
   return `<div class="progress" aria-label="Booking progress"><div class="bar-track"><i style="width:${st.n * 25}%"></i></div><ol>${labels.map((l, i) => `<li class="${done[i] ? 'done' : ''}"><span>${chk('p' + i, done[i], i + 1)}</span>${l}</li>`).join('')}</ol></div>
@@ -725,20 +727,20 @@ function booker() {
       ${hasTiers(b.group) ? tierPicker() : `<div class="pick">${svcs().filter(s => (s.group || 'him') === b.group).map(s => svcCard(s)).join('')}</div>${optionsBox(svcs().filter(s => S.bk.svc[s.id]))}`}
       ${picked.length ? addOnPicker() : ''}
     </section>
-    <section class="${cls(2)}" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3>${fold(2)}</div>
+    <section class="${cls(2)}" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3>${fold(2)}</div>${back(2, 1, 'services')}
       <div class="pick barbers-pick">
         <button type="button" class="pickcard" data-act="bkBarber" data-id="" aria-pressed="${!b.barber}" ${st.picked ? '' : 'disabled'}><span class="av any">${ic('scissors')}</span><b>Any available</b><small>The shop picks your barber</small></button>
         ${bars.map(x => `<button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>${x.noDeposit ? '<small class="nodep">No down payment</small>' : ''}</button>`).join('')}
       </div>
       ${st.picked ? next(3, `Continue with ${b.barber ? esc(barber(b.barber)?.name || '') : 'any available'}`) : ''}
     </section>
-    <section class="${cls(3)}" id="st-3" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.when ? 'ok' : ''}">${chk('n3', st.when, 3)}</span><h3>Pick a date and time</h3>${open === 3 && st.when ? `<span class="done">${fmtDate(b.date)}, ${fmtTime(b.time)}</span>` : ''}${fold(3)}</div>
+    <section class="${cls(3)}" id="st-3" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.when ? 'ok' : ''}">${chk('n3', st.when, 3)}</span><h3>Pick a date and time</h3>${open === 3 && st.when ? `<span class="done">${fmtDate(b.date)}, ${fmtTime(b.time)}</span>` : ''}${fold(3)}</div>${back(3, 1, `services and ${staffWord(b.group)}`)}
       ${st.picked ? nextFreeCard() : ''}
       ${monthGrid({ dates, selected: b.date, act: 'bkDate', month: S.calM, navAct: 'calNav', disabled: !st.picked })}
       ${st.picked && b.date ? (S.slotsLoaded ? `<div class="times-in">${timeChips(times, b.time, 'bkTime')}</div>${b.time ? addOnWhen(times) : ''}${waitlistBox(times)}` : '<p class="muted small"><span class="spinner"></span> Checking free times…</p>') : `<p class="muted small">${st.picked ? 'Pick a date to see free times.' : hasTiers(b.group) ? 'Pick a haircut first.' : 'Choose a service first.'}</p>`}
       ${st.when ? next(4, 'Continue to your details') : ''}
     </section>
-    <section class="${cls(4)}" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${chk('n4', st.details, 4)}</span><h3>Your details</h3>${open === 4 ? '<span class="req-note"><span class="req">*</span> Required</span>' : fold(4)}</div>
+    <section class="${cls(4)}" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${chk('n4', st.details, 4)}</span><h3>Your details</h3>${open === 4 ? '<span class="req-note"><span class="req">*</span> Required</span>' : fold(4)}</div>${back(4, 3, 'date and time')}
       <div class="fgrid">
         ${fieldIn('Full name', 'bk-name', 'name', 'text', 'name', '', 'autocapitalize="words" enterkeyhint="next"')}
         ${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="13" enterkeyhint="next" data-fmt="phone"')}
@@ -922,6 +924,7 @@ function nudge(find, tapped, at = 0.3) {
 }
 const nextAfterPick = st => st.querySelector('.optbox') || st.querySelector('.addon') || document.getElementById('st-2');
 const barbersNext = st => st.querySelector('.optbox') || document.getElementById('st-2');
+const BACK_SVG = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5L7 10l5.5 5.5"/></svg>';
 function goStep(n, fromHistory) {
   if (S.bkOpen !== n) {
     // the phone's back button goes back one step instead of leaving the page
