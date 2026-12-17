@@ -145,7 +145,7 @@ export const STARTER = {
     name: 'REAL Barbers', wordmark: 'R3AL BARBERS', tagline: 'Best looks realized.',
     about: 'Deluxe haircuts with shampoo, hot towel and massage, beard sculpting, hair spa and color. Plus a full salon menu for her.',
     address: 'C&B Circle Mall, cor. L. Sumulong Memorial Circle, Antipolo, Rizal 1870',
-    phone: '0906 567 4507', email: 'r3albarbers@gmail.com', facebook: 'https://www.facebook.com/R3ALBarbers', googleUrl: 'https://share.google/erBDaygzMDDSmdahv',
+    phone: '0906 567 4507', email: 'r3albarbers@gmail.com', facebook: 'https://www.facebook.com/R3ALBarbers', googleUrl: 'https://share.google/erBDaygzMDDSmdahv', googlePlaceId: 'ChIJdSs1wa7BlzMRfUTnnz2x-fU',
     directions: 'Ground floor of C&B Circle Mall, in front of Unciano Colleges. Free parking at the side of the building and in the basement.', instagram: 'https://www.instagram.com/real__barbers',
     gcashNumber: '0966 368 7856', gcashName: 'AL******A C.', ownerPhone: '0906 567 4507', legalName: 'R3AL BARBERS INC.', dpoName: 'Alexandra Cabang', dpoEmail: 'r3albarbers@gmail.com',
     currency: '₱', loyaltyEvery: 12, loyaltyMidAt: 6, loyaltyMidPct: 20, loyaltyFreeService: 'h9', heroPhoto: '', googleRating: 5.0, googleCount: 45, ratingSource: 'Setmore'
