@@ -72,7 +72,7 @@ function seed() {
   const svc = STARTER.services, him = svc.filter(s => s.group === 'him'), her = svc.filter(s => s.group === 'her');
   const names = ['Marco Reyes', 'Jericho Santos', 'Carlo Mendoza', 'Rafael Cruz', 'Joshua Villanueva', 'Kevin Ramos', 'Miguel Torres', 'Andrea Cruz', 'Bea Lim', 'Dennis Aquino'];
   const bd = n => day(n).slice(5); // sample birthdays: today, in 4 days, in 10 days
-  names.forEach((n, i) => m.set(`customers/c${i}`, { name: n, phone: `09170000${String(100 + i)}`, phoneKey: `09170000${String(100 + i)}`, email: '', notes: i === 0 ? '#2 sides, scissor top' : '', createdAt: Date.now() - (90 - i * 7) * 864e5, ...({ 0: { birthday: bd(0) }, 3: { birthday: bd(4) }, 8: { birthday: bd(10) } }[i] || {}) }));
+  names.forEach((n, i) => m.set(`customers/c${i}`, { name: n, phone: `09170000${String(100 + i)}`, phoneKey: `09170000${String(100 + i)}`, email: i === 0 ? 'marco.reyes@example.com' : '', notes: i === 0 ? '#2 sides, scissor top' : '', createdAt: Date.now() - (90 - i * 7) * 864e5, ...({ 0: { birthday: bd(0) }, 3: { birthday: bd(4) }, 8: { birthday: bd(10) } }[i] || {}) }));
   // sample coupons: Marco has one ready, Jericho used one last week
   m.set('customers/c0', { ...m.get('customers/c0'), coupons: [{ id: 'cpdemo1', kind: 'amount', value: 100, note: 'Sorry for the long wait last visit', expires: day(30), at: Date.now() - 3 * 864e5, by: 'Alex', used: false }] });
   m.set('customers/c1', { ...m.get('customers/c1'), coupons: [{ id: 'cpdemo2', kind: 'percent', value: 20, note: 'Thank you for referring a friend', expires: '', at: Date.now() - 12 * 864e5, by: 'Airyl', used: true, usedAt: Date.now() - 6 * 864e5 }] });
@@ -543,6 +543,13 @@ const FUNCS = {
   nextReceiptNo() { const r = store.get('private/receipts') || {}, n = Math.max(1, r.next || 1); store.set('private/receipts', { ...r, next: n + 1 }); changed(); return { no: n }; },
   // Client accounts (mirrors the server). In the demo the code is shown on screen instead of texted.
   requestCode(d) {
+    if (d.email !== undefined) {
+      const email = String(d.email || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) fail('invalid-argument', 'Enter the email you used when you booked, like name@gmail.com.');
+      const hit = [...store].find(([k, v]) => (k.startsWith('appointments/') || k.startsWith('customers/')) && String(v.email || '').toLowerCase() === email && (v.phone || v.phoneKey));
+      if (!hit) fail('not-found', 'We don’t have any visits with this email yet. Try your mobile number instead.');
+      const phone = String(hit[1].phoneKey || hit[1].phone).replace(/\D/g, '').replace(/^63/, '0'), code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+      store.set('otp/e_' + email, { code, phone, exp: Date.now() + 10 * 60e3, tries: 0 }); changed(); return { ok: true, demoCode: code };
+    }
     const phone = String(d.phone || '').replace(/\D/g, '').replace(/^63/, '0');
     if (!/^09\d{9}$/.test(phone)) fail('invalid-argument', 'Enter your 11-digit mobile number, like 0917 123 4567.');
     const known = [...store].some(([k, v]) => (k.startsWith('appointments/') && String(v.phone || '').replace(/\D/g, '').replace(/^63/, '0') === phone) || (k.startsWith('customers/') && v.phoneKey === phone));
@@ -552,6 +559,14 @@ const FUNCS = {
     return { ok: true, demoCode: code };
   },
   verifyCode(d) {
+    if (d.email !== undefined) {
+      const email = String(d.email || '').trim().toLowerCase(), code = String(d.code || '').replace(/\D/g, ''), o = store.get('otp/e_' + email);
+      if (!o || o.exp < Date.now()) fail('deadline-exceeded', 'That code has expired. Ask for a new one.');
+      if (o.tries >= 5) fail('resource-exhausted', 'Too many wrong tries. Ask for a new code.');
+      if (o.code !== code) { store.set('otp/e_' + email, { ...o, tries: o.tries + 1 }); fail('permission-denied', 'That code isn’t right. Check the email and try again.'); }
+      store.delete('otp/e_' + email); const session = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+      store.set('clientSessions/' + session, { phone: o.phone, exp: Date.now() + 30 * 864e5 }); changed(); return { session };
+    }
     const phone = String(d.phone || '').replace(/\D/g, '').replace(/^63/, '0'), code = String(d.code || '').replace(/\D/g, ''), o = store.get('otp/' + phone);
     if (!o || o.exp < Date.now()) fail('deadline-exceeded', 'That code has expired. Ask for a new one.');
     if (o.tries >= 5) fail('resource-exhausted', 'Too many wrong tries. Ask for a new code.');

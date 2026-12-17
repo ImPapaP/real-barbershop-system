@@ -447,7 +447,20 @@ async function knownNumber(phone) {
   const [a, b, c] = await Promise.all([db.collection('appointments').where('phone', '==', phone).limit(1).get(), db.collection('appointments').where('phoneKey', '==', phone).limit(1).get(), db.collection('customers').where('phoneKey', '==', phone).limit(1).get()]);
   return !a.empty || !b.empty || !c.empty;
 }
+// Clients can also log in by email: the code goes to the email on their bookings, and the login opens the visits of
+// the mobile number those bookings use (the account is still keyed by phone).
+const cleanEmail = e => { const x = String(e || '').trim().toLowerCase().slice(0, 120); return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x) ? x : ''; };
+async function phoneForEmail(email) {
+  const [a, c] = await Promise.all([db.collection('appointments').where('email', '==', email).limit(20).get(), db.collection('customers').where('email', '==', email).limit(5).get()]);
+  const appts = a.docs.map(d => d.data()).filter(x => x.phone || x.phoneKey).sort((x, y) => (y.createdAt || y.startAt || 0) - (x.createdAt || x.startAt || 0));
+  const p = appts.length ? normalizePhone(appts[0].phone || appts[0].phoneKey) : '';
+  if (p) return p;
+  const cu = c.docs.map(d => d.data()).find(x => x.phoneKey || x.phone);
+  return cu ? normalizePhone(cu.phoneKey || cu.phone) : '';
+}
+const otpRef = id => db.doc(`otp/${id}`);
 export const requestCode = onCall({ secrets: NOTIFY_SECRETS }, async req => {
+  if (req.data && req.data.email !== undefined) return requestEmailCode(req);
   const phone = normalizePhone(req.data && req.data.phone);
   if (!phone) throw new HttpsError('invalid-argument', 'Enter your 11-digit mobile number, like 0917 123 4567.');
   await limit(req, 'otp-send', 10, 60);
@@ -462,7 +475,25 @@ export const requestCode = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   await sendSms({ apiKey: SEMAPHORE_API_KEY.value(), sender: SMS_SENDER_NAME.value() }, phone, `${(info.shop && info.shop.name) || 'REAL Barbers'}: Your login code is ${code}. It expires in 10 minutes. Don't share it with anyone.`);
   return { ok: true };
 });
+async function requestEmailCode(req) {
+  const email = cleanEmail(req.data.email);
+  if (!email) throw new HttpsError('invalid-argument', 'Enter the email you used when you booked, like name@gmail.com.');
+  await limit(req, 'otp-send', 10, 60);
+  const id = 'e_' + sha(email).slice(0, 40), ref = otpRef(id), cur = await ref.get(), now = Date.now(), o = cur.exists ? cur.data() : {};
+  if (o.sentAt && now - o.sentAt < 60e3) throw new HttpsError('resource-exhausted', 'We just sent a code. Wait a minute before asking for another.');
+  const day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10), sentToday = o.day === day ? o.count || 0 : 0;
+  if (sentToday >= 5) throw new HttpsError('resource-exhausted', 'Too many codes today. Try again tomorrow, or call the shop.');
+  const phone = await phoneForEmail(email); if (!phone) return { ok: true }; // same answer either way
+  const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0'), info = await loadInfoOr(), shopName = (info.shop && info.shop.name) || 'REAL Barbers';
+  await ref.set({ hash: sha(code + id), phone, exp: now + 10 * 60e3, tries: 0, sentAt: now, day, count: sentToday + 1 });
+  await sendEmail({ user: SHOP_EMAIL.value(), pass: GMAIL_APP_PASSWORD.value(), fromName: shopName }, email, {
+    subject: `${shopName} login code: ${code}`,
+    text: `Your ${shopName} login code is ${code}. It expires in 10 minutes.\n\nUse it on My visits to see your bookings, receipts and loyalty card. If you didn't ask for it, you can ignore this email.`,
+    html: `<div style="font-family:Arial,Helvetica,sans-serif;color:#111;max-width:480px"><p style="margin:0 0 6px;font-size:12px;letter-spacing:2px;color:#777;text-transform:uppercase">My visits</p><h1 style="margin:0 0 14px;font-size:22px">Your login code</h1><p style="font:700 30px/1.2 monospace;letter-spacing:6px;margin:0 0 14px">${code}</p><p style="margin:0 0 10px;color:#444">It expires in 10 minutes. Use it on My visits to see your bookings, receipts and loyalty card.</p><p style="margin:0;color:#777;font-size:13px">Didn’t ask for this? You can ignore this email. Never share the code with anyone, including the shop.</p></div>` });
+  return { ok: true };
+}
 export const verifyCode = onCall(async req => {
+  if (req.data && req.data.email !== undefined) return verifyEmailCode(req);
   const phone = normalizePhone(req.data && req.data.phone), code = String(req.data && req.data.code || '').replace(/\D/g, '');
   if (!phone || code.length !== 6) throw new HttpsError('invalid-argument', 'Enter the 6-digit code from the text.');
   await limit(req, 'otp-check', 30, 60);
@@ -483,6 +514,26 @@ export const verifyCode = onCall(async req => {
   await db.doc(`clientSessions/${sha(session)}`).set({ phone, exp: now + 30 * 864e5, at: now });
   return { session };
 });
+async function verifyEmailCode(req) {
+  const email = cleanEmail(req.data.email), code = String(req.data.code || '').replace(/\D/g, '');
+  if (!email || code.length !== 6) throw new HttpsError('invalid-argument', 'Enter the 6-digit code from the email.');
+  await limit(req, 'otp-check', 30, 60);
+  const id = 'e_' + sha(email).slice(0, 40), ref = otpRef(id), now = Date.now();
+  const res = await db.runTransaction(async tx => {
+    const snap = await tx.get(ref), o = snap.exists ? snap.data() : null;
+    if (!o || !o.hash || o.exp < now) return { v: 'expired' };
+    if ((o.tries || 0) >= 5) return { v: 'locked' };
+    if (!crypto.timingSafeEqual(Buffer.from(sha(code + id), 'hex'), Buffer.from(o.hash, 'hex'))) { tx.update(ref, { tries: (o.tries || 0) + 1 }); return { v: 'wrong' }; }
+    tx.update(ref, { hash: FieldValue.delete(), exp: 0 });
+    return { v: 'ok', phone: o.phone };
+  });
+  if (res.v === 'expired') throw new HttpsError('deadline-exceeded', 'That code has expired. Ask for a new one.');
+  if (res.v === 'locked') throw new HttpsError('resource-exhausted', 'Too many wrong tries. Ask for a new code.');
+  if (res.v === 'wrong') throw new HttpsError('permission-denied', 'That code isn’t right. Check the email and try again.');
+  const session = newToken();
+  await db.doc(`clientSessions/${sha(session)}`).set({ phone: res.phone, exp: now + 30 * 864e5, at: now, via: 'email' });
+  return { session };
+}
 async function sessionPhone(data) {
   const t = String(data && data.session || ''); if (!t) throw new HttpsError('unauthenticated', 'Please log in again.');
   const s = await db.doc(`clientSessions/${sha(t)}`).get();

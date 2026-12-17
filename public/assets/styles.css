@@ -2599,3 +2599,4 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .rv-meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
 .rv-more{text-align:center;margin:18px 0 0}
 .rv-note{margin-top:14px}
+.acct-via{margin:4px 0 2px}

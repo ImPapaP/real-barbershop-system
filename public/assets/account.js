@@ -6,9 +6,9 @@ import { installCard, netBanner, registerSW } from './pwa.js';
 import { $, esc, money, fmtDate, fmtTime, MONTHS, STARTER, brand, BACK_IC, fmtBday, phNow, loyaltyState, loyaltySummary } from './shared.js';
 
 const KEY = 'rb-session';
-const S = { info: { ...STARTER }, allVisits: false, session: '', step: 'phone', phone: '', code: '', busy: false, err: '', demoCode: '', data: null, loading: false };
+const S = { info: { ...STARTER }, allVisits: false, session: '', step: 'phone', via: 'phone', email: '', phone: '', code: '', busy: false, err: '', demoCode: '', data: null, loading: false };
 try { S.session = localStorage.getItem(KEY) || ''; } catch (_) {}
-try { const me = JSON.parse(localStorage.getItem('rb-me') || 'null'); if (me && me.phone) S.phone = me.phone; } catch (_) {}
+try { const me = JSON.parse(localStorage.getItem('rb-me') || 'null'); if (me && me.phone) S.phone = me.phone; if (me && me.email) S.email = me.email; if (localStorage.getItem('rb-login-via') === 'email') S.via = 'email'; } catch (_) {}
 const shop = () => S.info.shop || STARTER.shop;
 const m = n => money(n, shop().currency || '₱');
 
@@ -24,19 +24,21 @@ function render() {
 }
 
 function login() {
-  const code = S.step === 'code';
+  const code = S.step === 'code', em = S.via === 'email';
   return `<section class="acct-login acct-card">
-    <p class="eyebrow">My visits</p><h1>${code ? 'Enter your code' : 'Log in with your number'}</h1>
-    <p class="muted">${code ? `If <b>${esc(S.phone)}</b> has a booking or visit with us, we texted it a 6-digit code. It expires in 10 minutes. No text after a minute? Use the number you booked with.` : 'See your bookings, receipts and loyalty card, and book the same again in one tap. Use the number you book with.'}</p>
+    <p class="eyebrow">My visits</p><h1>${code ? 'Enter your code' : em ? 'Log in with your email' : 'Log in with your number'}</h1>
+    <p class="muted">${code ? (em ? `If <b>${esc(S.email)}</b> is on a booking with us, we emailed it a 6-digit code. It expires in 10 minutes. Check Spam or Promotions too, or use your mobile number instead.` : `If <b>${esc(S.phone)}</b> has a booking or visit with us, we texted it a 6-digit code. It expires in 10 minutes. No text after a minute? Use the number you booked with.`) : `See your bookings, receipts and loyalty card, and book the same again in one tap. Use the ${em ? 'email' : 'number'} you book with.`}</p>
+    ${code ? '' : `<div class="seg acct-via" role="group" aria-label="Log in with"><button type="button" data-act="via" data-v="phone" aria-pressed="${!em}">Mobile number</button><button type="button" data-act="via" data-v="email" aria-pressed="${em}">Email</button></div>`}
     <form id="login-form" class="stack" novalidate>
       ${code ? `<div class="field"><label for="ac-code">Code</label><input id="ac-code" class="code-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${esc(S.code)}" placeholder="••••••" required></div>
-        ${S.demoCode ? `<p class="demo-code">Demo: no text is sent. Your code is <b>${esc(S.demoCode)}</b>.</p>` : ''}`
+        ${S.demoCode ? `<p class="demo-code">Demo: no ${em ? 'email' : 'text'} is sent. Your code is <b>${esc(S.demoCode)}</b>.</p>` : ''}`
+      : em ? `<div class="field"><label for="ac-email">Email</label><input id="ac-email" type="email" inputmode="email" autocomplete="email" value="${esc(S.email)}" placeholder="name@gmail.com" required></div>`
       : `<div class="field"><label for="ac-phone">Mobile number</label><input id="ac-phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(S.phone)}" placeholder="0917 123 4567" required></div>`}
       ${S.err ? `<p class="err" role="alert">${esc(S.err)}</p>` : ''}
-      <button class="btn btn-accent btn-lg" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spinner"></span>' : code ? 'Log in' : 'Text me a code'}</button>
-      ${code ? '<div class="row" style="justify-content:space-between"><button type="button" class="link-btn" data-act="back">Use another number</button><button type="button" class="link-btn" data-act="resend">Send a new code</button></div>' : ''}
+      <button class="btn btn-accent btn-lg" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spinner"></span>' : code ? 'Log in' : em ? 'Email me a code' : 'Text me a code'}</button>
+      ${code ? `<div class="row" style="justify-content:space-between"><button type="button" class="link-btn" data-act="back">Use another ${em ? 'email' : 'number'}</button><button type="button" class="link-btn" data-act="resend">Send a new code</button></div>` : ''}
     </form>
-    ${demo && !code ? '<p class="muted small">Demo: try 0917 000 0100 (Marco Reyes).</p>' : ''}
+    ${demo && !code ? `<p class="muted small">Demo: try ${em ? 'marco.reyes@example.com' : '0917 000 0100'} (Marco Reyes).</p>` : ''}
   </section>`;
 }
 
@@ -83,16 +85,16 @@ async function load() {
 }
 async function sendCode() {
   S.busy = true; S.err = ''; render();
-  try { const r = await call('requestCode', { phone: S.phone }); S.demoCode = r.demoCode || ''; S.step = 'code'; S.code = ''; }
+  try { const r = await call('requestCode', S.via === 'email' ? { email: S.email } : { phone: S.phone }); S.demoCode = r.demoCode || ''; S.step = 'code'; S.code = ''; }
   catch (e) { S.err = e.message || 'Couldn’t send a code. Try again.'; }
   S.busy = false; render();
 }
 
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'login-form') return; e.preventDefault();
-  if (S.step === 'phone') { S.phone = $('#ac-phone').value.trim(); return sendCode(); }
+  if (S.step === 'phone') { if (S.via === 'email') S.email = $('#ac-email').value.trim(); else S.phone = $('#ac-phone').value.trim(); return sendCode(); }
   S.code = $('#ac-code').value.trim(); S.busy = true; S.err = ''; render();
-  try { const r = await call('verifyCode', { phone: S.phone, code: S.code }); S.session = r.session; try { localStorage.setItem(KEY, r.session); } catch (_) {} S.busy = false; S.step = 'phone'; return load(); }
+  try { const r = await call('verifyCode', S.via === 'email' ? { email: S.email, code: S.code } : { phone: S.phone, code: S.code }); S.session = r.session; try { localStorage.setItem(KEY, r.session); } catch (_) {} S.busy = false; S.step = 'phone'; return load(); }
   catch (err) { S.err = err.message || 'That code isn’t right.'; }
   S.busy = false; render();
 });
@@ -100,11 +102,12 @@ document.addEventListener('input', e => { if (e.target.id === 'ac-code' && e.tar
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const act = el.dataset.act;
+  if (act === 'via') { S.via = el.dataset.v === 'email' ? 'email' : 'phone'; S.err = ''; try { localStorage.setItem('rb-login-via', S.via); } catch (_) {} render(); const f = $(S.via === 'email' ? '#ac-email' : '#ac-phone'); if (f) f.focus(); }
   if (act === 'back') { S.step = 'phone'; S.err = ''; S.demoCode = ''; render(); }
   if (act === 'resend') sendCode();
   if (act === 'reload') load();
   if (act === 'allVisits') { S.allVisits = true; render(); }
-  if (act === 'logout') { if (!(await confirmBox('Log out?', 'You’ll need a code by text to see your visits again on this phone.', 'Log out'))) return; const t = S.session; S.session = ''; S.data = null; try { localStorage.removeItem(KEY); } catch (_) {} render(); call('logoutClient', { session: t }).catch(() => {}); }
+  if (act === 'logout') { if (!(await confirmBox('Log out?', 'You’ll need a code by text or email to see your visits again on this phone.', 'Log out'))) return; const t = S.session; S.session = ''; S.data = null; try { localStorage.removeItem(KEY); } catch (_) {} render(); call('logoutClient', { session: t }).catch(() => {}); }
   if (act === 'resetDemo') { const fb = await import('./fb.js'); fb.resetDemo(); }
 });
 
