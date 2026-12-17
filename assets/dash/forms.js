@@ -96,7 +96,7 @@ Object.assign(FORM, {
     } else if (mode === 'edit') {
       const a = S.appointments.find(x => x.id === id) || {};
       const upd = { ...base, notify: fd.has('notify') };
-      if (fd.has('date')) { upd.date = String(fd.get('date')); upd.time = String(fd.get('time')); upd.startAt = startMs(upd.date, upd.time); if (a.date !== upd.date || a.time !== upd.time) upd.reminders = {}; }
+      if (fd.has('date')) { upd.date = String(fd.get('date')); upd.time = String(fd.get('time')); upd.startAt = startMs(upd.date, upd.time); if (a.date !== upd.date || a.time !== upd.time) { upd.reminders = {}; upd.quietMove = !upd.notify; } }
       if (fd.has('status')) upd.status = String(fd.get('status'));
       if (a.anyBarber) upd.anyBarber = upd.barberId === a.barberId; // picking someone else in Edit counts as assigning
       if (fd.has('deposit')) upd['deposit.status'] = String(fd.get('deposit'));

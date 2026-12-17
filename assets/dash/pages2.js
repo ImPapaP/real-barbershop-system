@@ -239,7 +239,7 @@ Object.assign(ACT, {
   async moveDo(el) {
     const a = S.appointments.find(x => x.id === el.dataset.id); if (!a) return;
     const to = { date: el.dataset.d, time: el.dataset.t, barberId: el.dataset.b || '' }, notify = !!(document.getElementById('mv-notify') || {}).checked;
-    const upd = { date: to.date, time: to.time, startAt: startMs(to.date, to.time), barberId: to.barberId, reminders: {}, notify, ...(a.anyBarber && to.barberId !== a.barberId ? { anyBarber: false } : {}) };
+    const upd = { date: to.date, time: to.time, startAt: startMs(to.date, to.time), barberId: to.barberId, reminders: {}, quietMove: !notify, ...(a.anyBarber && to.barberId !== a.barberId ? { anyBarber: false } : {}) };
     if (await patch('appointments', a.id, upd)) { logAct('visit', `Moved ${a.name || 'a walk-in'} from ${fmtDate(a.date)} ${fmtTime(a.time)} (${staffName(a.barberId) || 'no barber'}) to ${fmtDate(to.date)} ${fmtTime(to.time)} (${staffName(to.barberId) || 'no barber'})`); closeModal(); toast('Booking moved'); }
   },
 });
