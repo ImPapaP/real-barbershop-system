@@ -26,7 +26,7 @@ Object.assign(ACT, {
   closeModal,
   modalBack,
   pageBack() { if (NAV.length > 1) history.back(); else location.hash = '#' + allowedTabs()[0]; },
-  async logout() { if (S.elevUntil) { S.elevUntil = 0; await call('pinLock').catch(() => {}); } stopWatches(); try { sessionStorage.removeItem('rb-in-' + (S.user && S.user.uid)); } catch (_) {} await logout(); },
+  async logout(el) { if (el && !armed(el)) return; if (S.elevUntil) { S.elevUntil = 0; await call('pinLock').catch(() => {}); } stopWatches(); try { sessionStorage.removeItem('rb-in-' + (S.user && S.user.uid)); } catch (_) {} await logout(); },
   async forgot() { const email = $('#l-email')?.value.trim(); if (!email) { S.loginErr = 'Type your email first, then tap “Forgot password?”.'; render(); return; } try { await resetPassword(email); S.loginErr = ''; S.loginMsg = 'Password reset email sent. Check your inbox.'; } catch (e) { S.loginErr = 'Couldn’t send the reset email. Check the address.'; } render(); },
   newBooking() { apptModal(null, 'booking'); },
   newWalkin() { apptModal(null, 'walkin'); },

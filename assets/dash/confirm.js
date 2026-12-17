@@ -44,6 +44,7 @@ export const CONFIRM = {
   poCancel: () => ['Cancel this order?', 'It’s marked cancelled. Tell the supplier if you already sent it.', 'Cancel order', true],
   supDel: () => ['Delete this supplier?', 'Their contact details are removed. Products keep their stock.', 'Delete supplier', true],
   removeLogin: el => ['Remove this sign-in?', `${q(staffN(el.dataset.id))} can’t sign in to the dashboard any more. Their pay and records stay.`, 'Remove sign-in', true],
+  logout: () => ['Sign out?', S.elevUntil ? 'Owner pages lock again, and you’ll need your password to sign back in.' : 'You’ll need your password to sign back in on this device.', 'Sign out', false],
   twoFaForget: () => ['Sign out every remembered device?', 'Every phone and computer will ask for a code at the next owner sign-in.', 'Sign them out', false],
   newClockKey: () => ['Make a new time clock QR code?', 'The printed QR poster stops working. Print the new one after this.', 'Make new code', true],
   shiftDel: () => ['Delete this schedule change?', 'Their usual schedule applies again for those days.', 'Delete', true],
