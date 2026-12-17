@@ -219,10 +219,6 @@ function page() {
     ${revs.length ? `<div id="own-revs"${G.live ? ' hidden' : ''}>${reviewRail(revs)}</div>` : ''}
   </div></section>` : ''}
 
-  <section id="faq" class="sec alt"><div class="wrap faq-wrap">
-    <div class="sec-head reveal"><div><p class="eyebrow">Questions</p><h2 class="sec-title">Good to know</h2></div>${messengerLink(shop) ? `<a class="btn btn-ghost" href="${esc(messengerLink(shop))}" target="_blank" rel="noopener">${ic('chat')} Ask us on Messenger</a>` : ''}</div>
-    <div class="faq reveal">${faqList().map((f, i) => `<details${i === 0 ? ' open' : ''}><summary>${esc(f.q)}<span class="faq-ic" aria-hidden="true">${ic('plus')}</span></summary><p>${esc(f.a)}</p></details>`).join('')}</div>
-  </div></section>
 
   <section id="visit" class="sec"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Visit</p><h2 class="sec-title">Find us</h2></div><a class="btn btn-primary" href="${esc(mapUrl)}" target="_blank" rel="noopener">${ic('pin')} Get directions</a></div>
@@ -259,7 +255,15 @@ function page() {
     <div class="wrap f-bottom"><span>© ${today.date.slice(0, 4)} ${esc(shop.name)}</span><span><a href="terms.html">Booking Terms</a> · <a href="privacy.html">Privacy Policy</a></span></div>
   </footer>
   <div class="mbar" id="mbar" hidden><div><b id="mbar-t">Book a chair</b><small id="mbar-s">${policyOf(I).onlineBooking ? 'Down payment only for senior barbers' : 'Call or message us to book'}</small></div><button class="btn btn-accent" data-act="mbar">Book now</button></div>
-  ${messengerLink(shop) ? `<a class="msgr" href="${esc(messengerLink(shop))}" target="_blank" rel="noopener" aria-label="Message us on Messenger">${ic('chat')}<span>Message us</span></a>` : ''}
+  <div class="fabs" id="fabs">
+    <div class="faqpop" id="faqpop" role="dialog" aria-modal="false" aria-labelledby="faqpop-t" hidden>
+      <div class="faqpop-h"><div><p class="eyebrow">Questions</p><h2 id="faqpop-t">Good to know</h2></div><button type="button" class="faqpop-x" data-act="faqToggle" aria-label="Close questions">${ic('close')}</button></div>
+      <div class="faq faqpop-list">${faqList().map(f => `<details><summary>${esc(f.q)}<span class="faq-ic" aria-hidden="true">${ic('plus')}</span></summary><p>${esc(f.a)}</p></details>`).join('')}</div>
+      ${messengerLink(shop) ? `<p class="faqpop-f">Still have a question? <a href="${esc(messengerLink(shop))}" target="_blank" rel="noopener">Message us on Messenger</a></p>` : shop.phone ? `<p class="faqpop-f">Still have a question? Call <b>${esc(shop.phone)}</b></p>` : ''}
+    </div>
+    <button type="button" class="fab-q" id="fab-q" data-act="faqToggle" aria-expanded="false" aria-controls="faqpop">${ic('help')}<span>Questions</span></button>
+    ${messengerLink(shop) ? `<a class="msgr" href="${esc(messengerLink(shop))}" target="_blank" rel="noopener" aria-label="Message us on Messenger">${ic('chat')}<span>Message us</span></a>` : ''}
+  </div>
   <div id="lightbox" hidden></div><div id="profile" hidden></div>`;
 }
 const products = () => (info().products || []).filter(p => p.name);
@@ -1034,7 +1038,15 @@ function lightbox() {
 }
 
 // ---------- actions ----------
+// Questions bubble next to "Message us": opens a small panel with the FAQ
+function faqShow(open) {
+  const pop = $('#faqpop'), btn = $('#fab-q'); if (!pop || !btn) return;
+  pop.hidden = !open; btn.setAttribute('aria-expanded', String(open)); document.documentElement.classList.toggle('faq-open', open);
+  if (open) { const f = pop.querySelector('summary'); if (f) f.focus({ preventScroll: true }); } else btn.focus({ preventScroll: true });
+}
+document.addEventListener('click', e => { const pop = $('#faqpop'); if (pop && !pop.hidden && !e.target.closest('#fabs')) faqShow(false); });
 const ACT = {
+  faqToggle() { const pop = $('#faqpop'); if (pop) faqShow(pop.hidden); },
   getApp() { install('REAL Barbers').then(r => { if (r === 'unavailable') toast('Open this page in Chrome (Android) or Safari (iPhone) to install the app.'); else if (r === 'accepted') toast('Installed. Find REAL Barbers on your home screen.'); }); },
   resetDemo,
   top() { window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }); },
@@ -1211,6 +1223,7 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-act
 document.addEventListener('focusout', e => { const k = e.target && e.target.dataset && e.target.dataset.touch; if (k && !S.touched[k]) { S.touched[k] = true; renderBooker(); } });
 document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.bind) return; setPath(el.dataset.bind, el.type === 'checkbox' ? el.checked : el.value); S.err = ''; if (el.hasAttribute('data-live')) { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderBooker); } });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#faqpop') && !$('#faqpop').hidden) { faqShow(false); return; }
   if (S.profile && e.key === 'Escape') { S.profile = ''; profile(); return; }
   if (S.lb < 0) return;
   if (e.key === 'Escape') { S.lb = -1; lightbox(); }
