@@ -5,7 +5,9 @@ import { firebaseConfig } from './firebase-config.js';
 
 export const configured = !String(firebaseConfig.apiKey || '').startsWith('PASTE');
 // The GitHub Pages preview always stays a demo, even after the real config is filled in (the live site is on Firebase Hosting).
-export const demo = !configured || /\.github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
+// So does a copy opened on this computer (localhost), unless the address ends with ?live.
+const q = new URLSearchParams(location.search), local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+export const demo = !configured || /\.github\.io$/.test(location.hostname) || q.has('demo') || (local && !q.has('live'));
 const B = await import(demo ? './demo-backend.js' : './firebase-backend.js');
 export const { db, call, login, logout, resetPassword, onAuth, uploadImage, deleteImage } = B;
 export const resetDemo = B.resetDemo || (() => {});

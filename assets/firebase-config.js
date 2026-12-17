@@ -1,12 +1,13 @@
-// Paste your web app config from Firebase console → Project settings → Your apps → Web app.
+// REAL Barbers' web app (Firebase project realbarbers-4b11f), from Firebase console → Project settings → Your apps.
+// The GitHub Pages preview and localhost still run the demo (see fb.js); the live site is on Firebase Hosting.
 // These values are public by design; the security rules in firestore.rules protect the data.
 export const firebaseConfig = {
-  apiKey: 'PASTE_API_KEY',
-  authDomain: 'your-project-id.firebaseapp.com',
-  projectId: 'your-project-id',
-  storageBucket: 'your-project-id.firebasestorage.app',
-  messagingSenderId: 'PASTE_SENDER_ID',
-  appId: 'PASTE_APP_ID'
+  apiKey: 'AIzaSyDOhN_pJBSK44ufYWegDR_2C51ebN3WsCs',
+  authDomain: 'realbarbers-4b11f.firebaseapp.com',
+  projectId: 'realbarbers-4b11f',
+  storageBucket: 'realbarbers-4b11f.firebasestorage.app',
+  messagingSenderId: '975904634269',
+  appId: '1:975904634269:web:e969b14d832136ca68ab74'
 };
 
 // App Check (optional): proves calls come from this website, not a script. Paste the reCAPTCHA Enterprise site key
