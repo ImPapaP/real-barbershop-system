@@ -523,3 +523,44 @@ export function payslipEmail(p, info) {
   return { subject: `${shopName(info)}: your payslip for ${period}`, html, text };
 }
 const round2c = n => Math.round((Number(n) || 0) * 100) / 100;
+
+// Password reset email for a dashboard sign-in (sent by the shop's Gmail instead of Firebase's plain one).
+// link: the shop's own "set a new password" page with the one-time code; it works for 1 hour.
+export function resetEmail({ name = '', email = '', link, site = '', info = {} }) {
+  const sh = info.shop || {}, shop = shopName(info), first = String(name || '').trim().split(/\s+/)[0];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const logo = site ? `${site}/assets/logo-192.png` : '';
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f1f0ed">
+<div style="display:none;max-height:0;overflow:hidden">Set a new password for your ${esc(shop)} dashboard sign-in. The link works for 1 hour.</div>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f0ed;padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#ffffff;border-radius:16px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a">
+  <tr><td style="background:#0b0b0c;padding:22px 28px" align="left">
+    <table role="presentation" cellspacing="0" cellpadding="0"><tr>
+      ${logo ? `<td style="padding-right:12px"><img src="${esc(logo)}" width="40" height="40" alt="" style="display:block;border-radius:50%"></td>` : ''}
+      <td style="color:#ffffff;font:800 18px/1.2 Arial,Helvetica,sans-serif;letter-spacing:2px">${esc(sh.wordmark || shop.toUpperCase())}</td>
+    </tr></table></td></tr>
+  <tr><td style="height:4px;background:#c8102e;line-height:4px;font-size:0">&nbsp;</td></tr>
+  <tr><td style="padding:32px 28px 8px">
+    <p style="margin:0 0 6px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8a8580;font-weight:700">Dashboard sign-in</p>
+    <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#0b0b0c">Set a new password</h1>
+    <p style="margin:0 0 14px;font-size:15px;line-height:1.6">Hi${first ? ` ${esc(first)}` : ''}, someone asked to reset the password for <b>${esc(email)}</b> on the ${esc(shop)} dashboard. Tap the button to choose a new one.</p>
+  </td></tr>
+  <tr><td style="padding:8px 28px 8px" align="left">
+    <table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="background:#0b0b0c;border-radius:10px">
+      <a href="${esc(link)}" style="display:inline-block;padding:14px 26px;color:#ffffff;text-decoration:none;font:700 16px/1 Arial,Helvetica,sans-serif">Set a new password</a>
+    </td></tr></table></td></tr>
+  <tr><td style="padding:14px 28px 8px">
+    <p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:#555">The link works for <b>1 hour</b> and only once. If it has run out, go to the sign-in page and tap <b>Forgot password?</b> again.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f7f6f3;border-radius:10px"><tr><td style="padding:14px 16px;font-size:13px;line-height:1.6;color:#444">
+      <b style="color:#1a1a1a">Didn’t ask for this?</b> You can ignore this email. Your password stays the same, and nobody can change it without this link. If you keep getting these, tell the owner.
+    </td></tr></table>
+    <p style="margin:18px 0 6px;font-size:12px;line-height:1.5;color:#8a8580">Button not working? Copy this address into your browser:</p>
+    <p style="margin:0 0 24px;font-size:12px;line-height:1.5;word-break:break-all"><a href="${esc(link)}" style="color:#1b5cff">${esc(link)}</a></p>
+  </td></tr>
+  <tr><td style="padding:18px 28px;border-top:1px solid #ecebe8;font-size:12px;line-height:1.6;color:#8a8580">
+    ${esc(shop)}${sh.address ? ` · ${esc(sh.address)}` : ''}${sh.phone ? `<br>${esc(sh.phone)}` : ''}<br>For ${esc(shop)} staff. Never share this link or your password with anyone, including the shop.
+  </td></tr>
+</table></td></tr></table></body></html>`;
+  const text = `${shop}: set a new password\n\nHi${first ? ` ${first}` : ''}, someone asked to reset the password for ${email} on the ${shop} dashboard. Open this link to choose a new one (it works for 1 hour, once):\n\n${link}\n\nDidn't ask for this? Ignore this email; your password stays the same.\n\n${shop}${sh.address ? `, ${sh.address}` : ''}`;
+  return { subject: `${shop}: set a new password for the dashboard`, html, text };
+}

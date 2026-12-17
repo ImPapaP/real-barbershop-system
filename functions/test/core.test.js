@@ -385,3 +385,14 @@ test('purchase order: email lists the items and total; the text stays short', as
   assert.match(p.html, /SSS/); assert.match(p.html, /5,625\.00/);
   assert.equal(shiftOf({ shifts: { 1: ['09:00', '18:00'] }, dates: { '2026-12-14': null } }, '2026-12-14'), null);
 });
+
+test('password reset email: branded, names the address, escapes, links to the shop page', async () => {
+  const { resetEmail } = await import('../src/core.js');
+  const link = 'https://realbarbers-4b11f.web.app/r3al-hq-7m2k/reset.html?code=abc_123';
+  const r = resetEmail({ name: 'Alex Cabang', email: 'r3albarbers@gmail.com', link, site: 'https://realbarbers-4b11f.web.app', info: { shop: { name: 'REAL Barbers', wordmark: 'R3AL BARBERS', address: 'Antipolo' } } });
+  assert.match(r.subject, /REAL Barbers: set a new password/);
+  assert.match(r.html, /Hi Alex,/); assert.match(r.html, /r3albarbers@gmail\.com/); assert.ok(r.html.includes(link));
+  assert.match(r.html, /1 hour/); assert.match(r.html, /logo-192\.png/); assert.match(r.text, /reset\.html\?code=abc_123/);
+  const x = resetEmail({ name: '<b>x</b>', email: 'a@b.co', link, info: {} });
+  assert.ok(!x.html.includes('<b>x</b>'));
+});

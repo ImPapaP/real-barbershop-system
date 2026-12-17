@@ -4,7 +4,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, waitForPendingWrites, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 import * as CFG from './firebase-config.js';
 const { firebaseConfig, FUNCTIONS_REGION } = CFG;
@@ -68,6 +68,9 @@ export async function call(name, data) {
 export const login = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
 export const logout = () => signOut(auth);
 export const resetPassword = email => sendPasswordResetEmail(auth, email);
+// The dashboard's own "set a new password" page (reset.html): check the one-time code, then save the new password
+export const checkReset = code => verifyPasswordResetCode(auth, code);
+export const doReset = (code, pass) => confirmPasswordReset(auth, code, pass);
 export const onAuth = fn => onAuthStateChanged(auth, fn);
 
 // ---------- photos (Firebase Storage, folder site/) ----------

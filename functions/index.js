@@ -39,7 +39,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import {
   validateRequest, policyOf, slotId, isActiveSlot, desiredSlots, slotStateFor, apptMins, startMs,
   verifyPaymongoSignature, rebookLink, newToken, tokenMatches, bookingCode, smsText, emailContent, eligibleBarbers,
-  servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches, poEmail, poSms, poLines, payslipEmail,
+  servicesById, blockTimes, phNow, addDays, normalizePhone, validEmail, parseSlotId, waitlistMatches, poEmail, poSms, poLines, payslipEmail, resetEmail,
   maskEmail, maskPhone, cleanEvaluation, googleReviewsView, promoCheck, cleanCode, validProofImage, cleanBday, receiptView, receiptSms, receiptEmail, queueItems, accountView, depositFor, cleanOptions, withOption, hasDeposit, lateLimit, refundOnCancel,
   lateFine, lateRateOf, shiftStartOf, shiftOf, roleOf, ACCESS, PERMS, cleanPerms, loyaltyFor, hoursFor
 } from './src/core.js';
@@ -1268,6 +1268,38 @@ export const nightlyBackup = onSchedule({ schedule: '0 3 * * *', timeZone: 'Asia
 });
 // =============== texts to staff (Dashboard → Staff → Team → Texts to staff) ===============
 // Off until the owner turns each one on (info.policy.staffTexts); a staff member can be left out (staff.textMe false).
+// =============== password reset for dashboard sign-ins (the shop's own branded email) ===============
+// Firebase's built-in reset email can't be restyled, so the server makes the one-time reset code itself and sends
+// it from the shop's Gmail, linking to the dashboard's own "set a new password" page (reset.html).
+// The answer is the same whether or not the address has a sign-in, so nobody can use it to find staff emails.
+// fallback:true tells the page to use Firebase's plain email instead (Gmail not set up yet, or it failed).
+export const sendPasswordReset = onCall({ secrets: [GMAIL_APP_PASSWORD] }, async req => {
+  await limit(req, 'pwreset', 10, 60);
+  const email = String((req.data && req.data.email) || '').trim().toLowerCase();
+  if (!validEmail(email)) throw new HttpsError('invalid-argument', 'Check the email address.');
+  // the same address: at most one email a minute and 5 a day
+  const meter = db.doc(`meters/pwreset_${sha(email).slice(0, 32)}`), now = Date.now(), day = phNow().date;
+  const gate = await db.runTransaction(async t => {
+    const s = await t.get(meter), d = s.exists ? s.data() : {}, n = d.day === day ? d.n || 0 : 0;
+    if (d.last && now - d.last < 60e3) return 'wait';
+    if (n >= 5) return 'max';
+    t.set(meter, { last: now, n: n + 1, day }); return 'ok';
+  });
+  if (gate === 'wait') throw new HttpsError('resource-exhausted', 'A link was just sent. Wait a minute before sending another.');
+  if (gate === 'max') throw new HttpsError('resource-exhausted', 'Too many reset emails for this address today. Try again tomorrow, or ask the owner.');
+  const pass = GMAIL_APP_PASSWORD.value();
+  if (!pass || pass === 'none') return { ok: true, fallback: true };
+  let user; try { user = await getAuth().getUserByEmail(email); } catch (_) { return { ok: true }; }
+  try {
+    const raw = await getAuth().generatePasswordResetLink(email), code = new URL(raw).searchParams.get('oobCode');
+    if (!code) return { ok: true, fallback: true };
+    const info = await loadInfo(), link = `${site()}/${DASH_DIR}/reset.html?code=${encodeURIComponent(code)}`;
+    const sent = await sendEmail({ user: SHOP_EMAIL.value(), pass, fromName: (info.shop && info.shop.name) || 'Barbershop' }, email,
+      resetEmail({ name: user.displayName || '', email, link, site: site(), info }));
+    return sent ? { ok: true } : { ok: true, fallback: true };
+  } catch (e) { logger.warn('password reset email failed', e.message); return { ok: true, fallback: true }; }
+});
+
 // =============== phone notifications in the customer app (clientPush/) ===============
 // A client turns them on from their booking page; the phone's push address is saved against their mobile number, so
 // every later booking on that number reaches the same phone. Only this server reads clientPush/.
