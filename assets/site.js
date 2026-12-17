@@ -100,21 +100,45 @@ function ratingChip(sh, light) {
 // Asked from Google once per page visit, when the reviews come into view (Google doesn't allow storing them, and each
 // request counts against the shop's free monthly allowance). Shown with the author's name, photo and link and a link to
 // Google Maps, as Google requires. If it isn't set up or today's limit is used, the shop's own reviews still show.
-const G = { state: '', html: '' };
+const G = { state: '', r: null };
 const gStars = n => `<span class="stars" role="img" aria-label="${n} out of 5 stars">${'★'.repeat(Math.round(n))}<span>${'★'.repeat(5 - Math.round(n))}</span></span>`;
-function googleHtml(r) {
-  const sh = info().shop, mapsLink = r && r.mapsUri ? r.mapsUri : sh.googleUrl;
-  if (!r || !r.ok) return r && r.reason === 'demo' ? `<div class="g-empty"><p><b>Google reviews show here</b> on the real website, straight from Google Maps (the demo has no Google key).</p>${mapsLink ? `<a class="btn btn-ghost btn-sm" href="${esc(mapsLink)}" target="_blank" rel="noopener">See our reviews on Google</a>` : ''}</div>`
-    : mapsLink ? `<p class="g-more"><a href="${esc(mapsLink)}" target="_blank" rel="noopener">See our reviews on Google Maps</a></p>` : '';
-  return `<div class="g-head"><div class="g-score">${r.rating ? `<b>${r.rating.toFixed(1)}</b>${gStars(r.rating)}` : ''}<span>${r.count} reviews on <a href="${esc(r.mapsUri || mapsLink)}" target="_blank" rel="noopener"><b>Google Maps</b></a></span></div>
-      <p class="muted small">The most relevant reviews, as sorted by Google. Google doesn’t check reviews but removes fake ones it finds.</p></div>
-    <div class="reviews">${r.reviews.map(v => `<figure class="review g-review"><div class="g-author">${v.photo ? `<img src="${esc(v.photo)}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer">` : '<span class="g-ava" aria-hidden="true"></span>'}<div><b>${v.authorUri ? `<a href="${esc(v.authorUri)}" target="_blank" rel="noopener">${esc(v.author)}</a>` : esc(v.author)}</b><span class="muted small">${esc(v.when)}</span></div></div>
-      ${gStars(v.rating)}<blockquote>${esc(v.text)}</blockquote>${v.translated ? `<p class="muted small">Translated by Google. <span class="g-orig">Original: “${esc(v.original)}”</span></p>` : ''}
-      ${v.uri ? `<figcaption><a href="${esc(v.uri)}" target="_blank" rel="noopener">View on Google Maps</a></figcaption>` : ''}</figure>`).join('')}</div>`;
+// Google's reviews and the shop's own (from Setmore) in one list, each card labelled with where it came from.
+// Filters by stars and by source; 5 stars is the default so the best reviews show first.
+const RV = { stars: 5, src: 'all', more: false };
+function allReviews() {
+  const g = G.r && G.r.ok ? (G.r.reviews || []).map(v => ({ ...v, src: 'Google', name: v.author })) : [];
+  const own = (info().reviews || []).filter(v => v && v.text).map(v => ({ ...v, src: String(v.source || '').trim() || 'Client', rating: Number(v.rating) || 5 }));
+  return [...g, ...own];
 }
+function revCard(v) {
+  const g = v.src === 'Google', who = esc(v.name || 'Client'), slug = esc(v.src.toLowerCase().replace(/[^a-z]/g, ''));
+  return `<figure class="review rv-card${g ? ' g-review' : ''}"><div class="g-author">${g && v.photo ? `<img src="${esc(v.photo)}" alt="" width="36" height="36" loading="lazy" referrerpolicy="no-referrer">` : `<span class="rev-av" aria-hidden="true">${esc(initials(v.name || '?'))}</span>`}
+      <div><b>${g && v.authorUri ? `<a href="${esc(v.authorUri)}" target="_blank" rel="noopener">${who}</a>` : who}</b><span class="rv-meta"><span class="rev-src src-${slug}">${ic('check')}${esc(v.src)}</span>${v.when ? `<span class="muted small">${esc(v.when)}</span>` : ''}</span></div></div>
+    ${gStars(v.rating)}<blockquote>${esc(v.text)}</blockquote>${v.translated ? `<p class="muted small">Translated by Google. <span class="g-orig">Original: “${esc(v.original)}”</span></p>` : ''}
+    ${g && v.uri ? `<figcaption><a href="${esc(v.uri)}" target="_blank" rel="noopener">View on Google Maps</a></figcaption>` : ''}</figure>`;
+}
+function revBox() {
+  const sh = info().shop, r = G.r, all = allReviews(), mapsLink = r && r.mapsUri ? r.mapsUri : sh.googleUrl;
+  const srcs = [...new Set(all.map(v => v.src))], bySrc = all.filter(v => RV.src === 'all' || v.src === RV.src);
+  const count = n => bySrc.filter(v => n === 'all' || Math.round(v.rating) === n).length;
+  if (RV.stars !== 'all' && !count(RV.stars) && bySrc.length) RV.stars = 'all';
+  const list = bySrc.filter(v => RV.stars === 'all' || Math.round(v.rating) === RV.stars).sort((x, y) => y.rating - x.rating);
+  const shown = RV.more ? list : list.slice(0, 6);
+  const chip = (k, v, label, n) => `<button type="button" class="rv-chip${RV[k] === v ? ' on' : ''}" data-act="revFilter" data-k="${k}" data-v="${v}" aria-pressed="${RV[k] === v}" ${n === 0 ? 'disabled' : ''}>${label}${n != null ? ` <span>${n}</span>` : ''}</button>`;
+  const head = r && r.ok ? `<div class="g-head"><div class="g-score">${r.rating ? `<b>${r.rating.toFixed(1)}</b>${gStars(r.rating)}` : ''}<span>${r.count} reviews on <a href="${esc(r.mapsUri || mapsLink)}" target="_blank" rel="noopener"><b>Google Maps</b></a></span></div></div>`
+    : r && r.reason === 'demo' ? `<p class="muted small">Google reviews show here too on the real website, straight from Google Maps (the demo has no Google key).</p>` : '';
+  if (!all.length) return head + (mapsLink ? `<p class="g-more"><a href="${esc(mapsLink)}" target="_blank" rel="noopener">See our reviews on Google Maps</a></p>` : '');
+  return `${head}
+    <div class="rv-filters" role="group" aria-label="Filter reviews">${[5, 4, 3, 2, 1].map(n => chip('stars', n, `${n} ★`, count(n))).join('')}${chip('stars', 'all', 'All', count('all'))}
+      ${srcs.length > 1 ? `<span class="rv-sep" aria-hidden="true"></span>${chip('src', 'all', 'Everywhere')}${srcs.map(x => chip('src', x, esc(x))).join('')}` : ''}</div>
+    <div class="reviews rv-list">${shown.map(revCard).join('') || '<p class="muted">No reviews with this filter yet.</p>'}</div>
+    ${list.length > 6 ? `<p class="rv-more"><button type="button" class="btn btn-ghost btn-sm" data-act="revMore">${RV.more ? 'Show fewer' : `Show all ${list.length}`}</button></p>` : ''}
+    ${r && r.ok ? '<p class="muted small rv-note">Google reviews are the most relevant ones, as picked by Google. Google doesn’t check reviews but removes fake ones it finds.</p>' : ''}`;
+}
+function drawRevs() { const b = $('#g-reviews'); if (b) b.innerHTML = revBox(); }
 function watchGoogleReviews() {
   const box = $('#g-reviews'); if (!box || G.state) return;
-  const go = async () => { if (G.state) return; G.state = 'loading'; let r; try { r = await call('googleReviews', {}); } catch (_) { r = { ok: false, reason: 'error' }; } G.state = 'done'; G.html = googleHtml(r); G.live = !!(r && r.ok && r.reviews && r.reviews.length); const b = $('#g-reviews'); if (b) b.innerHTML = G.html; const own = $('#own-revs'); if (own && G.live) own.hidden = true; };
+  const go = async () => { if (G.state) return; G.state = 'loading'; let r; try { r = await call('googleReviews', {}); } catch (_) { r = { ok: false, reason: 'error' }; } G.state = 'done'; G.r = r; drawRevs(); };
   if (!('IntersectionObserver' in window)) { go(); return; }
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '600px 0px' }); io.observe(box.closest('section') || box); // the empty box itself is hidden, so watch its section
 }
@@ -129,7 +153,7 @@ function page() {
   const cut = cuts[0] ? { name: cuts.length > 1 ? 'Haircuts from' : cuts[0].name, price: cuts[0].price } : svcs()[0];
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(shop.name + ' ' + shop.address)}`;
   const anim = S.painted ? '' : ' hero-anim';
-  const gal = gallery(), revs = (I.reviews || []).slice(0, 6);
+  const gal = gallery(), revs = I.reviews || [];
   return `${demoBar('')}
   ${an.active && an.text ? `<div class="announce">${an.link ? `<a href="${esc(an.link)}" target="_blank" rel="noopener">${esc(an.text)} ${ic('arrow')}</a>` : `<span>${esc(an.text)}</span>`}</div>` : ''}
   <header class="site-head" id="site-head"><div class="scroll-prog" aria-hidden="true"><i></i></div><div class="wrap head-in">
@@ -215,8 +239,7 @@ function page() {
   ${kinetic(['Skin fades', 'Beard sculpting', 'Hair spa', 'Color'], ['Real barbers', 'Real cuts', 'Real people', 'Walk-ins welcome'])}
   ${revs.length || shop.googlePlaceId || demo ? `<section id="reviews" class="sec"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Reviews</p><h2 class="sec-title">What clients say</h2></div><div class="row">${ratingChip(shop)}${shop.googleUrl ? `<a class="btn btn-accent" href="${esc(shop.googleUrl)}" target="_blank" rel="noopener">${ic('star')} Leave a review</a>` : ''}</div></div>
-    <div id="g-reviews" class="g-revs">${G.html || ''}</div>
-    ${revs.length ? `<div id="own-revs"${G.live ? ' hidden' : ''}>${reviewRail(revs)}</div>` : ''}
+    <div id="g-reviews" class="g-revs">${revBox()}</div>
   </div></section>` : ''}
 
 
@@ -275,15 +298,6 @@ function skeleton() {
     <section class="hero-x sk-hero"><div class="wrap"><div class="sk-stack">${line('260px', 26, ';border-radius:99px')}${line('min(520px,80%)', 60)}${line('min(420px,65%)', 60)}${line('min(480px,75%)', 16)}${line('min(380px,60%)', 16)}<span class="sk-row">${line('190px', 48, ';border-radius:12px')}${line('130px', 48, ';border-radius:12px')}</span></div></div></section>
     <section class="sec"><div class="wrap">${line('90px', 12)}${line('min(340px,70%)', 38, ';margin:10px 0 24px')}<div class="sk-grid">${Array.from({ length: 4 }, () => `<div class="sk-card">${line('100%', 150, ';border-radius:12px')}${line('70%', 16)}${line('45%', 12)}</div>`).join('')}</div></div></section>
   </div>`;
-}
-// Reviews: a slow sliding row (pauses on hover or focus); the copy that makes the loop seamless is hidden from screen readers
-function reviewCard(r, hidden) {
-  const src = String(r.source || '').trim();
-  return `<figure class="review"${hidden ? ' aria-hidden="true"' : ''}><div class="rev-top"><span class="rev-av" aria-hidden="true">${esc(initials(r.name || '?'))}</span><div class="rev-who"><b>${esc(r.name)}</b>${src ? `<span class="rev-src src-${esc(src.toLowerCase().replace(/[^a-z]/g, ''))}">${ic('check')}${esc(src)}</span>` : ''}</div><div class="stars" aria-label="${r.rating} out of 5 stars">${'★'.repeat(r.rating)}<span>${'★'.repeat(5 - r.rating)}</span></div></div><blockquote>${esc(r.text)}</blockquote></figure>`;
-}
-function reviewRail(revs) {
-  if (revs.length < 3) return `<div class="reviews">${revs.map(r => reviewCard(r)).join('')}</div>`;
-  return `<div class="rev-rail reveal" style="--n:${revs.length}"><div class="rev-track">${revs.map(r => reviewCard(r)).join('')}${revs.map(r => reviewCard(r, true)).join('')}</div></div>`;
 }
 // Hours in a few lines: runs of days with the same hours ("Daily", "Mon–Fri", "Sat")
 const DAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -1046,6 +1060,8 @@ function faqShow(open) {
 }
 document.addEventListener('click', e => { const pop = $('#faqpop'); if (pop && !pop.hidden && !e.target.closest('#fabs')) faqShow(false); });
 const ACT = {
+  revFilter(el) { const k = el.dataset.k, v = el.dataset.v; RV[k] = k === 'stars' && v !== 'all' ? +v : v; RV.more = false; drawRevs(); const f = $(`[data-act=revFilter][data-k="${k}"][data-v="${v}"]`); if (f) f.focus({ preventScroll: true }); },
+  revMore() { RV.more = !RV.more; drawRevs(); },
   faqToggle() { const pop = $('#faqpop'); if (pop) faqShow(pop.hidden); },
   getApp() { install('REAL Barbers').then(r => { if (r === 'unavailable') toast('Open this page in Chrome (Android) or Safari (iPhone) to install the app.'); else if (r === 'accepted') toast('Installed. Find REAL Barbers on your home screen.'); }); },
   resetDemo,
