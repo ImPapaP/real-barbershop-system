@@ -69,12 +69,12 @@ function gcashPay(b) {
   return `<div class="status-hero">${chipHTML('warn', '●', 'Waiting for deposit')}<h1>Pay by GCash</h1><p class="muted">Your slot${ppl > 1 ? 's are' : ' is'} held for ${left} more minute${left === 1 ? '' : 's'}. Send the down payment, then upload the screenshot here.</p></div>
     <section class="panel gcash-steps">
       <ol class="steps-ol">
-        <li><span>Open GCash and send <b class="big">${m(amt)}</b>${ppl > 1 ? ' (2 people)' : ''} to<br><b class="big">${esc(g.number)}</b>${g.name ? ` · ${esc(g.name)}` : ''} <button type="button" class="btn btn-sm btn-ghost" data-act="copy" data-text="${esc(String(g.number).replace(/\s/g, ''))}">Copy number</button></span></li>
+        <li><span>Open GCash and send <b class="big">${m(amt)}</b>${ppl > 1 ? ' (2 people)' : ''} to<br><b class="big">${esc(g.number)}</b>${g.name ? ` · ${esc(g.name)}` : ''} <button type="button" class="btn btn-sm btn-ghost" data-act="copy" data-text="${esc(String(g.number).replace(/\s/g, ''))}">Copy number</button><small class="alt-pay"><b>Not using GCash?</b> From Maya or any bank app, send by <b>InstaPay</b>: pick <b>GCash</b> as the bank and use ${esc(g.number)} as the account number. ${g.name ? `It shows the name ${esc(g.name)}${/\.$/.test(g.name) ? '' : '.'}` : ''} Your bank may charge a small fee.</small></span></li>
         <li><span>Take a screenshot of the receipt that shows the amount and reference number.</span></li>
         <li><span>Upload it below. We confirm it and text you.</span></li>
       </ol>
       <label class="drop${P.preview ? ' has' : ''}" for="proof-file">${P.preview ? `<img src="${P.preview}" alt="Your screenshot">` : '<b>Choose screenshot</b><small>JPG or PNG from your gallery</small>'}<input id="proof-file" type="file" accept="image/*" hidden></label>
-      <div class="field"><label for="proof-ref">GCash reference number (optional)</label><input id="proof-ref" inputmode="numeric" value="${esc(P.ref)}" placeholder="e.g. 5012 345 678" maxlength="20"></div>
+      <div class="field"><label for="proof-ref">Reference number (optional)</label><input id="proof-ref" inputmode="numeric" value="${esc(P.ref)}" placeholder="e.g. 5012 345 678" maxlength="20"></div>
       ${P.err ? `<p class="err" role="alert">${esc(P.err)}</p>` : ''}
       <button type="button" class="btn btn-accent btn-lg" data-act="sendProof" ${P.file && !P.busy ? '' : 'disabled'}>${P.busy ? '<span class="spinner"></span> Uploading…' : 'Upload screenshot'}</button>
       <p class="muted small">Wrong amount or no screenshot means the booking isn’t confirmed. Questions? Call ${esc(info().shop.phone)}.</p>
