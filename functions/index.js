@@ -720,7 +720,10 @@ export const sendReminders = onSchedule({ schedule: 'every 30 minutes', timeZone
     const a = d.data();
     if (!a.notify) continue;
     const left = a.startAt - now, r = a.reminders || {};
-    if (!r.day && left <= 24 * H && left > 3 * H) {
+    // the day-before reminder says "tomorrow": skip it for same-day bookings and ones made in the last 3 hours
+    // (the confirmation just went out); those still get the 2-hour reminder
+    const sameDay = a.date === phNow(now).date, fresh = now - (a.createdAt || 0) < 3 * H;
+    if (!r.day && left <= 24 * H && left > 3 * H && !sameDay && !fresh) {
       await d.ref.update({ 'reminders.day': true });
       await notify('reminder', d.id, a, info);
     } else if (!r.soon && left <= 2 * H) {
@@ -908,6 +911,17 @@ export const syncSlots = onDocumentWritten({ document: 'appointments/{id}', secr
     if (was === 'pending_payment' && now === 'booked' && after.payMethod === 'gcash') await say('confirmed', { shop: null }); // GCash screenshot approved
     else if (after.proof && after.proof.status === 'rejected' && !(before.proof && before.proof.status === 'rejected')) await say('proof_rejected');
     else if (was !== 'done' && now === 'done' && !after.rating) await say('rate'); // "How was your cut?"
+    // the shop cancelled it in the dashboard (the client's own cancel is texted by cancelBooking)
+    else if (['booked', 'pending_payment'].includes(was) && now === 'cancelled' && after.cancelledBy !== 'customer') await say('cancelled');
+    // the shop moved it (calendar drag or Edit); the client's own reschedule counts up `reschedules` and is texted there
+    else if (was === 'booked' && now === 'booked' && (before.date !== after.date || before.time !== after.time || (before.barberId || '') !== (after.barberId || ''))
+      && (after.reschedules || 0) === (before.reschedules || 0) && !after.quietMove) await say('rescheduled');
+  }
+  // A booking the front desk took by phone: give it a booking code and private link, and confirm it if "Text the client" is on
+  if (!before && after && after.source === 'phone' && after.status === 'booked') {
+    const add = {}; if (!after.code) add.code = bookingCode(); if (!after.token) add.token = newToken();
+    if (Object.keys(add).length) await apptRef(id).update(add).catch(e => logger.error('Phone booking code failed', e.message));
+    if (after.notify && after.phone) await notify('confirmed', id, { ...after, ...add, deposit: after.deposit || { amount: 0, status: 'none' } }, info, { shop: null }).catch(e => logger.error('confirmed', e.message));
   }
 });
 
