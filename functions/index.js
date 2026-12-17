@@ -1184,8 +1184,26 @@ const distM = (a, b) => { const R = 6371e3, r = x => x * Math.PI / 180, dLat = r
 export const clockPunch = onCall(async req => {
   const me = await adminOf(req); if (!me || !me.staffId) throw new HttpsError('permission-denied', 'This sign-in isn’t linked to a staff member. Ask the owner.');
   const d = req.data || {}, key = (await db.doc('private/clock').get()).data() || {};
-  if (!key.key || !tokenMatches(String(d.k || ''), key.key)) throw new HttpsError('permission-denied', 'This QR code is old. Scan the one at the shop.');
+  if (d.s) { const v = screenCheck(key.key, d.s); if (v !== 'ok') throw new HttpsError('permission-denied', v === 'old' ? 'That code ran out. Scan the QR on the front desk phone again.' : 'This QR code isn’t the shop’s. Scan the one on the front desk phone.'); }
+  else if (!key.key || !tokenMatches(String(d.k || ''), key.key)) throw new HttpsError('permission-denied', 'This QR code is old. Scan the one at the shop.');
   return punch(me, me.staffId, d, false);
+});
+// The front desk or owner phone can show a QR that changes every 30 seconds (Time clock kiosk → Scan mode),
+// so a photo of it stops working after a few minutes. Each code is <window>.<signature made with the clock key>.
+const SCREEN_MS = 30e3, SCREEN_LIFE = 10; // a code works for about 5 minutes, enough to sign in after scanning
+const screenSig = (key, w) => crypto.createHmac('sha256', String(key)).update('screen:' + w).digest('hex').slice(0, 20);
+function screenCheck(key, s) {
+  const m = /^(\d{1,12})\.([a-f0-9]{20})$/.exec(String(s || '')); if (!key || !m) return 'bad';
+  const w = +m[1], now = Math.floor(Date.now() / SCREEN_MS); if (w > now + 1) return 'bad';
+  if (!tokenMatches(m[2], screenSig(key, w))) return 'bad';
+  return now - w > SCREEN_LIFE ? 'old' : 'ok';
+}
+export const clockScreen = onCall(async req => {
+  if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Only the front desk or owner sign-in can show the time clock code.');
+  const ref = db.doc('private/clock'); let key = ((await ref.get()).data() || {}).key;
+  if (!key) { key = newToken(); await ref.set({ key, at: Date.now() }, { merge: true }); }
+  const now = Date.now(), w = Math.floor(now / SCREEN_MS);
+  return { s: `${w}.${screenSig(key, w)}`, next: (w + 1) * SCREEN_MS - now };
 });
 // Time in / out for one staff member (their phone with the shop QR, or the shop's kiosk with their PIN)
 async function punch(actor, staffId, d, kiosk) {

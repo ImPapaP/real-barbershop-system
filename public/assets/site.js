@@ -114,7 +114,7 @@ function googleHtml(r) {
 }
 function watchGoogleReviews() {
   const box = $('#g-reviews'); if (!box || G.state) return;
-  const go = async () => { if (G.state) return; G.state = 'loading'; let r; try { r = await call('googleReviews', {}); } catch (_) { r = { ok: false, reason: 'error' }; } G.state = 'done'; G.html = googleHtml(r); const b = $('#g-reviews'); if (b) b.innerHTML = G.html; };
+  const go = async () => { if (G.state) return; G.state = 'loading'; let r; try { r = await call('googleReviews', {}); } catch (_) { r = { ok: false, reason: 'error' }; } G.state = 'done'; G.html = googleHtml(r); G.live = !!(r && r.ok && r.reviews && r.reviews.length); const b = $('#g-reviews'); if (b) b.innerHTML = G.html; const own = $('#own-revs'); if (own && G.live) own.hidden = true; };
   if (!('IntersectionObserver' in window)) { go(); return; }
   const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '600px 0px' }); io.observe(box.closest('section') || box); // the empty box itself is hidden, so watch its section
 }
@@ -216,7 +216,7 @@ function page() {
   ${revs.length || shop.googlePlaceId || demo ? `<section id="reviews" class="sec"><div class="wrap">
     <div class="sec-head reveal"><div><p class="eyebrow">Reviews</p><h2 class="sec-title">What clients say</h2></div><div class="row">${ratingChip(shop)}${shop.googleUrl ? `<a class="btn btn-accent" href="${esc(shop.googleUrl)}" target="_blank" rel="noopener">${ic('star')} Leave a review</a>` : ''}</div></div>
     <div id="g-reviews" class="g-revs">${G.html || ''}</div>
-    ${revs.length ? reviewRail(revs) : ''}
+    ${revs.length ? `<div id="own-revs"${G.live ? ' hidden' : ''}>${reviewRail(revs)}</div>` : ''}
   </div></section>` : ''}
 
   <section id="faq" class="sec alt"><div class="wrap faq-wrap">

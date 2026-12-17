@@ -458,7 +458,9 @@ const FUNCS = {
   twoFaForget(d, u) { const t = store.get('twofa/' + u.uid) || {}; store.set('twofa/' + u.uid, { ...t, devices: [] }); actLog(u, 'login', 'Signed out every remembered device (two-step)'); changed(); return { ok: true }; },
   clockPunch(d, u) {
     const me = adminDoc(u); if (!me || !me.staffId) fail('permission-denied', 'This sign-in isn’t linked to a staff member. Ask the owner.');
-    const key = (store.get('private/clock') || {}).key; if (!key || String(d.k || '') !== key) fail('permission-denied', 'This QR code is old. Scan the one at the shop.');
+    const key = (store.get('private/clock') || {}).key;
+    if (d.s) { const m = /^(\d+)\.demo$/.exec(String(d.s)); if (!m) fail('permission-denied', 'This QR code isn’t the shop’s. Scan the one on the front desk phone.'); if (Math.floor(Date.now() / 30e3) - +m[1] > 10) fail('permission-denied', 'That code ran out. Scan the QR on the front desk phone again.'); }
+    else if (!key || String(d.k || '') !== key) fail('permission-denied', 'This QR code is old. Scan the one at the shop.');
     const b = store.get('staff/' + me.staffId); if (!b) fail('not-found', 'Staff member not found.');
     const pol = policyOf(info()), now = Date.now(), { date, time } = phNow(now), k = `timeclock/${date}_${me.staffId}`, cur = store.get(k);
     if (d.peek) return { name: b.name, state: !cur ? 'out' : cur.out ? 'done' : 'in', rec: cur || null, start: shiftStartOf(b, pol, date) };
@@ -470,6 +472,7 @@ const FUNCS = {
     if (now - cur.in < 2 * 60e3) fail('failed-precondition', `You timed in at ${cur.inHM}. Scan again when you leave.`);
     const rec = { ...cur, out: now, outHM: time }; store.set(k, rec); actLog(u, 'clock', `${b.name} timed out at ${time}`); changed(); return { action: 'out', name: b.name, rec };
   },
+  clockScreen(d, u) { const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the front desk or owner sign-in can show the time clock code.'); const now = Date.now(), w = Math.floor(now / 30e3); return { s: `${w}.demo`, next: (w + 1) * 30e3 - now }; },
   // the shop's tablet as a time clock: each person types their own PIN (demo PIN: 2468 for everyone)
   kioskPunch(d, u) {
     const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Open the kiosk from the front desk or owner sign-in.');
