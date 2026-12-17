@@ -812,8 +812,11 @@ function promoBox() {
   return `<div class="promo-box"><div class="promo-in"><input id="promo-code" data-bind="promo.code" value="${esc(P.code)}" placeholder="Promo code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Promo code"><button type="button" class="btn btn-sm" data-act="promoApply" ${P.busy ? 'disabled' : ''}>${P.busy ? '<span class="spinner"></span>' : 'Apply'}</button></div>
     ${P.err ? `<p class="field-err">${esc(P.err)}</p>` : ''}<p class="muted small">Comes off your bill at the shop. The down payment stays the same.</p></div>`;
 }
+const gcashOnly = () => policyOf(info()).onlinePay === false && !!info().shop.gcashNumber && policyOf(info()).manualGcash !== false;
 function payChoice() {
   const sh = info().shop; if (!sh.gcashNumber || policyOf(info()).manualGcash === false) return '';
+  // online payments switched off (before PayMongo approves the shop): GCash screenshot is the only way
+  if (gcashOnly()) { S.pay = 'gcash'; return `<p class="bill-h" style="margin-top:4px">How to pay the down payment</p><p class="muted small" style="margin:0 0 8px">After you book, send it by GCash (or InstaPay from any bank or e-wallet) to <b>${esc(sh.gcashNumber)}</b>, then upload the screenshot. The shop confirms it and texts you.</p>`; }
   const o = (v, t, d) => `<button type="button" class="pm" role="radio" data-act="payM" data-v="${v}" aria-checked="${S.pay === v}" aria-pressed="${S.pay === v}"><span class="tick" aria-hidden="true">${ic('check')}</span><b>${t}</b><small>${d}</small></button>`;
   if (S.pay !== 'gcash') return `<button type="button" class="link-btn pay-alt" data-act="payM" data-v="gcash">Or send by GCash and upload the screenshot</button>`;
   return `<p class="bill-h" style="margin-top:4px">How do you want to pay?</p><div class="paym" role="radiogroup" aria-label="How to pay the down payment">${o('online', 'Pay online', 'GCash, Maya, card or QR Ph. Confirmed right away.')}${o('gcash', 'Send by GCash', 'Send to our number, then upload the screenshot. The shop confirms it.')}</div>`;
@@ -1185,7 +1188,7 @@ const ACT = {
     S.busy = true; S.err = ''; renderBooker();
     try {
       const r = await call('createBooking', { serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), barberId: b.barber, date: b.date, time: b.time, options: chosenOpts(), name: b.name, phone: b.phone, email: b.email, birthday: bdayOf(b), notes: b.notes, consent: b.consent,
-        payMethod: payChoice() ? S.pay : 'online', promo: S.promo.applied ? S.promo.applied.code : '',
+        payMethod: gcashOnly() ? 'gcash' : payChoice() ? S.pay : 'online', promo: S.promo.applied ? S.promo.applied.code : '',
         ...(prodNote() ? { notes: [b.notes, `Set aside for me: ${prodNote()}`].filter(Boolean).join(' · ') } : {}),
         ...(gp ? { guest: { name: b.guest.self ? b.name.trim() : b.guest.name.trim(), ...(b.guest.self ? { sameClient: true } : {}), time: gp.time, barberId: gp.barberId, ...(gp.mode === 'pick' && gp.date !== b.date ? { date: gp.date } : {}), ...(b.guest.own ? { serviceIds: guestSvcs().map(x => x.id) } : {}) } } : {}) });
       await sendRef(b, r);

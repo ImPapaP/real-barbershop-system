@@ -192,6 +192,7 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
   const sameClient = !!(vg && req.data.guest && req.data.guest.sameClient);
   // Pay online (PayMongo checkout) or send to the shop's GCash and upload a screenshot for the shop to check.
   const manual = req.data && req.data.payMethod === 'gcash' && !!(info.shop && info.shop.gcashNumber) && pol.manualGcash !== false;
+  const onlineOff = pol.onlinePay === false; // switched off in Shop setup until PayMongo approves the shop
   // Promo code: checked here again (the website check is only a preview). Comes off the bill at the shop.
   let promo = null;
   const code = cleanCode(req.data && req.data.promo);
@@ -224,6 +225,7 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
   const depMain = depositFor(info, req.data.barberId || '', servicesById(info, v.serviceIds));
   const depGuest = !vg ? 0 : sameClient ? (depMain ? 0 : depositFor(info, (g && g.barberId) || '', servicesById(info, vg.serviceIds))) : depositFor(info, (g && g.barberId) || '', servicesById(info, vg.serviceIds));
   const due = depMain + depGuest, free = due === 0;
+  if (!free && !manual && onlineOff) throw new HttpsError('failed-precondition', 'Online payment isn’t available yet. Please pay the down payment by GCash.');
   const id = db.collection('appointments').doc().id, gid = vg ? db.collection('appointments').doc().id : '';
   const token = newToken(), bcode = bookingCode();
   const holdUntil = now + (manual ? Math.max(pol.holdMinutes, 30) : pol.holdMinutes) * 60e3; // GCash transfers get 30 minutes

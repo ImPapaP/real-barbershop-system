@@ -81,7 +81,7 @@ cd functions
 cp .env.example .env        # then edit .env: SITE_URL, SHOP_EMAIL, SMS_SENDER_NAME, PAYMENT_METHODS
 npm install
 
-firebase functions:secrets:set PAYMONGO_SECRET_KEY      # sk_test_... for now
+firebase functions:secrets:set PAYMONGO_SECRET_KEY      # sk_test_... for now, or type: none to start with GCash only
 firebase functions:secrets:set SEMAPHORE_API_KEY
 firebase functions:secrets:set GMAIL_APP_PASSWORD
 firebase functions:secrets:set PAYMONGO_WEBHOOK_SECRET  # type: none for now, set it in step 9
@@ -113,6 +113,7 @@ firebase deploy --only functions
 #### 10. Turn on online booking and test it
 
 1. Dashboard → **Shop setup** → Online booking rules → tick **Take online bookings with a deposit** → Save.
+   - **Starting before PayMongo approves the shop:** untick **Take online payments with PayMongo** and keep **Also let customers pay by GCash screenshot** ticked. Clients then pay the down payment by GCash (or InstaPay to the GCash number) and upload the screenshot; the front desk approves it on the Schedule. Tick the PayMongo box again after step 11.
 2. Book on the website and pay with PayMongo's test flow. Check that:
    - the booking shows as Booked in the dashboard with "₱200" next to it
    - the confirmation email and text arrive
