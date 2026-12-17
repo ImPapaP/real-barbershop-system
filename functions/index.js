@@ -1177,7 +1177,7 @@ export const twoFaForget = onCall(async req => {
 });
 
 // =============== time clock ===============
-// The shop prints a QR (Shop setup → Time clock) that opens clock.html?k=<key>. A signed-in staff member taps
+// The front desk or owner phone shows a QR (Time clock kiosk → Scan QR) that opens clock.html?s=<code>. A signed-in staff member taps
 // "Time in" / "Time out"; the server stamps Philippine time, works out lateness (9:01 is late) and the fine.
 // timeclock/{date}_{staffId}: { date, staffId, in, inHM, out, outHM, start, lateMin, fine, rate, away }
 const distM = (a, b) => { const R = 6371e3, r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng); const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(h))); };
@@ -1185,7 +1185,7 @@ export const clockPunch = onCall(async req => {
   const me = await adminOf(req); if (!me || !me.staffId) throw new HttpsError('permission-denied', 'This sign-in isn’t linked to a staff member. Ask the owner.');
   const d = req.data || {}, key = (await db.doc('private/clock').get()).data() || {};
   if (d.s) { const v = screenCheck(key.key, d.s); if (v !== 'ok') throw new HttpsError('permission-denied', v === 'old' ? 'That code ran out. Scan the QR on the front desk phone again.' : 'This QR code isn’t the shop’s. Scan the one on the front desk phone.'); }
-  else if (!key.key || !tokenMatches(String(d.k || ''), key.key)) throw new HttpsError('permission-denied', 'This QR code is old. Scan the one at the shop.');
+  else throw new HttpsError('permission-denied', d.k ? 'The printed time clock QR doesn’t work any more. Scan the QR on the front desk phone.' : 'Scan the time clock QR on the front desk phone.');
   return punch(me, me.staffId, d, false);
 });
 // The front desk or owner phone can show a QR that changes every 30 seconds (Time clock kiosk → Scan mode),

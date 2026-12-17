@@ -460,7 +460,7 @@ const FUNCS = {
     const me = adminDoc(u); if (!me || !me.staffId) fail('permission-denied', 'This sign-in isn’t linked to a staff member. Ask the owner.');
     const key = (store.get('private/clock') || {}).key;
     if (d.s) { const m = /^(\d+)\.demo$/.exec(String(d.s)); if (!m) fail('permission-denied', 'This QR code isn’t the shop’s. Scan the one on the front desk phone.'); if (Math.floor(Date.now() / 30e3) - +m[1] > 10) fail('permission-denied', 'That code ran out. Scan the QR on the front desk phone again.'); }
-    else if (!key || String(d.k || '') !== key) fail('permission-denied', 'This QR code is old. Scan the one at the shop.');
+    else fail('permission-denied', d.k ? 'The printed time clock QR doesn’t work any more. Scan the QR on the front desk phone.' : 'Scan the time clock QR on the front desk phone.'); void key;
     const b = store.get('staff/' + me.staffId); if (!b) fail('not-found', 'Staff member not found.');
     const pol = policyOf(info()), now = Date.now(), { date, time } = phNow(now), k = `timeclock/${date}_${me.staffId}`, cur = store.get(k);
     if (d.peek) return { name: b.name, state: !cur ? 'out' : cur.out ? 'done' : 'in', rec: cur || null, start: shiftStartOf(b, pol, date) };
