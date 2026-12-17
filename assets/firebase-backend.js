@@ -4,7 +4,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, waitForPendingWrites, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, query, where, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail, verifyPasswordResetCode, confirmPasswordReset, checkActionCode, applyActionCode } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js';
 import * as CFG from './firebase-config.js';
 const { firebaseConfig, FUNCTIONS_REGION } = CFG;
@@ -71,6 +71,8 @@ export const resetPassword = email => sendPasswordResetEmail(auth, email);
 // The dashboard's own "set a new password" page (reset.html): check the one-time code, then save the new password
 export const checkReset = code => verifyPasswordResetCode(auth, code);
 export const doReset = (code, pass) => confirmPasswordReset(auth, code, pass);
+// other email links (verify email, undo an email change): read what the code is for, then use it
+export const useCode = async code => { const info = await checkActionCode(auth, code); await applyActionCode(auth, code); return { email: info.data.email || '', previous: info.data.previousEmail || '' }; };
 export const onAuth = fn => onAuthStateChanged(auth, fn);
 
 // ---------- photos (Firebase Storage, folder site/) ----------
