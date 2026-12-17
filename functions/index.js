@@ -76,6 +76,8 @@ const bookingLink = (id, token) => `${site()}/booking.html?id=${encodeURICompone
 const apptRef = id => db.doc(`appointments/${id}`);
 const slotRef = id => db.doc(`slots/${id}`);
 
+// before the shop is set up (first owner sign-in), sign-in emails still need a name to show
+const loadInfoOr = () => loadInfo().catch(() => ({ shop: { name: 'REAL Barbers', wordmark: 'R3AL BARBERS' } }));
 async function loadInfo() {
   const s = await db.doc('public/info').get();
   if (!s.exists) throw new HttpsError('failed-precondition', 'Online booking isn’t set up yet. Please call the shop.');
@@ -1115,7 +1117,7 @@ export const twoFaStatus = onCall(async req => {
   if (at && t.ok === at) return { ok: true };
   const dev = String(req.data && req.data.device || '');
   if (dev && (t.devices || []).some(d => d.h === sha(dev) && d.exp > now)) { await ref.set({ ok: at, okAt: now }, { merge: true }); return { ok: true, device: true }; }
-  const info = await loadInfo(), phone = await ownerPhoneOf(info);
+  const info = await loadInfoOr(), phone = await ownerPhoneOf(info);
   return { ok: false, email: maskEmail(req.auth.token.email || me.email || ''), phone: phone ? maskPhone(phone) : '' };
 });
 export const twoFaSend = onCall({ secrets: NOTIFY_SECRETS }, async req => {
@@ -1124,7 +1126,7 @@ export const twoFaSend = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   if (o.sentAt && now - o.sentAt < 45e3) throw new HttpsError('resource-exhausted', 'A code was just sent. Wait a few seconds before asking for another.');
   const day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10), sentToday = o.day === day ? o.count || 0 : 0;
   if (sentToday >= 8) throw new HttpsError('resource-exhausted', 'Too many codes today. Try again tomorrow.');
-  const info = await loadInfo(), shopName = (info.shop && info.shop.name) || 'REAL Barbers', code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+  const info = await loadInfoOr(), shopName = (info.shop && info.shop.name) || 'REAL Barbers', code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
   let sent = false, to = '';
   if (via === 'sms') {
     const phone = await ownerPhoneOf(info);
@@ -1294,7 +1296,7 @@ export const sendPasswordReset = onCall({ secrets: [GMAIL_APP_PASSWORD] }, async
     const raw = await getAuth().generatePasswordResetLink(email), code = new URL(raw).searchParams.get('oobCode');
     if (!code) return { ok: true, fallback: true };
     // the shop's details may not be saved yet (first sign-in), so fall back to the plain name
-    const info = await loadInfo().catch(() => ({ shop: { name: 'REAL Barbers', wordmark: 'R3AL BARBERS' } })), link = `${site()}/${DASH_DIR}/reset.html?code=${encodeURIComponent(code)}`;
+    const info = await loadInfoOr(), link = `${site()}/${DASH_DIR}/reset.html?code=${encodeURIComponent(code)}`;
     const sent = await sendEmail({ user: SHOP_EMAIL.value(), pass, fromName: (info.shop && info.shop.name) || 'Barbershop' }, email,
       resetEmail({ name: user.displayName || '', email, link, site: site(), info }));
     return sent ? { ok: true } : { ok: true, fallback: true };
