@@ -695,6 +695,7 @@ export async function logout() { user = null; try { localStorage.setItem(USER_KE
 export async function resetPassword() {}
 export async function checkReset(code) { if (code === 'used') { const e = new Error('expired'); e.code = 'auth/invalid-action-code'; throw e; } return 'alex@demo.realbarbers'; }
 export async function doReset() {}
+export async function useCode(code) { if (code === 'used') { const e = new Error('expired'); e.code = 'auth/invalid-action-code'; throw e; } return { email: 'alex@demo.realbarbers', previous: 'alex.old@demo.realbarbers' }; }
 export const synced = () => Promise.resolve(); // demo data lives in this browser, so there's nothing to send
 
 // ---------- photos (demo: kept as small data URLs in this browser) ----------

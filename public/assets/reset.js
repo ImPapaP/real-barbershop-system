@@ -1,10 +1,13 @@
 // Dashboard "Set a new password" page (r3al-hq-7m2k/reset.html), opened from the shop's reset email.
 // Checks the one-time code from the link, asks for the new password twice, saves it, then sends the person to sign in.
 // Expired or used links get a "Send a new link" button that opens Forgot password on the sign-in page.
-import { checkReset, doReset, demo } from './fb.js';
+import { checkReset, doReset, useCode, demo } from './fb.js';
 import { $, esc, STARTER, themeBtn } from './shared.js';
 
 const q = new URLSearchParams(location.search), CODE = q.get('code') || q.get('oobCode') || '';
+// Firebase sends every account email link here (one action URL for all templates): mode says which kind it is
+const MODE = q.get('mode') || 'resetPassword';
+const OTHER = { verifyEmail: ['Email confirmed', 'Your email address is confirmed. You can sign in now.'], recoverEmail: ['Email change undone', 'Your sign-in email is back to the old address. If you didn’t ask for the change, set a new password now to keep your account safe.'], verifyAndChangeEmail: ['Email changed', 'Your sign-in email is now the new address. Use it next time you sign in.'] };
 const shop = STARTER.shop;
 const S = { stage: 'checking', email: '', err: '', busy: false, show: false, p1: '', p2: '' };
 const IC = {
@@ -24,9 +27,13 @@ function body() {
   if (S.stage === 'checking') return '<div class="si-wait"><span class="spinner"></span><span>Checking your link…</span></div>';
   if (S.stage === 'bad') return `<div class="fp-ic bad" aria-hidden="true">${IC.warn}</div>
     <h1 class="si-h2" id="rs-h">This link doesn’t work anymore</h1>
-    <p class="si-sub">${CODE ? 'Reset links work for 1 hour, and only once. It may have run out, or a newer email was sent after it.' : 'The link is missing part of its address. Open it straight from the email, or ask for a new one.'}</p>
-    <a class="si-btn" href="login.html?forgot=1">Send a new link</a>
+    <p class="si-sub">${CODE ? (MODE === 'resetPassword' ? 'Reset links work for 1 hour, and only once. It may have run out, or a newer email was sent after it.' : 'Email links work only once and run out after a while. It may have been used already.') : 'The link is missing part of its address. Open it straight from the email, or ask for a new one.'}</p>
+    ${MODE === 'resetPassword' ? '<a class="si-btn" href="login.html?forgot=1">Send a new link</a>' : '<a class="si-btn" href="login.html">Go to sign in</a>'}
     <a class="si-link rs-center" href="login.html">Back to sign in</a>`;
+  if (S.stage === 'other') { const [h, p] = OTHER[MODE]; return `<div class="fp-ic ok" aria-hidden="true">${IC.ok}</div>
+    <h1 class="si-h2" id="rs-h" tabindex="-1">${esc(h)}</h1>
+    <p class="si-sub">${esc(p)}${S.email ? ` <b>${esc(S.email)}</b>` : ''}</p>
+    ${MODE === 'recoverEmail' ? '<a class="si-btn" href="login.html?forgot=1">Set a new password</a><a class="si-link rs-center" href="login.html">Sign in</a>' : '<a class="si-btn" href="login.html">Sign in</a>'}`; }
   if (S.stage === 'done') return `<div class="fp-ic ok" aria-hidden="true">${IC.ok}</div>
     <h1 class="si-h2" id="rs-h" tabindex="-1">Password changed</h1>
     <p class="si-sub">You can now sign in to the ${esc(shop.name)} dashboard with your new password${S.email ? ` as <b>${esc(S.email)}</b>` : ''}.</p>
@@ -79,5 +86,6 @@ document.addEventListener('submit', async e => {
   S.busy = false; render();
 });
 render();
-if (!CODE) { S.stage = 'bad'; render(); }
+if (!CODE || (MODE !== 'resetPassword' && !OTHER[MODE])) { S.stage = 'bad'; render(); }
+else if (MODE !== 'resetPassword') useCode(CODE).then(r => { S.email = (r && r.email) || ''; S.stage = 'other'; render(); }).catch(() => { S.stage = 'bad'; render(); });
 else checkReset(CODE).then(email => { S.email = email || ''; S.stage = 'form'; render(); $('#rs-p1')?.focus(); }).catch(() => { S.stage = 'bad'; render(); });
