@@ -5,7 +5,7 @@ import { db, call, demo, demoBar, login, logout, onAuth } from './fb.js';
 import { confirmBox } from './confirm-box.js';
 import { $, esc, money, fmtTime, fmtDate, STARTER, brand, phNow } from './shared.js';
 
-const K = new URLSearchParams(location.search).get('k') || '';
+const QS = new URLSearchParams(location.search), K = QS.get('k') || QS.get('s') || '', CODE = QS.get('s') ? { s: QS.get('s') } : { k: K }; // k: printed poster, s: the front desk phone's changing code
 const S = { info: { ...STARTER }, user: undefined, peek: null, busy: false, err: '', done: null, loginErr: '' };
 const shop = () => S.info.shop || STARTER.shop;
 const m = n => money(n, shop().currency || '₱');
@@ -17,7 +17,7 @@ function shell(inner) {
 function render() { $('#app').innerHTML = shell(body()); }
 const clockNow = () => { const t = phNow().time; return fmtTime(t); };
 function body() {
-  if (!K) return `<section class="acct-card"><p class="eyebrow">Staff time clock</p><h1>Scan the QR at the shop</h1><p class="muted">Open your phone camera and point it at the time clock poster by the door. It opens this page with the shop’s code.</p></section>`;
+  if (!K) return `<section class="acct-card"><p class="eyebrow">Staff time clock</p><h1>Scan the QR at the shop</h1><p class="muted">Open your phone camera and point it at the time clock QR: the poster by the door, or the one on the front desk phone. It opens this page with the shop’s code.</p></section>`;
   if (S.user === undefined) return '<div class="center"><span class="spinner"></span></div>';
   if (!S.user) return `<section class="acct-card acct-login"><p class="eyebrow">Staff time clock</p><h1>Sign in to time in</h1><p class="muted">Use the sign-in the owner gave you. Your phone remembers it next time.</p>
     <form id="ck-login" class="stack" novalidate><div class="field"><label for="ck-email">Email</label><input id="ck-email" type="email" autocomplete="username" required></div>
@@ -40,13 +40,13 @@ function body() {
     <button class="btn btn-accent btn-xl clock-btn" data-act="punch" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spinner"></span>' : P.state === 'in' ? 'Time out' : 'Time in'}</button>
     <p class="muted small">Not ${esc(first)}? <button type="button" class="link-btn" data-act="out">Sign out</button></p></section>`;
 }
-async function peek() { S.err = ''; S.peek = null; render(); try { S.peek = await call('clockPunch', { k: K, peek: true }); } catch (e) { S.err = e.message || 'Couldn’t reach the time clock.'; } render(); }
+async function peek() { S.err = ''; S.peek = null; render(); try { S.peek = await call('clockPunch', { ...CODE, peek: true }); } catch (e) { S.err = e.message || 'Couldn’t reach the time clock.'; } render(); }
 // Location is optional: it helps the owner spot a time in from somewhere else
 const where = () => new Promise(res => { if (!navigator.geolocation) return res({}); const t = setTimeout(() => res({}), 5000); navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude }); }, () => { clearTimeout(t); res({}); }, { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }); });
 
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act;
-  if (a === 'punch') { S.busy = true; S.err = ''; render(); try { S.done = await call('clockPunch', { k: K, ...(await where()) }); } catch (er) { S.err = er.message || 'Couldn’t time you in. Try again.'; } S.busy = false; render(); }
+  if (a === 'punch') { S.busy = true; S.err = ''; render(); try { S.done = await call('clockPunch', { ...CODE, ...(await where()) }); } catch (er) { S.err = er.message || 'Couldn’t time you in. Try again.'; } S.busy = false; render(); }
   if (a === 'retry') peek();
   if (a === 'out') { if (!(await confirmBox('Sign out?', 'The next person can then sign in on this phone to clock in.', 'Sign out'))) return; S.peek = null; S.done = null; await logout(); }
   if (a === 'demo') { await login(el.dataset.email, 'demo'); }

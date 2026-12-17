@@ -11,6 +11,7 @@
 //  expenseRequests/{id} { staffId, uid, byName, date, amount, cat, desc, paidFrom: 'drawer' | 'own', status, reason, expenseId }
 import { DAYS, esc, fmtTime, shiftOf, sum } from '../shared.js';
 import { call } from '../fb.js';
+import { qrSvg } from '../qr.js';
 import { ACT, EXP_CATS, FORM, S, TAB_VIEWS } from './state.js';
 import { activeStaff, addDays, ago, armed, av, chip, cur, del, field, fmtDate, info, money, newId, num, opt, pageHead, patch, put, render, round2, schedule, shortDate, staffById, staffName, today, toast } from './core.js';
 import { closeModal, modalErr, openModal } from './modals.js';
@@ -126,14 +127,16 @@ export function watchRequests() {
 
 // ---------- time clock kiosk (#kiosk): the shop's tablet; each person taps their name and types their PIN ----------
 export function vKiosk() {
-  const t = today(), staff = activeStaff(), K = S.kiosk || (S.kiosk = { who: '', pin: '', msg: null, busy: false });
+  const t = today(), staff = activeStaff(), K = S.kiosk || (S.kiosk = { who: '', pin: '', msg: null, busy: false, mode: (() => { try { return localStorage.getItem('rb-kiosk-mode') || 'pin'; } catch (_) { return 'pin'; } })() });
+  if (K.mode === 'qr' && !K.code && !K.qrErr && !qrTimer) setTimeout(kioskQr, 0);
   const stateOf = b => { const r = S.timeclock.find(x => x.staffId === b.id && x.date === t); return !r ? 'out' : r.outHM ? 'done' : 'in'; };
   const who = staffById(K.who);
   return `<div class="kiosk">
     <header class="kiosk-h"><div><p class="eyebrow">${esc(info().shop.name)}</p><h1>Time clock</h1><p class="kiosk-now">${fmtDate(t, true)} · <span id="kiosk-clock">${fmtTime(new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 16))}</span></p></div>
-      <a class="btn btn-ghost" href="#${myRole() === 'desk' ? 'schedule' : 'overview'}">Exit kiosk</a></header>
+      <div class="row kiosk-tools"><div class="seg" role="group" aria-label="How staff time in"><button type="button" class="${K.mode === 'qr' ? 'on' : ''}" data-act="kioskMode" data-m="qr" aria-pressed="${K.mode === 'qr'}">Scan QR</button><button type="button" class="${K.mode !== 'qr' ? 'on' : ''}" data-act="kioskMode" data-m="pin" aria-pressed="${K.mode !== 'qr'}">PIN pad</button></div>
+      <a class="btn btn-ghost" href="#${myRole() === 'desk' ? 'schedule' : 'overview'}">Exit kiosk</a></div></header>
     ${K.msg ? `<div class="kiosk-msg ${K.msg.ok ? 'ok' : 'bad'}" role="status"><b>${esc(K.msg.title)}</b><span>${esc(K.msg.sub || '')}</span></div>` : ''}
-    ${who ? `<div class="kiosk-pad" role="dialog" aria-label="PIN for ${esc(who.name)}">
+    ${K.mode === 'qr' ? kioskQrView(staff, stateOf, t) : who ? `<div class="kiosk-pad" role="dialog" aria-label="PIN for ${esc(who.name)}">
         <div class="row" style="justify-content:center">${av(who)}<b class="kiosk-name">${esc(who.name)}</b></div>
         <p class="muted">${stateOf(who) === 'in' ? 'Type your PIN to time out' : 'Type your PIN to time in'}</p>
         <div class="pin-dots" aria-live="polite" aria-label="${K.pin.length} of 4 digits">${[0, 1, 2, 3].map(i => `<i class="${i < K.pin.length ? 'on' : ''}"></i>`).join('')}</div>
@@ -143,6 +146,27 @@ export function vKiosk() {
       <div class="kiosk-grid">${staff.map(b => { const s = stateOf(b), r = S.timeclock.find(x => x.staffId === b.id && x.date === t); return `<button type="button" class="kiosk-btn k-${s}" data-act="kioskWho" data-id="${esc(b.id)}" ${b.clockPin ? '' : 'disabled'}>${av(b)}<b>${esc(b.name)}</b><small>${!b.clockPin ? 'No PIN yet' : s === 'in' ? `In since ${fmtTime(r.inHM)}` : s === 'done' ? `Out at ${fmtTime(r.outHM)}` : shiftOf(b, t, info()) ? `Starts ${fmtTime(shiftOf(b, t, info()).start)}` : 'Day off'}</small></button>`; }).join('')}</div>`}
   </div>`;
 }
+// Scan mode: this phone shows a QR that changes every 30 seconds; staff scan it with their own phone (clock.html?s=…)
+function kioskQrView(staff, stateOf, t) {
+  const K = S.kiosk, url = K.code ? new URL(`../clock.html?s=${encodeURIComponent(K.code)}`, location.href).href : '';
+  return `<div class="kiosk-qr">
+    <div class="kq-card">${url ? `<div class="kq-code" role="img" aria-label="Time clock QR code">${qrSvg(url, { size: 320 })}</div>` : `<div class="kq-code kq-wait">${K.qrErr ? `<p class="err">${esc(K.qrErr)}</p><button type="button" class="btn btn-sm" data-act="kioskMode" data-m="qr">Try again</button>` : '<span class="spinner"></span>'}</div>`}
+      <p class="kq-help"><b>Scan with your phone camera</b> when you come in and when you leave. Sign in with your own account if it asks.</p>
+      <p class="muted small" id="kq-left">${url ? 'The code changes every 30 seconds, so a photo of it won’t work later.' : ''}</p></div>
+    <div class="kq-list"><h2 class="kq-h">Today</h2><ul>${staff.map(b => { const st = stateOf(b), r = S.timeclock.find(x => x.staffId === b.id && x.date === t), sh = shiftOf(b, t, info());
+      return `<li class="k-${st}">${av(b)}<span class="kq-who"><b>${esc(b.name)}</b><small>${st === 'in' ? `In since ${fmtTime(r.inHM)}${r.lateMin ? ` · ${r.lateMin} min late` : ''}` : st === 'done' ? `${fmtTime(r.inHM)} – ${fmtTime(r.outHM)}` : sh ? `Starts ${fmtTime(sh.start)}` : 'Day off'}</small></span><i class="kq-dot" aria-hidden="true"></i></li>`; }).join('')}</ul></div>
+  </div>`;
+}
+let qrTimer = 0, qrDue = 0;
+async function kioskQr() {
+  clearTimeout(qrTimer); const K = S.kiosk; if (!K || K.mode !== 'qr' || location.hash.replace('#', '') !== 'kiosk') return;
+  try { const r = await call('clockScreen', {}); K.code = r.s; K.qrErr = ''; qrDue = Date.now() + (r.next || 30e3); qrTimer = setTimeout(kioskQr, (r.next || 30e3) + 300); }
+  catch (e) { K.code = ''; K.qrErr = e.message || 'Couldn’t get the code. Check the internet.'; qrTimer = setTimeout(kioskQr, 15e3); }
+  if (S.kiosk && S.kiosk.mode === 'qr') render();
+}
+window.addEventListener('hashchange', () => { if (S.kiosk && S.kiosk.mode === 'qr' && location.hash === '#kiosk') kioskQr(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.kiosk && S.kiosk.mode === 'qr' && location.hash === '#kiosk') kioskQr(); });
+setInterval(() => { const el = document.getElementById('kq-left'); if (el && qrDue && S.kiosk && S.kiosk.code) el.textContent = `New code in ${Math.max(0, Math.ceil((qrDue - Date.now()) / 1000))}s · a photo of it won’t work later.`; }, 1000);
 setInterval(() => { const c = document.getElementById('kiosk-clock'); if (c) c.textContent = fmtTime(new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 16)); }, 15000);
 let kioskTimer = 0;
 const kioskMsg = (m, ms = 6000) => { S.kiosk.msg = m; render(); clearTimeout(kioskTimer); kioskTimer = setTimeout(() => { if (S.kiosk) { S.kiosk.msg = null; schedule(); } }, ms); };
@@ -184,6 +208,7 @@ Object.assign(ACT, {
       toast(r.paidFrom === 'own' ? `Approved. Pay ${r.byName || 'them'} back ${money(r.amount, 1)} from the drawer.` : 'Approved and added to expenses');
     } else if (await patch('expenseRequests', r.id, { status: 'declined', decidedBy: meName(), decidedAt: Date.now() })) { logAct('money', `Declined ${r.byName || staffName(r.staffId)}'s ${money(r.amount, 1)} expense request`); toast('Declined'); }
   },
+  kioskMode(el) { const m = el.dataset.m === 'qr' ? 'qr' : 'pin'; S.kiosk = { ...(S.kiosk || {}), mode: m, who: '', pin: '', msg: null, qrErr: '' }; try { localStorage.setItem('rb-kiosk-mode', m); } catch (_) {} render(); if (m === 'qr') kioskQr(); },
   kioskWho(el) { S.kiosk = { ...(S.kiosk || {}), who: el.dataset.id, pin: '', msg: null, busy: false }; render(); },
   kioskCancel() { Object.assign(S.kiosk, { who: '', pin: '' }); render(); },
   kioskKey(el) {
