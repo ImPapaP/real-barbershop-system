@@ -46,7 +46,7 @@ without the PIN, unlock payroll. The **owner PIN** lets a receptionist do one ow
 |---|---|---|---|
 | Google account (shop Gmail) | Sends all emails; owns Firebase and Google Cloud | Owner | Developer as a project member |
 | Firebase / Google Cloud (Blaze plan) | Website, database, sign-in, server functions, backups | Owner (card on file) | Developer (Editor role) |
-| PayMongo | Online deposits; staff payouts (optional) | Owner (business account) | Nobody else |
+| PayMongo (with the PayMongo Wallet) | Online deposits go to the shop's PayMongo Wallet; staff payouts (optional) | R3AL BARBERS INC. (the person the board authorized) | Nobody else |
 | Semaphore | All text messages | Owner | Developer (optional, for setup) |
 | Domain registrar | The website address | Owner | Developer (DNS only) |
 | GitHub repository | The code and the preview site | Developer | Owner invited as admin |

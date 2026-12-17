@@ -70,7 +70,7 @@ Online bookings start **on the hour** (9:00, 10:00 … ) and no later than **7:0
 
 #### 7. Open the payment and texting accounts
 
-- **PayMongo** (https://dashboard.paymongo.com): sign up and complete business verification. The owner needs the DTI or SEC registration, a valid ID and the payout bank account. Approval can take several days. Test keys (`sk_test_...`) work right away. Turn on GCash, Maya, cards and QR Ph under Settings → Payment Methods.
+- **PayMongo** (https://dashboard.paymongo.com): sign up and complete business verification. R3AL BARBERS INC. is an SEC corporation: PayMongo needs the SEC Certificate of Incorporation, the Articles of Incorporation and By-Laws, a valid ID of the person the board authorizes, and a notarized Secretary's Certificate naming that person and the payout account (not needed for a One Person Corporation). Payouts go to the shop's **PayMongo Wallet** (a corporation can't use a personal GCash or bank account). Approval can take several days. Test keys (`sk_test_...`) work right away. Turn on GCash, Maya, cards and QR Ph under Settings → Payment Methods.
 - **Semaphore** (https://semaphore.co): sign up, buy credits, and apply for a sender name such as `R3ALBARBERS`. Copy your API key.
 - **Gmail app password**: in the shop's Google account, turn on 2-Step Verification, then create an app password at https://myaccount.google.com/apppasswords. (Free, but only useful once the backend is deployed.)
 
