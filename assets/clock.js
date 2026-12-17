@@ -1,11 +1,11 @@
-// Staff time clock: opened by scanning the QR by the shop door (clock.html?k=<code>). The staff member signs in
+// Staff time clock: opened by scanning the changing QR on the front desk phone (clock.html?s=<code>). The staff member signs in
 // with their own dashboard account and taps Time in / Time out. The server stamps the time (Cloud Function clockPunch),
 // so the phone's own clock doesn't matter. 9:01 is late; the deduction shows right away.
 import { db, call, demo, demoBar, login, logout, onAuth } from './fb.js';
 import { confirmBox } from './confirm-box.js';
 import { $, esc, money, fmtTime, fmtDate, STARTER, brand, phNow } from './shared.js';
 
-const QS = new URLSearchParams(location.search), K = QS.get('k') || QS.get('s') || '', CODE = QS.get('s') ? { s: QS.get('s') } : { k: K }; // k: printed poster, s: the front desk phone's changing code
+const QS = new URLSearchParams(location.search), K = QS.get('s') || '', OLD = !K && !!QS.get('k'), CODE = { s: K }; // s: the front desk phone's changing code (the printed poster's ?k= no longer works)
 const S = { info: { ...STARTER }, user: undefined, peek: null, busy: false, err: '', done: null, loginErr: '' };
 const shop = () => S.info.shop || STARTER.shop;
 const m = n => money(n, shop().currency || '₱');
@@ -17,7 +17,7 @@ function shell(inner) {
 function render() { $('#app').innerHTML = shell(body()); }
 const clockNow = () => { const t = phNow().time; return fmtTime(t); };
 function body() {
-  if (!K) return `<section class="acct-card"><p class="eyebrow">Staff time clock</p><h1>Scan the QR at the shop</h1><p class="muted">Open your phone camera and point it at the time clock QR: the poster by the door, or the one on the front desk phone. It opens this page with the shop’s code.</p></section>`;
+  if (!K) return `<section class="acct-card"><p class="eyebrow">Staff time clock</p><h1>${OLD ? 'This QR doesn’t work any more' : 'Scan the QR at the shop'}</h1><p class="muted">${OLD ? 'The printed time clock poster was retired. ' : ''}Ask the front desk to open the time clock, then scan the QR on their phone with your phone camera. It changes every 30 seconds.</p></section>`;
   if (S.user === undefined) return '<div class="center"><span class="spinner"></span></div>';
   if (!S.user) return `<section class="acct-card acct-login"><p class="eyebrow">Staff time clock</p><h1>Sign in to time in</h1><p class="muted">Use the sign-in the owner gave you. Your phone remembers it next time.</p>
     <form id="ck-login" class="stack" novalidate><div class="field"><label for="ck-email">Email</label><input id="ck-email" type="email" autocomplete="username" required></div>

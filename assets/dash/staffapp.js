@@ -6,7 +6,6 @@ import { guardLock, otMinsOf } from './payroll.js';
 import { clockPinForm, myRequestsPanel } from './teamx.js';
 import { ACCESS, CLOCK_START, esc, fmtTime, lateFine, lateRateOf, pad, shiftStartOf, startMs, sum , PERMS } from '../shared.js';
 import { call, db, demo, login } from '../fb.js';
-import { qrSvg } from '../qr.js';
 import { ACT, APPT, CHG, FORM, METHODS, S, TAB_VIEWS } from './state.js';
 import { $, activeStaff, addDays, apptsOn, armed, av, chip, del, field, fmtDate, icon, info, inR, kpi, leaveOn, mark, money, num, opt, pageHead, paidIn, payExample, payFor, payIndex, payRule, periodRange, pol, put, rangeLabel, refChip, render, round2, schedule, services, short, shortDate, staffAll, staffById, staffName, summary, svcNames, toast, today , patch } from './core.js';
 import { owedFor, periodBar } from './money.js';
@@ -37,7 +36,7 @@ export function timePanel(list, r) {
       return `<tr><td class="nowrap">${fmtDate(t.date)}</td><td><b>${esc(b ? b.name : 'Former staff')}</b></td><td class="nowrap tnum">${fmtTime(t.inHM)}${t.away ? ` ${chip({ kind: 'warn', icon: '!', label: `${t.inDist} m away` })}` : ''}</td><td class="nowrap tnum">${t.outHM ? fmtTime(t.outHM) : t.date < today() ? chip({ kind: 'warn', icon: '?', label: 'No time out' }) : '<span class="muted">—</span>'}</td>
         <td class="r">${hrs(hoursOf(t))}</td><td>${t.lateMin ? chip({ kind: t.waived ? 'mute' : 'bad', icon: '◷', label: `${t.lateMin} min` }) : '<span class="muted small">On time</span>'}</td><td class="r">${t.fine ? (t.waived ? `<s class="muted">${money(t.fine)}</s> <span class="muted small">excused</span>` : `<b>−${money(t.fine)}</b>`) : ''}</td>
         <td><div class="acts">${otMinsOf(b, t) >= 30 ? `<button class="btn btn-sm${t.otOk ? '' : ' btn-primary'}" data-act="otToggle" data-id="${esc(t.id)}" aria-pressed="${!!t.otOk}" title="${Math.floor(otMinsOf(b, t) / 30) / 2} h past the shift end">${t.otOk ? '✓ OT ' : 'Approve OT '}${Math.floor(otMinsOf(b, t) / 30) / 2} h</button>` : ''}<button class="btn btn-sm btn-ghost" data-act="editTime" data-id="${esc(t.id)}">Edit</button></div></td></tr>`; }).join('')}</tbody></table></div>`
-      : '<p class="empty">No times yet. Print the time clock QR and put it by the door. Staff scan it on their phone when they come in and when they leave.</p>'}
+      : '<p class="empty">No times yet. Open the time clock QR on the front desk phone. Staff scan it with their phone when they come in and when they leave.</p>'}
     <p class="muted small" style="margin-top:10px">Starts at ${fmtTime(pol().clockStart || CLOCK_START)}: one minute after is late. Each started 15 minutes late is taken off their pay (seniors ${money(50)}, juniors ${money(15)}; change it per person in Edit → Late deduction). Timing in also counts as a day in for daily pay. Excuse a late day with Edit.</p></section>`;
 }
 export function timeModal(t) {
@@ -50,35 +49,12 @@ export function timeModal(t) {
     <p class="muted small">The deduction is worked out again from the time in and their late rate.</p>
     <p class="err" id="m-err" hidden></p>${mFoot(t ? 'Save' : 'Add', t ? `<button type="button" class="btn btn-danger" data-act="delTime" data-id="${esc(c.id)}" style="margin-right:auto">Delete</button>` : '')}</form>`);
 }
-export const clockUrl = () => S.clockKey ? new URL(`../clock.html?k=${encodeURIComponent(S.clockKey)}`, location.href).href : '';
-export async function loadClockKey() {
-  if (S.clockKey !== undefined) return;
-  S.clockKey = null;
-  try { const d = await db.doc('private/clock').get(); if (d.exists && d.data().key) S.clockKey = d.data().key; else { S.clockKey = newToken(); await put('private', 'clock', { key: S.clockKey, at: Date.now() }); } } catch (_) { S.clockKey = ''; }
-  schedule();
-}
-export function clockModal() {
-  loadClockKey();
-  const url = clockUrl();
-  openModal('Time clock QR', `<div class="stack qr-modal">${url ? `<div class="qr-box">${qrSvg(url, { size: 240 })}</div>` : '<p class="muted"><span class="spinner"></span> Getting the code…</p>'}
-    <p>Put this by the door. Staff scan it with their phone when they come in and when they leave, signed in with their own account. It stamps the time on the server, so the phone’s clock doesn’t matter.</p>
-    <p class="muted small">Someone took a photo of it? Make a new code. The old one stops working.</p>
-    <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="newClockKey">Make a new code</button><button type="button" class="btn btn-primary" data-act="printClock" ${url ? '' : 'disabled'}>Print poster</button></div></div>`);
-}
-export function printClockPoster() {
-  const sh = info().shop, url = clockUrl(), w = window.open('', '_blank'); if (!w || !url) { toast('Allow pop-ups to print the poster.', 'bad'); return; }
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Time clock · ${esc(sh.name)}</title><style>
-    @page{size:A4;margin:0}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;display:grid;place-items:center;min-height:100vh;text-align:center}
-    .p{width:180mm;padding:16mm 0}.logo{width:38mm;height:38mm;object-fit:contain}h1{font-size:40pt;margin:6mm 0 2mm}p{font-size:16pt;margin:2mm 0;color:#333}
-    .qr{margin:8mm auto;width:105mm;height:105mm}.qr svg{width:100%;height:100%}.s{font-size:13pt;color:#555;margin-top:6mm}</style></head><body><div class="p">
-    <img class="logo" src="${new URL('../assets/logo.png', location.href).href}" alt=""><h1>Staff time clock</h1><p>Scan when you come in and when you leave.</p>
-    <div class="qr">${qrSvg(url, { size: 400 })}</div><p><b>${esc(sh.name)}</b> · staff only</p><p class="s">Time in by ${fmtTime(pol().clockStart || CLOCK_START)}. Late is counted from one minute after.</p></div>
-    <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`);
-  w.document.close();
-}
+// The time clock QR lives on the front desk or owner phone (Time clock kiosk → Scan QR) and changes every 30 seconds.
+// The old printed poster (?k=) no longer works.
+export function openClockScreen() { S.kiosk = { ...(S.kiosk || {}), mode: 'qr', who: '', pin: '', msg: null, code: '', qrErr: '' }; try { localStorage.setItem('rb-kiosk-mode', 'qr'); } catch (_) {} location.hash = 'kiosk'; }
 export function clockSetupPanel() {
   const p = pol(), sh = info().shop;
-  return `<section class="panel"><div class="panel-h"><h2>Time clock</h2><button class="btn btn-sm" data-act="clockQr">Show QR</button></div>
+  return `<section class="panel"><div class="panel-h"><h2>Time clock</h2><button class="btn btn-sm" data-act="clockQr">Open time clock QR</button></div>
     <form class="stack" data-form="clockset">
       <div class="fgrid three">${field('Time in by', `<input id="ck-start" name="clockStart" type="time" value="${esc(p.clockStart || CLOCK_START)}">`, 'ck-start')}${field('Shop location (latitude)', `<input id="ck-lat" name="lat" inputmode="decimal" value="${esc(sh.lat ?? '')}" placeholder="optional">`, 'ck-lat')}${field('Longitude', `<input id="ck-lng" name="lng" inputmode="decimal" value="${esc(sh.lng ?? '')}" placeholder="optional">`, 'ck-lng')}</div>
       <p class="muted small">One minute after this time is late. With the shop’s location set, a time in from more than 300 m away is flagged. <button type="button" class="btn btn-sm btn-ghost" data-act="useLocation">Use this phone’s location</button> (do it inside the shop).</p>
@@ -216,9 +192,7 @@ export function loginFields(b) {
 Object.assign(ACT, {
   allMine() { S.allMine = true; render(); },
   lockNow() { S.elevUntil = 0; if (myRole() !== 'owner') stopBossWatches(); call('pinLock').catch(() => {}); toast('Owner pages locked'); render(); },
-  clockQr() { clockModal(); },
-  printClock() { printClockPoster(); },
-  async newClockKey(el) { if (!armed(el)) return; S.clockKey = newToken(); if (await put('private', 'clock', { key: S.clockKey, at: Date.now() })) { logAct('clock', 'Made a new time clock QR code (the old one stopped working)'); toast('New code made. Print the new poster.'); clockModal(); } },
+  clockQr() { openClockScreen(); },
   async otToggle(el) { const t = S.timeclock.find(x => x.id === el.dataset.id); if (!t || guardLock(t.date, 'its time records')) return; if (await patch('timeclock', t.id, { otOk: !t.otOk, otBy: meName() })) logAct('clock', `${t.otOk ? 'Took back' : 'Approved'} overtime for ${staffName(t.staffId)} on ${fmtDate(t.date)}`); },
   newTime() { timeModal(null); },
   editTime(el) { const t = S.timeclock.find(x => x.id === el.dataset.id); if (t && !guardLock(t.date, 'its time records')) timeModal(t); },
