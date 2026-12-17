@@ -1293,7 +1293,8 @@ export const sendPasswordReset = onCall({ secrets: [GMAIL_APP_PASSWORD] }, async
   try {
     const raw = await getAuth().generatePasswordResetLink(email), code = new URL(raw).searchParams.get('oobCode');
     if (!code) return { ok: true, fallback: true };
-    const info = await loadInfo(), link = `${site()}/${DASH_DIR}/reset.html?code=${encodeURIComponent(code)}`;
+    // the shop's details may not be saved yet (first sign-in), so fall back to the plain name
+    const info = await loadInfo().catch(() => ({ shop: { name: 'REAL Barbers', wordmark: 'R3AL BARBERS' } })), link = `${site()}/${DASH_DIR}/reset.html?code=${encodeURIComponent(code)}`;
     const sent = await sendEmail({ user: SHOP_EMAIL.value(), pass, fromName: (info.shop && info.shop.name) || 'Barbershop' }, email,
       resetEmail({ name: user.displayName || '', email, link, site: site(), info }));
     return sent ? { ok: true } : { ok: true, fallback: true };
