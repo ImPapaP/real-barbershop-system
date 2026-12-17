@@ -147,7 +147,7 @@ export const STARTER = {
     address: 'C&B Circle Mall, cor. L. Sumulong Memorial Circle, Antipolo, Rizal 1870',
     phone: '0906 567 4507', email: 'r3albarbers@gmail.com', facebook: 'https://www.facebook.com/R3ALBarbers', googleUrl: 'https://share.google/erBDaygzMDDSmdahv',
     directions: 'Ground floor of C&B Circle Mall, in front of Unciano Colleges. Free parking at the side of the building and in the basement.', instagram: 'https://www.instagram.com/real__barbers',
-    gcashNumber: '0966 368 7856', gcashName: 'AL******A C.', ownerPhone: '0906 567 4507', legalName: 'R3AL BARBERS', dpoName: 'Alexandra Cabang', dpoEmail: 'r3albarbers@gmail.com',
+    gcashNumber: '0966 368 7856', gcashName: 'AL******A C.', ownerPhone: '0906 567 4507', legalName: 'R3AL BARBERS INC.', dpoName: 'Alexandra Cabang', dpoEmail: 'r3albarbers@gmail.com',
     currency: '₱', loyaltyEvery: 12, loyaltyMidAt: 6, loyaltyMidPct: 20, loyaltyFreeService: 'h9', heroPhoto: '', googleRating: 5.0, googleCount: 45, ratingSource: 'Setmore'
   },
   announcement: { active: false, text: '', link: '' },
@@ -226,7 +226,7 @@ export const STARTER = {
     // Braids (Airyl and Lyndon). Prices start here; the final price depends on length and style.
     S60('b1', 'Top Head Braids', 1000, 'braids', 'Braids', '', { mins: 120, priceFrom: true }),
     S60('b2', 'Full Head Braids', 1300, 'braids', 'Braids', '', { mins: 180, priceFrom: true }),
-    S60('b3', 'Braid Extensions', 2000, 'braids', 'Braids', '', { mins: 240, priceFrom: true, usesProduct: true })
+    S60('b3', 'Braid Extensions', 2000, 'braids', 'Braids', '', { mins: 360, priceFrom: true, usesProduct: true })
   ],
   barbers: []
 };
@@ -237,13 +237,13 @@ export const STARTER_PRODUCTS = [
   { id: 'styling-powder', name: 'Styling Powder', price: 250, size: '20 g', unit: 'bottles', desc: 'Firm hold, matte finish. Adds volume and texture at the roots.', tag: '', photo: 'assets/products/styling-powder.jpg' },
   { id: 'sea-salt-spray', name: 'Sea Salt Spray', price: 370, size: '100 ml', unit: 'bottles', desc: 'Medium hold, medium shine. Spray on damp hair for a loose, textured look.', tag: '', photo: 'assets/products/sea-salt-spray.jpg' }
 ];
-// Weekly shifts from the owner's schedule (Nov 2026), Sunday first. '' = day off.
+// Weekly shifts from the owner's schedule (Nov 2026; Airyl's day off and Mac's Sunday confirmed Dec 2026), Sunday first. '' = day off.
 const A = '09:00-18:00', B = '10:00-19:00', C = '11:00-20:00', X = '';
 const WEEK = {
   lyndon: [B, X, B, B, B, B, B], rod: [B, B, B, B, X, B, B], reymart: [B, B, X, B, B, B, B], angelo: [B, B, B, X, B, B, B],
   ed: [C, A, A, X, C, A, C], renz: [C, A, X, A, C, A, A], jay: [B, C, A, A, X, C, A], vince: [A, X, C, A, A, C, '10:00-19:00'],
-  mac: ['09:00-20:00', C, C, C, A, X, C], dave: [B, X, B, B, B, B, B], liza: [C, C, B, X, A, A, A], luz: [A, A, X, B, C, C, C],
-  airyl: [B, B, B, B, X, B, B], alex: ['09:00-20:00', '09:00-20:00', X, '09:00-20:00', '09:00-20:00', '09:00-20:00', '09:00-20:00']
+  mac: [A, C, C, C, A, X, C], dave: [B, X, B, B, B, B, B], liza: [C, C, B, X, A, A, A], luz: [A, A, X, B, C, C, C],
+  airyl: [B, X, B, B, B, B, B], alex: ['09:00-20:00', '09:00-20:00', X, '09:00-20:00', '09:00-20:00', '09:00-20:00', '09:00-20:00']
 };
 const shiftsOf = id => Object.fromEntries((WEEK[id] || []).map((v, d) => [d, v ? v.split('-') : null]).filter(([, v]) => v));
 export const STARTER_STAFF = [
@@ -357,7 +357,7 @@ export function receiptHTML(r, cur = '₱') {
     ${row('TOTAL', m(r.total), 'rc-tot')}${taxRowsHTML(r.tax, m)}
     ${r.depositCredit ? row('Deposit paid online', '−' + m(r.depositCredit)) : ''}${row(`Paid at the shop${r.method ? ' (' + esc(r.method) + ')' : ''}`, m(r.paidAtShop))}
     ${L ? `<hr><div class="rc-mid rc-loy"><span class="meter">${Array.from({ length: Math.min(L.every, 12) }, (_, i) => `<i class="${i < onCard ? 'on' : ''}"></i>`).join('')}</span><span>${got && got.kind === 'free' ? 'Free visit used. A new card starts next time' : `Visit ${onCard} of ${L.every}${got ? ` (${got.label})` : ''} · ${esc(LS.line.replace(/^Your next visit: /, 'next visit: '))}`}</span></div>` : ''}
-    <hr><div class="rc-mid muted">${esc(sh.tagline || 'Thank you!')}${sh.phone ? `<br>${esc(sh.phone)}` : ''}${sh.birPermit ? `<br><small>${esc(sh.birPermit)}</small>` : ''}</div></div>`;
+    <hr><div class="rc-mid muted">${esc(sh.tagline || 'Thank you!')}${sh.phone ? `<br>${esc(sh.phone)}` : ''}${sh.birPermit ? `<br><small>${esc(sh.birPermit)}</small>` : ''}${r.orNo ? '' : '<br><small>This is not an official receipt. Your BIR receipt is given at the counter.</small>'}</div></div>`;
 }
 export const BACK_IC = '<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5"/></svg>';
 export const LOGO_LG = new URL('./logo.png', import.meta.url).href;
