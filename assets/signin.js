@@ -199,7 +199,7 @@ onAuth(async user => {
   if (!user) { S.checking = false; S.busy = false; render(); if (new URLSearchParams(location.search).has('forgot') && !S.fp) fpOpen(S.email); return; }
   if (await hasAccess(user)) {
     S.uid = user.uid; let dev = ''; try { dev = localStorage.getItem(devKey(user.uid)) || ''; } catch (_) {}
-    let st = { ok: true }; try { st = await call('twoFaStatus', { device: dev }); } catch (_) {} // offline: the database rules still ask for the code
+    let st = { ok: false }; try { st = await call('twoFaStatus', { device: dev }); } catch (_) {} // couldn't check: ask for the code anyway (the database rules need it)
     if (st.ok) { location.replace('./' + next); return; }
     S.checking = false; S.busy = false; S.err = ''; S.two = { email: st.email || '', phone: st.phone || '', to: '', via: '', remember: true }; render(); return;
   }
