@@ -1,6 +1,7 @@
 // My visits: clients log in with their mobile number and a code sent by text, then see their bookings,
 // past visits, receipts and loyalty card, and can book the same again in one tap.
 import { db, call, demo, demoBar } from './fb.js';
+import { confirmBox } from './confirm-box.js';
 import { installCard, netBanner, registerSW } from './pwa.js';
 import { $, esc, money, fmtDate, fmtTime, MONTHS, STARTER, brand, BACK_IC, fmtBday, phNow, loyaltyState, loyaltySummary } from './shared.js';
 
@@ -103,7 +104,7 @@ document.addEventListener('click', async e => {
   if (act === 'resend') sendCode();
   if (act === 'reload') load();
   if (act === 'allVisits') { S.allVisits = true; render(); }
-  if (act === 'logout') { const t = S.session; S.session = ''; S.data = null; try { localStorage.removeItem(KEY); } catch (_) {} render(); call('logoutClient', { session: t }).catch(() => {}); }
+  if (act === 'logout') { if (!(await confirmBox('Log out?', 'You’ll need a code by text to see your visits again on this phone.', 'Log out'))) return; const t = S.session; S.session = ''; S.data = null; try { localStorage.removeItem(KEY); } catch (_) {} render(); call('logoutClient', { session: t }).catch(() => {}); }
   if (act === 'resetDemo') { const fb = await import('./fb.js'); fb.resetDemo(); }
 });
 

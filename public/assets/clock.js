@@ -2,6 +2,7 @@
 // with their own dashboard account and taps Time in / Time out. The server stamps the time (Cloud Function clockPunch),
 // so the phone's own clock doesn't matter. 9:01 is late; the deduction shows right away.
 import { db, call, demo, demoBar, login, logout, onAuth } from './fb.js';
+import { confirmBox } from './confirm-box.js';
 import { $, esc, money, fmtTime, fmtDate, STARTER, brand, phNow } from './shared.js';
 
 const K = new URLSearchParams(location.search).get('k') || '';
@@ -47,7 +48,7 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act;
   if (a === 'punch') { S.busy = true; S.err = ''; render(); try { S.done = await call('clockPunch', { k: K, ...(await where()) }); } catch (er) { S.err = er.message || 'Couldn’t time you in. Try again.'; } S.busy = false; render(); }
   if (a === 'retry') peek();
-  if (a === 'out') { S.peek = null; S.done = null; await logout(); }
+  if (a === 'out') { if (!(await confirmBox('Sign out?', 'The next person can then sign in on this phone to clock in.', 'Sign out'))) return; S.peek = null; S.done = null; await logout(); }
   if (a === 'demo') { await login(el.dataset.email, 'demo'); }
   if (a === 'resetDemo') { const fb = await import('./fb.js'); fb.resetDemo(); }
 });
