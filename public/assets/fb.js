@@ -4,7 +4,8 @@
 import { firebaseConfig } from './firebase-config.js';
 
 export const configured = !String(firebaseConfig.apiKey || '').startsWith('PASTE');
-export const demo = !configured;
+// The GitHub Pages preview always stays a demo, even after the real config is filled in (the live site is on Firebase Hosting).
+export const demo = !configured || /\.github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has('demo');
 const B = await import(demo ? './demo-backend.js' : './firebase-backend.js');
 export const { db, call, login, logout, resetPassword, onAuth, uploadImage, deleteImage } = B;
 export const resetDemo = B.resetDemo || (() => {});
