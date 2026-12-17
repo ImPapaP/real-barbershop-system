@@ -16,7 +16,7 @@ export const APP_CHECK_SITE_KEY = '';
 
 // Phone notifications (optional): Firebase console → Project settings → Cloud Messaging → Web Push certificates →
 // Generate key pair, then paste the key here. Leave it '' and the dashboard only notifies while it's open.
-export const VAPID_KEY = '';
+export const VAPID_KEY = 'BMXKBtCUniAY8NzxV8e7YqXS4pjXAt60NXH8ypfiAKlVtxwchZZQGOA0KTttxvDbsZd9QZUWJ4hkVPE2k4FtcLc';
 
 // Must match the region in functions/index.js
 export const FUNCTIONS_REGION = 'asia-southeast1';
