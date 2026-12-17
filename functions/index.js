@@ -483,7 +483,8 @@ async function requestEmailCode(req) {
   if (o.sentAt && now - o.sentAt < 60e3) throw new HttpsError('resource-exhausted', 'We just sent a code. Wait a minute before asking for another.');
   const day = new Date(now + 8 * 3600e3).toISOString().slice(0, 10), sentToday = o.day === day ? o.count || 0 : 0;
   if (sentToday >= 5) throw new HttpsError('resource-exhausted', 'Too many codes today. Try again tomorrow, or call the shop.');
-  const phone = await phoneForEmail(email); if (!phone) return { ok: true }; // same answer either way
+  const phone = await phoneForEmail(email);
+  if (!phone) throw new HttpsError('not-found', 'We don’t have any bookings with this email yet. Use the email you booked with, or log in with your mobile number.');
   const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0'), info = await loadInfoOr(), shopName = (info.shop && info.shop.name) || 'REAL Barbers';
   await ref.set({ hash: sha(code + id), phone, exp: now + 10 * 60e3, tries: 0, sentAt: now, day, count: sentToday + 1 });
   await sendEmail({ user: SHOP_EMAIL.value(), pass: GMAIL_APP_PASSWORD.value(), fromName: shopName }, email, {

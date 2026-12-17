@@ -546,7 +546,7 @@ const FUNCS = {
     if (d.email !== undefined) {
       const email = String(d.email || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) fail('invalid-argument', 'Enter the email you used when you booked, like name@gmail.com.');
       const hit = [...store].find(([k, v]) => (k.startsWith('appointments/') || k.startsWith('customers/')) && String(v.email || '').toLowerCase() === email && (v.phone || v.phoneKey));
-      if (!hit) fail('not-found', 'We don’t have any visits with this email yet. Try your mobile number instead.');
+      if (!hit) fail('not-found', 'We don’t have any bookings with this email yet. Use the email you booked with, or log in with your mobile number.');
       const phone = String(hit[1].phoneKey || hit[1].phone).replace(/\D/g, '').replace(/^63/, '0'), code = String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
       store.set('otp/e_' + email, { code, phone, exp: Date.now() + 10 * 60e3, tries: 0 }); changed(); return { ok: true, demoCode: code };
     }
