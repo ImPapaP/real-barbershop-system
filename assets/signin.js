@@ -4,7 +4,7 @@ import { db, call, login, logout, resetPassword, onAuth, demo } from './fb.js';
 import { $, esc, STARTER, brand, themeBtn, phNow, fmtTime, DAYS, MONTHS } from './shared.js';
 
 const next = (() => { const n = new URLSearchParams(location.search).get('next') || ''; return /^#[\w-]*$/.test(n) ? n : ''; })();
-const S = { busy: false, err: '', msg: '', show: false, checking: true, email: '', two: null, uid: '' };
+const S = { busy: false, err: '', msg: '', show: false, checking: true, email: '', two: null, uid: '', fp: null };
 const devKey = uid => 'rb-2fa-' + uid;
 try { S.email = localStorage.getItem('rb-last-email') || ''; } catch (_) {}
 const shop = STARTER.shop;
@@ -67,8 +67,63 @@ function twoStep() {
     <button type="button" class="si-link" data-act="tfCancel">Use a different account</button>
   </form>`;
 }
+// Forgot password: its own window. Ask for the email, send the shop's reset email, then "check your email" with
+// Resend (after a minute), Open Gmail, Use a different email and Back to sign in.
+const WAIT = 60;
+function forgotBox() {
+  const f = S.fp; if (!f) return '';
+  const left = Math.max(0, Math.ceil((f.until - Date.now()) / 1000)), gmail = /@gmail\.com$/i.test(f.email);
+  const body = f.step === 'sent' ? `
+      <div class="fp-ic ok" aria-hidden="true">${IC.mail}</div>
+      <h2 class="si-h2" id="fp-h">Check your email</h2>
+      <p class="si-sub">If <b>${esc(f.email)}</b> has a dashboard sign-in, a link to set a new password is on its way from ${esc(shop.name)}.</p>
+      <ul class="fp-tips"><li>It can take a minute. Look in <b>Spam</b> or <b>Promotions</b> too.</li><li>The link works for <b>1 hour</b>, and only once.</li><li>Asked more than once? Use the <b>newest</b> email.</li></ul>
+      ${demo ? '<p class="si-help">Demo: no email is sent.</p>' : ''}
+      ${f.err ? `<p class="si-err" role="alert">${esc(f.err)}</p>` : ''}${f.note ? `<p class="si-ok" role="status">${esc(f.note)}</p>` : ''}
+      <div class="fp-actions">
+        ${gmail ? '<a class="si-btn" href="https://mail.google.com/" target="_blank" rel="noopener">Open Gmail</a>' : ''}
+        <button type="button" class="si-btn ${gmail ? 'si-btn-ghost' : ''}" id="fp-resend" data-act="fpSend" ${left || f.busy ? 'disabled' : ''}>${f.busy ? '<span class="spinner"></span> Sending…' : left ? `Resend link in ${left}s` : 'Resend link'}</button>
+      </div>
+      <div class="fp-links"><button type="button" class="si-link" data-act="fpAgain">Use a different email</button><button type="button" class="si-link" data-act="fpClose">Back to sign in</button></div>` : `
+      <div class="fp-ic" aria-hidden="true">${IC.lock}</div>
+      <h2 class="si-h2" id="fp-h">Reset your password</h2>
+      <p class="si-sub">Type the email you sign in with. We’ll email you a link to choose a new password.</p>
+      <form id="fp-form" class="si-form" novalidate>
+        <label class="si-field" for="fp-email"><span class="si-lbl">Email</span><span class="si-in">${IC.mail}<input id="fp-email" type="email" inputmode="email" autocomplete="username" placeholder="name@example.com" value="${esc(f.email)}" required></span></label>
+        ${f.err ? `<p class="si-err" role="alert">${esc(f.err)}</p>` : ''}
+        <button class="si-btn" type="submit" ${f.busy ? 'disabled' : ''}>${f.busy ? '<span class="spinner"></span> Sending…' : 'Send reset link'}</button>
+      </form>
+      <div class="fp-links"><button type="button" class="si-link" data-act="fpClose">Back to sign in</button></div>`;
+  return `<div class="fp-overlay" data-act="fpShade"><div class="fp-card" role="dialog" aria-modal="true" aria-labelledby="fp-h">
+    <button type="button" class="fp-x" data-act="fpClose" aria-label="Close">×</button>${body}</div></div>`;
+}
+async function fpSend() {
+  const f = S.fp; if (!f || f.busy) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) { f.err = 'Check the email address, like name@gmail.com.'; render(); $('#fp-email')?.focus(); return; }
+  f.busy = true; f.err = ''; f.note = ''; render();
+  try {
+    let r = null;
+    try { r = await call('sendPasswordReset', { email: f.email }); }
+    catch (e) { if (/resource-exhausted|invalid-argument/.test(e.code || '')) throw e; r = { fallback: true }; } // server not ready: Firebase's own email
+    if (r && r.fallback) await resetPassword(f.email).catch(() => {});
+    if (f.step === 'sent') f.note = 'Sent again. Use the newest email.';
+    f.step = 'sent'; f.until = Date.now() + WAIT * 1000; f.sends = (f.sends || 0) + 1;
+    try { localStorage.setItem('rb-last-email', f.email); } catch (_) {}
+  } catch (e) { f.err = e.message || 'Couldn’t send the email. Try again.'; }
+  f.busy = false; render(); (f.step === 'sent' ? $('#fp-h') : $('#fp-email'))?.focus();
+}
+setInterval(() => { const f = S.fp, b = $('#fp-resend'); if (!f || !b || f.busy) return; const left = Math.max(0, Math.ceil((f.until - Date.now()) / 1000)); b.disabled = left > 0; b.textContent = left ? `Resend link in ${left}s` : 'Resend link'; }, 1000);
+function fpOpen(email) { S.fp = { step: 'ask', email: email || '', busy: false, err: '', note: '', until: 0 }; S.err = ''; S.msg = ''; render(); const el = $('#fp-email'); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {} } }
+function fpClose() { const f = S.fp; S.fp = null; if (f && f.email) S.email = f.email; render(); $('#si-email') ? ($('#si-pass') && S.email ? $('#si-pass') : $('#si-email')).focus() : null; }
+document.addEventListener('keydown', e => {
+  if (!S.fp) return;
+  if (e.key === 'Escape') { e.preventDefault(); fpClose(); return; }
+  if (e.key === 'Tab') { const box = document.querySelector('.fp-card'); if (!box) return; const f = [...box.querySelectorAll('button:not([disabled]),a[href],input')]; if (!f.length) return;
+    const first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+});
 function render() {
-  const a = document.activeElement, id = a && a.id, val = id === 'si-email' ? a.value : null, pv = $('#si-pass') ? $('#si-pass').value : '';
+  const a = document.activeElement, id = a && a.id, val = id === 'si-email' || id === 'fp-email' ? a.value : null, pv = $('#si-pass') ? $('#si-pass').value : '';
+  if (S.fp && $('#fp-email')) S.fp.email = $('#fp-email').value.trim();
   const st = status();
   $('#app').innerHTML = `<main class="si">
     <aside class="si-brand" aria-hidden="true"><div class="si-brand-in">
@@ -96,9 +151,9 @@ function render() {
       </form>
       ${demo ? `<div class="si-demo"><p>Demo: any password works. Sign in as</p><div class="si-chips">${[['alex@demo.realbarbers', 'Owner', 'Alex'], ['airyl@demo.realbarbers', 'Receptionist', 'Airyl'], ['lyndon@demo.realbarbers', 'Barber', 'Lyndon']].map(([e, r, n]) => `<button type="button" data-act="demo" data-email="${e}"><b>${n}</b><span>${r}</span></button>`).join('')}</div></div>` : ''}`}
       <p class="si-foot">For REAL Barbers staff only. Every sign-in is recorded.</p>
-    </div></section></main>`;
+    </div></section></main>${forgotBox()}`;
   if (pv && $('#si-pass')) $('#si-pass').value = pv;
-  if (id) { const el = document.getElementById(id); if (el) { el.focus(); if (val !== null) el.setSelectionRange(val.length, val.length); } }
+  if (id) { const el = document.getElementById(id); if (el) { el.focus(); if (val !== null) try { el.setSelectionRange(val.length, val.length); } catch (_) {} } }
 }
 document.addEventListener('keyup', e => { const c = $('#si-caps'); if (c && e.getModifierState) c.hidden = !e.getModifierState('CapsLock'); });
 async function hasAccess(user) { try { return (await db.doc(`admins/${user.uid}`).get()).exists; } catch (_) { return false; } }
@@ -116,6 +171,7 @@ document.addEventListener('submit', async e => {
     catch (er) { S.busy = false; S.err = er.message || 'That code isn’t right.'; render(); const c = $('#tf-code'); if (c) c.focus(); }
     return;
   }
+  if (e.target.id === 'fp-form') { e.preventDefault(); S.fp.email = ($('#fp-email').value || '').trim(); fpSend(); return; }
   if (e.target.id !== 'si-form') return; e.preventDefault();
   const email = $('#si-email').value.trim(), pass = $('#si-pass').value;
   if (!email || !pass) { S.err = 'Enter your email and password.'; render(); return; }
@@ -125,12 +181,11 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]'); if (!el) return; const a = el.dataset.act;
   if (a === 'eye') { S.show = !S.show; render(); $('#si-pass').focus(); }
   if (a === 'demo') doLogin(el.dataset.email, 'demo');
-  if (a === 'forgot') {
-    const email = $('#si-email').value.trim();
-    if (!email) { S.err = 'Type your email first, then tap “Forgot password?”.'; S.msg = ''; render(); return; }
-    try { await resetPassword(email); S.err = ''; S.msg = demo ? 'Demo: no email is sent.' : `If ${email} has a sign-in, a reset link is on its way. Check the inbox and spam folder.`; } catch (_) { S.err = 'Couldn’t send the reset email. Try again.'; S.msg = ''; }
-    render();
-  }
+  if (a === 'forgot') fpOpen(($('#si-email') || {}).value ? $('#si-email').value.trim() : S.email);
+  if (a === 'fpClose') fpClose();
+  if (a === 'fpShade' && e.target === el) fpClose(); // tap outside the window
+  if (a === 'fpSend') fpSend();
+  if (a === 'fpAgain') { S.fp.step = 'ask'; S.fp.err = ''; S.fp.note = ''; render(); $('#fp-email')?.focus(); }
   if (a === 'tfSend') {
     S.busy = true; S.err = ''; S.msg = ''; render();
     try { const r = await call('twoFaSend', { via: el.dataset.via }); Object.assign(S.two, { to: r.to, via: el.dataset.via, demoCode: r.demoCode || '' }); S.msg = 'Code sent.'; }
@@ -141,7 +196,7 @@ document.addEventListener('click', async e => {
   if (a === 'resetDemo') { const fb = await import('./fb.js'); fb.resetDemo(); }
 });
 onAuth(async user => {
-  if (!user) { S.checking = false; S.busy = false; render(); return; }
+  if (!user) { S.checking = false; S.busy = false; render(); if (new URLSearchParams(location.search).has('forgot') && !S.fp) fpOpen(S.email); return; }
   if (await hasAccess(user)) {
     S.uid = user.uid; let dev = ''; try { dev = localStorage.getItem(devKey(user.uid)) || ''; } catch (_) {}
     let st = { ok: true }; try { st = await call('twoFaStatus', { device: dev }); } catch (_) {} // offline: the database rules still ask for the code

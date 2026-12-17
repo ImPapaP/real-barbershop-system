@@ -2516,3 +2516,31 @@ body:has(#mbar:not([hidden])) .app-card{bottom:calc(84px + env(safe-area-inset-b
 .step-back:hover{background:var(--surface-2);color:var(--ink)}
 .step-back:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .alt-pay{display:block;margin-top:6px;color:var(--muted);font-size:13px;line-height:1.45}
+/* sign-in: Forgot password window */
+.fp-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px));background:rgba(8,8,10,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fpFade .2s ease-out}
+.fp-card{position:relative;width:min(100%,420px);max-height:calc(100dvh - 32px);overflow:auto;display:grid;gap:12px;padding:28px 24px 22px;border-radius:20px;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.35);animation:fpIn .25s ease-out}
+.fp-card .si-h2{margin:0;font-size:22px}.fp-card .si-sub{margin:0}
+.fp-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:24px;line-height:1;cursor:pointer}
+.fp-x:hover{background:var(--surface-2);color:var(--ink)}
+.fp-ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--surface-2);color:var(--ink)}
+.fp-ic.ok{background:color-mix(in srgb,var(--good,#2e7d32) 14%,transparent);color:var(--good,#2e7d32)}
+.fp-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.fp-tips{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;color:var(--ink-2);line-height:1.45}
+.fp-actions{display:grid;gap:8px;margin-top:4px}.fp-actions .si-btn{width:100%;text-decoration:none}
+.si-btn.si-btn-ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line-2)}
+.si-btn:disabled{opacity:.55;cursor:not-allowed}
+.fp-links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.fp-links .si-link{margin-left:0}
+.fp-card :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@keyframes fpFade{from{opacity:0}to{opacity:1}}@keyframes fpIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fp-overlay,.fp-card{animation:none}}
+/* dashboard: Set a new password page */
+.si.rs{grid-template-columns:1fr}
+.si.rs .si-main{justify-items:center}
+.rs-logo{display:block}
+.fp-ic.bad{background:color-mix(in srgb,var(--warn,#c77700) 16%,transparent);color:var(--warn,#c77700)}
+.rs-rules{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13.5px;color:var(--muted)}
+.rs-rules li{display:flex;gap:8px;align-items:center}
+.rs-rules li>span:first-child{width:16px;text-align:center;font-weight:700}
+.rs-rules li.ok{color:var(--good,#2e7d32)}
+.rs-center{margin:0 auto;text-align:center}
+a.si-btn{text-decoration:none}

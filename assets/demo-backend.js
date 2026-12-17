@@ -418,7 +418,8 @@ const FUNCS = {
     const until = now + 12 * 3600e3; store.set('private/pin', { ...p, fails: 0 }); store.set('elevations/' + u.uid, { until, at: now });
     actLog(u, 'pin', `Owner PIN entered${d.why ? ': ' + String(d.why).slice(0, 80) : ''}`); changed(); return { until };
   },
-  googleReviews() { return { ok: false, reason: 'demo' }; }, // the demo has no Google key; real reviews appear once it's set up
+  googleReviews() { return { ok: false, reason: 'demo' }; },
+  sendPasswordReset(d) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(d.email || '').trim())) fail('invalid-argument', 'Check the email address.'); return { ok: true, demo: true }; }, // the demo has no Google key; real reviews appear once it's set up
   submitEvaluation(d) {
     const groups = ['owner', 'staff', 'client', 'it']; if (!groups.includes(d.group)) fail('invalid-argument', 'Pick who you are first.');
     if (d.consent !== true) fail('invalid-argument', 'Please tick the agreement box to send your answers.');
@@ -692,6 +693,8 @@ export function onAuth(fn) { authFns.add(fn); setTimeout(() => fn(user), 0); ret
 export async function login(email) { user = { ...demoUser(email), at: Date.now() }; try { localStorage.setItem(USER_KEY, user.email); localStorage.setItem(AT_KEY, String(user.at)); } catch (_) {} authFns.forEach(f => f(user)); }
 export async function logout() { user = null; try { localStorage.setItem(USER_KEY, 'out'); } catch (_) {} authFns.forEach(f => f(null)); }
 export async function resetPassword() {}
+export async function checkReset(code) { if (code === 'used') { const e = new Error('expired'); e.code = 'auth/invalid-action-code'; throw e; } return 'alex@demo.realbarbers'; }
+export async function doReset() {}
 export const synced = () => Promise.resolve(); // demo data lives in this browser, so there's nothing to send
 
 // ---------- photos (demo: kept as small data URLs in this browser) ----------
