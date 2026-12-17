@@ -269,6 +269,7 @@ export function receiptModal(s, fresh) {
     ${loyaltyLine(s)}
     <hr><div style="justify-content:center;flex-direction:column;align-items:center;text-align:center" class="muted">${esc(shop.tagline || 'Thank you!')}${shop.birPermit ? `<small>${esc(shop.birPermit)}</small>` : ''}</div>
     ${(info().shop || {}).taxType !== 'vat' && s.orNo ? '<div style="justify-content:center" class="muted small">Non-VAT registered</div>' : ''}
+    ${s.orNo ? '' : '<div style="justify-content:center;text-align:center" class="muted small">This is not an official receipt. Give the client a BIR receipt from the booklet.</div>'}
     ${(s.edits || []).length ? `<div style="justify-content:center" class="muted small">Corrected${s.edits[s.edits.length - 1].approvedBy ? ' · approved by ' + esc(s.edits[s.edits.length - 1].approvedBy) : ''}</div>` : ''}
   </div>${receiptSend(s, fresh)}${s.id ? `<form class="rc-email row" data-form="rcEmail" data-id="${esc(s.id)}"><label class="sr" for="rc-em">Email the receipt to</label><input id="rc-em" name="email" type="email" inputmode="email" value="${esc(s.email || '')}" placeholder="Email the receipt to…" required><button class="btn btn-sm" type="submit">Email receipt</button></form>` : ''}<div class="modal-f" style="margin-top:14px">${s.id && S.sales.some(x => x.id === s.id) ? `<button type="button" class="btn btn-ghost" data-act="editSale" data-id="${esc(s.id)}" style="margin-right:auto">Fix this sale</button>` : ''}<button type="button" class="btn btn-primary" data-act="closeModal">Done</button></div>`);
 }
