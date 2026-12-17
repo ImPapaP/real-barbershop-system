@@ -2587,3 +2587,15 @@ a.si-btn{text-decoration:none}
 @media (max-width:920px){.fabs{bottom:calc(84px + env(safe-area-inset-bottom,0px))}.fabs .msgr{bottom:auto}.fab-q{padding:12px}.fab-q span{display:none}}
 body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.faqpop{animation:none}}
+/* reviews: Google + the shop's own in one list, with star and source filters */
+.rv-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 18px}
+.rv-chip{border:1px solid var(--line-2);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;font-weight:700;padding:7px 13px;border-radius:999px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.rv-chip span{font-weight:600;color:var(--muted);font-size:12px}
+.rv-chip.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.rv-chip.on span{color:inherit;opacity:.75}
+.rv-chip:disabled{opacity:.4;cursor:default}
+.rv-sep{width:1px;height:22px;background:var(--line-2);margin:0 4px}
+.rv-card .g-author .rev-av{width:36px;height:36px;font-size:13px;flex:none}
+.rv-meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.rv-more{text-align:center;margin:18px 0 0}
+.rv-note{margin-top:14px}
