@@ -294,3 +294,7 @@ Barbers earn their **daily amount or their commission, whichever is higher**, fo
 - **Contributions → Where these amounts come from** explains the pay base and the legal sources (SSS Circular 2024-006 /
   RA 11199, PhilHealth under RA 11223, Pag-IBIG HDMF Circular 460).
 
+
+## Future improvements (not built yet)
+
+- **Client membership card: Standard, Loyalty, VIP** (idea from Dec 2026). A card on My visits with the client's name, member number, a QR the front desk scans to pull them up at checkout, and the stamp card. Clients move up on their own: Loyalty after 5 visits; VIP after 15 visits or ₱10,000 in the last 12 months, kept for 12 months then checked again. Visits count only after checkout. Suggested perks: Loyalty gets a birthday-month hot towel or beard trim and 5% off products; VIP gets 10% off services, booking up to 30 days ahead, no (or half) GCash deposit, and first pick of cancelled slots. Level-up email and text, and a Loyalty/VIP badge on Schedule and the client list. The owner sets the thresholds and perks in Shop setup. Optional later: Apple and Google Wallet passes (each needs a paid developer account).
