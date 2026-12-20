@@ -127,6 +127,7 @@ Download a template for **services**, **products** or **clients**, fill it in, a
 - **Excel.** **Export Excel** downloads the whole cutoff.
 - **Cash advances (vale).** **+ Cash advance**: who, how much, and how to take it back (all on the next payslip, or over 2, 3, 4 or 6 payslips) and from which cutoff. Each payslip takes its share automatically, and catches up if a cutoff was skipped. The table shows what's been taken back and what's left. You can delete an advance only before anything has been taken back.
 - "Owed now" in the pay table counts advances too: earned − payouts − advances + what payslips already took back.
+- **Loans (Payroll → Loans & vale → + Loan).** For bigger amounts paid back a little at a time. Set the loan amount, the date given, when to start taking it back, the **amount each day**, and the **days** it's taken (Sun–Sat buttons). When the owner taps **Pay** for that person, the Pay window shows the loan payment (amount each day × the ticked days since their last payout, so weekly pay adds up), takes it off what's handed over, and saves it on the loan. Change it or put 0 to skip; skipped days aren't added later. It never takes more than what's left. **Cash payment** records money handed back outside of pay. **History** shows every payment with the balance after it. Staff see their own loan, balance and history in **My pay**. A loan can be deleted only before anything is paid back. "Owed now" subtracts loan payments taken from pay.
 
 ## Reports (owner)
 

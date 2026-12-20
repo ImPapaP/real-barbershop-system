@@ -1,13 +1,14 @@
 // Dashboard · Pop-up forms (modals).
+import { loanDue, openLoans, payLoanFields } from './loans.js';
 import { clientPackages, prefsFields, prefsHint } from './clients2.js';
 import { PAY_METHODS, methodFields, syncHow, usualMethod } from './payout.js';
-import { bdayDays, DAYS, esc, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
+import { bdayDays, DAYS, esc, sum, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
 import { db, demo } from '../fb.js';
 import { clockPinForm } from './teamx.js';
 import { isBoss } from './access.js';
 import { APPT, EXP_CATS, METHODS, S, STATUS_CHOICES } from './state.js';
 import { mpane, mtabs } from './pages2.js';
-import { $, chip, svcNames, activeServices, bdayField, bdayPromoText, bdayWhen, cur, custById, custOf, custStats, field, fmtDate, icon, info, kpi, loyaltyN, loyaltyNow, mark, methodName, money, normPhone, num, opt, paidIn, payExample, payLabel, payRule, payType, pol, services, serviceStaff, shortDate, staffName, today, usualBarber, ymd } from './core.js';
+import { $, round2, chip, svcNames, activeServices, bdayField, bdayPromoText, bdayWhen, cur, custById, custOf, custStats, field, fmtDate, icon, info, kpi, loyaltyN, loyaltyNow, mark, methodName, money, normPhone, num, opt, paidIn, payExample, payLabel, payRule, payType, pol, services, serviceStaff, shortDate, staffName, today, usualBarber, ymd } from './core.js';
 import { owedFor } from './money.js';
 import { cpClose, payFormSync, siteUrl } from './setup.js';
 import { loginFields } from './staffapp.js';
@@ -226,10 +227,11 @@ export function clientDrawer(c) {
   </div>`, 'side');
 }
 export function payModal(b) {
-  const owed = owedFor(b.id);
-  openModal(`Pay ${b.name}`, `<form class="stack" data-form="payout" data-id="${esc(b.id)}">
+  const owed = owedFor(b.id), loanF = payLoanFields(b), loanT = round2(sum(openLoans(b.id), l => loanDue(l).amt)), pay = round2(Math.max(0, owed - loanT));
+  openModal(`Pay ${b.name}`, `<form class="stack" data-form="payout" data-id="${esc(b.id)}" data-owed="${owed}">
     <p class="muted">Owed now: <b style="color:var(--ink)">${money(owed, 1)}</b> (daily pay, commission and tips, minus earlier payouts)</p>
-    <div class="fgrid">${field('Amount (' + cur() + ')', `<input id="m-pamt" name="amount" inputmode="decimal" value="${owed > 0 ? owed : ''}" required>`, 'm-pamt')}</div>
+    ${loanF}
+    <div class="fgrid">${field(loanF ? 'Amount to hand over (' + cur() + ')' : 'Amount (' + cur() + ')', `<input id="m-pamt" name="amount" inputmode="decimal" value="${pay > 0 ? pay : ''}" ${loanF ? '' : 'required'}>`, 'm-pamt')}</div>
     ${field('Note', `<input id="m-pnote" name="note" placeholder="e.g. Weekly pay">`, 'm-pnote')}
     ${methodFields(b, 'po')}
     <p class="err" id="m-err" hidden></p>${mFoot('Record payout')}</form>`); syncHow();

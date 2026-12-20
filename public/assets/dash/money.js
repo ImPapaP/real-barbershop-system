@@ -1,4 +1,5 @@
 // Dashboard · Income & expenses and Staff pages.
+import { loanFromPay } from './loans.js';
 import { performancePanel, staffTextsPanel } from './staff2.js';
 import { teamPanel } from './pages2.js';
 import { methodLabel } from './payout.js';
@@ -233,8 +234,8 @@ export function planModal(b, r = periodRange(S.period)) {
     <div class="totals">${P.base ? `<div><span>${P.t === 'quota' ? 'Top-up to the daily minimum' : P.t === 'monthly' ? 'Salary' : 'Daily pay'}</span><b>${money(P.base)}</b></div>` : ''}<div><span>Commission on ${money(P.svc)} services</span><b>${money(P.comm)}</b></div>${P.dep ? `<div><span>Their half of kept down payments</span><b>${money(P.dep)}</b></div>` : ''}<div class="tot"><span>Pay this period</span><b>${money(P.pay)}</b></div></div>
     <div class="modal-f"><button type="button" class="btn" data-act="closeModal">Close</button><button type="button" class="btn btn-primary" data-act="editStaff" data-id="${esc(b.id)}">Change pay plan</button></div></div>`, 'side');
 }
-// owed = earned − payouts − cash advances given + advances already taken back on paid payslips
-export function owedFor(id) { const b = staffById(id); const earned = b ? payFor(b, [payStart(b), today()]).total : 0; const paid = sum(S.payouts.filter(p => p.barberId === id), p => p.amount); const adv = sum(S.advances.filter(a => a.staffId === id), a => a.amount), back = sum(S.payslips.filter(p => p.staffId === id), p => sum(p.adv || [], x => x.amount)); return round2(earned - paid - adv + back); }
+// owed = earned − payouts − cash advances given + advances already taken back on paid payslips − loan payments taken from pay
+export function owedFor(id) { const b = staffById(id); const earned = b ? payFor(b, [payStart(b), today()]).total : 0; const paid = sum(S.payouts.filter(p => p.barberId === id), p => p.amount); const adv = sum(S.advances.filter(a => a.staffId === id), a => a.amount), back = sum(S.payslips.filter(p => p.staffId === id), p => sum(p.adv || [], x => x.amount)); return round2(earned - paid - adv + back - loanFromPay(id)); }
 export function vTeam() {
   const r = periodRange(S.period), s = summary(r);
   const list = staffAll().filter(b => S.showArchived || b.active !== false).sort((a, b) => (a.chair || 99) - (b.chair || 99));

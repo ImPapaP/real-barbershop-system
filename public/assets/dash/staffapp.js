@@ -1,4 +1,5 @@
 // Dashboard · Time clock, My day / My pay, closing the day, owner PIN and sign-in settings.
+import { daysText, ledgerHTML, loanEnd, loanLeft } from './loans.js';
 import { myTargetPanel } from './staff2.js';
 import { appBtn, pushOn } from './push.js';
 import { drawerOutSum, methodLabel } from './payout.js';
@@ -92,6 +93,8 @@ export function vMyPay() {
     return `<section class="panel"><div class="panel-h"><h2>Payslips</h2>${advLeft > 0 ? `<span class="muted small">Cash advance still to pay back: <b>${money(advLeft)}</b></span>` : ''}</div><ul class="list pg">
       ${mine.some(x => x.cutoff === prev) ? '' : `<li><span class="grow"><b>${esc(cutoffLabel(prev))}</b><span class="sub" style="display:block">Not paid yet · preview</span></span><b>${money(payslip(b, prev).net)}</b><button class="btn btn-sm" data-act="viewSlip" data-id="${esc(b.id)}" data-c="${prev}">View</button></li>`}
       ${mine.map(x => `<li><span class="grow"><b>${esc(cutoffLabel(x.cutoff))}</b><span class="sub" style="display:block">Paid ${fmtDate(x.paidOn)}${x.method ? ' · ' + esc(methodLabel(x)) : ''}</span></span><b>${money(x.net)}</b><button class="btn btn-sm" data-act="viewSlip" data-id="${esc(b.id)}" data-c="${x.cutoff}">View</button></li>`).join('')}</ul></section>`; })()}
+  ${(S.loans || []).filter(l => l.staffId === b.id && loanLeft(l) > 0).map(l => `<section class="panel"><div class="panel-h"><h2>Your loan</h2><span class="muted small">Still to pay back: <b>${money(loanLeft(l))}</b> of ${money(l.amount)}</span></div>
+    <p class="muted small">${money(l.perDay || 0)} comes off your pay on ${esc(daysText(l.days))}${loanEnd(l) ? `, done about ${fmtDate(loanEnd(l))}` : ''}. Ask the owner if you need to change it.</p>${ledgerHTML(l)}</section>`).join('')}
   <section class="panel"><div class="panel-h"><h2>How you’re paid</h2></div><p>${esc(payRule(b))}.</p><p class="muted small">${esc(payExample(b))}${lateRateOf(b) ? ` Late (after ${fmtTime(shiftStartOf(b, pol(), today()))}): ${money(lateRateOf(b))} for each started 15 minutes.` : ''}</p></section>
   <section class="panel"><div class="panel-h"><h2>Your clients</h2><span class="muted small">${sales.length} · ${money(P.svc)} in services</span></div>
     ${sales.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Client</th><th>Services</th><th class="r">Commission</th><th class="r">Tip</th></tr></thead><tbody>${sales.map(x => `<tr><td class="nowrap">${shortDate(x.date)} <span class="muted small">${x.time ? fmtTime(x.time) : ''}</span></td><td>${esc(x.name || 'Walk-in')}</td><td class="muted small">${esc((x.lines || []).filter(l => l.kind === 'service').map(l => l.name).join(', '))}</td><td class="r">${money(x.commission || 0)}</td><td class="r">${x.tip ? money(x.tip) : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No clients in this period.</p>'}</section>
