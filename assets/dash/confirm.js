@@ -32,6 +32,7 @@ export const CONFIRM = {
   markRefunded: () => ['Mark the down payment refunded?', 'Only do this after the money has been sent back to the client.', 'Mark refunded', false],
   delLeave: el => ['Remove this leave?', 'Their days off go back to work days, and payroll is worked out again.', 'Remove leave', true],
   delTime: () => ['Delete this time record?', 'Their time in and out for that day, any late deduction and overtime are removed. This can’t be undone.', 'Delete', true],
+  delLoan: () => ['Delete this loan?', 'Only loans with nothing paid back yet can be deleted.', 'Delete', true],
   delAdvance: () => ['Delete this cash advance?', 'It won’t be taken back from their payslips any more.', 'Delete', true],
   unpaySlip: el => ['Undo this payment?', `${q(staffN(el.dataset.id))}’s payslip goes back to “not paid” and its payout is removed.`, 'Undo payment', true],
   unpay13: el => ['Undo the 13th month payment?', `${q(staffN(el.dataset.id))}’s 13th month goes back to “not paid”.`, 'Undo payment', true],

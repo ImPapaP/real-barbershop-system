@@ -58,6 +58,7 @@ export function bossWatches() {
   w('slipAdj', db.collection('slipAdjust'));
   w('bills', db.collection('bills'));
   w('advances', db.collection('advances'));
+  w('loans', db.collection('loans'));
   w('evaluations', db.collection('evaluations'));
   w('suppliers', db.collection('suppliers'));
   w('orders', db.collection('orders'));
@@ -77,6 +78,7 @@ export function startOwnWatches() {
   watchCol('timeclock', db.collection('timeclock').where('staffId', '==', id));
   watchCol('payslips', db.collection('payslips').where('staffId', '==', id));
   watchCol('advances', db.collection('advances').where('staffId', '==', id));
+  watchCol('loans', db.collection('loans').where('staffId', '==', id));
   // their own schedule changes (asked by them, or covering for someone) and expense requests
   const mineCh = { a: [], b: [] }, putCh = () => { S.shiftChanges = [...new Map([...mineCh.a, ...mineCh.b].map(x => [x.id, x])).values()]; S.loaded.shiftChanges = true; schedule(); };
   unsubs.push(db.collection('shiftChanges').where('staffId', '==', id).onSnapshot(s => { mineCh.a = s.docs.map(d => ({ id: d.id, ...d.data() })); putCh(); }, () => putCh()));

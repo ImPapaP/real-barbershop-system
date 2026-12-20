@@ -184,6 +184,7 @@ function seed() {
   // cash advances (vale)
   { const t = new Date(Date.now() + 8 * 3600e3), dd = t.getUTCDate(), ym = t.toISOString().slice(0, 7), cur = `${ym}-${dd <= 15 ? 1 : 2}`, prevC = dd <= 15 ? `${new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 0)).toISOString().slice(0, 7)}-2` : `${ym}-1`;
     m.set('advances/v1', { staffId: 'jay', amount: 1000, date: day(-12), parts: 2, start: prevC, note: 'School fees', at: Date.now() - 12 * 864e5, by: 'Alex' });
+    m.set('loans/l1', { staffId: 'lyndon', amount: 5000, date: day(-20), start: day(-19), perDay: 100, days: [1, 3, 5], note: 'Hospital bill (sample)', pays: [{ d: day(-15), amt: 300, kind: 'pay', at: Date.now() - 15 * 864e5, by: 'Alex' }, { d: day(-8), amt: 300, kind: 'pay', at: Date.now() - 8 * 864e5, by: 'Alex' }, { d: day(-3), amt: 1000, kind: 'cash', note: 'From his 13th month', at: Date.now() - 3 * 864e5, by: 'Alex' }], at: Date.now() - 20 * 864e5, by: 'Alex' });
     m.set('advances/v2', { staffId: 'renz', amount: 500, date: day(-2), parts: 1, start: cur, note: 'Cash from the drawer', at: Date.now() - 2 * 864e5, by: 'Alex' }); }
   // promo codes, a GCash screenshot waiting for the owner to check, a rated visit and a late client
   m.set('promos/REAL10', { code: 'REAL10', kind: 'percent', value: 10, active: true, expires: '', maxUses: 0, uses: 3, note: 'Sample: 10% off for followers' });

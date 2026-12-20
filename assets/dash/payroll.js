@@ -7,6 +7,7 @@ import { addDays, pol, payIndex, payStart, inR, $, activeStaff, av, chip, cur, d
 import { saveBlob } from './money.js';
 import { mFoot, openModal } from './modals.js';
 import { myRole } from './access.js';
+import { loansPanel } from './loans.js';
 import { cutoffOf, cutoffRange, cutoffShift, cutoffIdx, slipNet, govSlip, holidayExtra, otPay, dailyOfMonthly, rateTable, PAY_RATES } from './calc.js';
 import { holidayOf, shiftOf, toMin } from '../shared.js';
 export { cutoffOf, cutoffRange, cutoffShift, cutoffIdx };
@@ -119,7 +120,8 @@ export function vPayroll() {
   ${govPanel(c)}
   ${holidaysPanel(c)}
   ${thirteenthPanel(c)}
-  ${advancesPanel()}`;
+  ${advancesPanel()}
+  ${loansPanel()}`;
 }
 // Contributions to remit for the month of this cutoff: both payslips of the month (paid or not yet)
 export function govPanel(c) {

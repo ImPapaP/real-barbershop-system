@@ -2600,3 +2600,8 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .rv-more{text-align:center;margin:18px 0 0}
 .rv-note{margin-top:14px}
 .acct-via{margin:4px 0 2px}
+/* staff loans */
+.loan-days{border:0;padding:0;margin:0;display:grid;gap:8px}
+.loan-days legend{font-weight:700;font-size:14px;margin-bottom:6px;padding:0}
+.pay-loans{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,var(--surface))}
+.pay-loans .eyebrow{margin:0}

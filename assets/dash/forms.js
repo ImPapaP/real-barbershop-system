@@ -1,4 +1,5 @@
 // Dashboard · Form submissions (data-form).
+import { checkLoanFields, payLoanTotal, saveLoanPays } from './loans.js';
 import { readPrefs } from './clients2.js';
 import { PAY_METHODS, drawerAdd, methodLabel, readMethod } from './payout.js';
 import { guardLock } from './payroll.js';
@@ -146,9 +147,12 @@ Object.assign(FORM, {
     }
   },
   async payout(f) {
-    const fd = new FormData(f), amt = num(fd.get('amount')), bid = f.dataset.id;
-    if (amt <= 0) return modalErr(f, 'Enter an amount above zero.');
+    const fd = new FormData(f), amt = num(fd.get('amount')), bid = f.dataset.id, loanT = payLoanTotal(f), hasLoans = !!f.querySelector('input[data-loan]');
+    const bad = checkLoanFields(f); if (bad) return modalErr(f, bad);
+    if (!(amt > 0) && !(hasLoans && loanT > 0)) return modalErr(f, hasLoans ? 'Enter an amount to hand over, or a loan payment.' : 'Enter an amount above zero.');
     const how = readMethod(fd), id = newId();
+    if (!(amt > 0)) { await saveLoanPays(f, bid, how.paidOn, ''); closeModal(); toast('Loan payment saved'); return; } // only a loan payment, no money handed over
+    if (hasLoans) await saveLoanPays(f, bid, how.paidOn, id);
     if (await put('payouts', id, { barberId: bid, amount: round2(amt), date: how.paidOn, note: String(fd.get('note') || '').trim(), method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() })) { if (how.fromDrawer) await drawerAdd(how.paidOn, id, amt); logAct('money', `Paid ${staffName(bid)} ${money(amt, 1)} by ${methodLabel(how)}`); closeModal(); toast(`Paid ${staffName(bid)} ${money(amt, 1)} by ${how.method}`); }
   },
   async client(f) {
