@@ -1,5 +1,7 @@
 // Dashboard · Income & expenses and Staff pages.
 import { loanFromPay } from './loans.js';
+// contributions collected when paying come off what they're owed (the payout handed over less)
+const govAtPayouts = id => sum(S.payouts.filter(p => p.barberId === id && p.gov), p => p.gov.ee || 0);
 import { performancePanel, staffTextsPanel } from './staff2.js';
 import { teamPanel } from './pages2.js';
 import { methodLabel } from './payout.js';
@@ -235,7 +237,7 @@ export function planModal(b, r = periodRange(S.period)) {
     <div class="modal-f"><button type="button" class="btn" data-act="closeModal">Close</button><button type="button" class="btn btn-primary" data-act="editStaff" data-id="${esc(b.id)}">Change pay plan</button></div></div>`, 'side');
 }
 // owed = earned − payouts − cash advances given + advances already taken back on paid payslips − loan payments taken from pay
-export function owedFor(id) { const b = staffById(id); const earned = b ? payFor(b, [payStart(b), today()]).total : 0; const paid = sum(S.payouts.filter(p => p.barberId === id), p => p.amount); const adv = sum(S.advances.filter(a => a.staffId === id), a => a.amount), back = sum(S.payslips.filter(p => p.staffId === id), p => sum(p.adv || [], x => x.amount)); return round2(earned - paid - adv + back - loanFromPay(id)); }
+export function owedFor(id) { const b = staffById(id); const earned = b ? payFor(b, [payStart(b), today()]).total : 0; const paid = sum(S.payouts.filter(p => p.barberId === id), p => p.amount); const adv = sum(S.advances.filter(a => a.staffId === id), a => a.amount), back = sum(S.payslips.filter(p => p.staffId === id), p => sum(p.adv || [], x => x.amount)); return round2(earned - paid - adv + back - loanFromPay(id) - govAtPayouts(id)); }
 export function vTeam() {
   const r = periodRange(S.period), s = summary(r);
   const list = staffAll().filter(b => S.showArchived || b.active !== false).sort((a, b) => (a.chair || 99) - (b.chair || 99));
@@ -248,7 +250,7 @@ export function vTeam() {
   <section class="panel"><div class="panel-h"><h2>Pay and commissions</h2>${filterDD('pay', S.showArchived ? 1 : 0, `<label class="row small"><input type="checkbox" id="t-arch" data-bind="showArchived" data-live ${S.showArchived ? 'checked' : ''}> Show former staff</label>`)}</div>
     ${list.length ? `<div class="tbl-wrap"><table class="tbl pay-tbl"><thead><tr><th>Name</th><th class="r">Days</th><th class="r">Base pay</th><th class="r">Sales</th><th class="r">Commission</th><th class="r">Earned</th><th class="r">Owed now</th><th></th></tr></thead><tbody>
     ${list.map(b => { const P = payFor(b, r), owed = owedFor(b.id);
-      return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(b)}<div><b>${esc(b.name)}</b>${b.active === false ? ' <span class="muted small">(former)</span>' : ''}<div class="muted small nowrap">${esc(b.title || roleName(b))}${b.chair ? ' · Chair ' + esc(b.chair) : ''}</div><div class="pay-rule">${esc(payRule(b))}${b.productFee ? ' · product fee' : ''}</div></div></div></td>
+      return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(b)}<div><b>${esc(b.name)}</b>${b.active === false ? ' <span class="muted small">(former)</span>' : ''}${b.active !== false && (b.paySched === 'daily' || (b.paySched === 'weekly' && new Date().getDay() === Number(b.payDay ?? 6))) ? ' <span class="tag-mini tag-pay">Payday today</span>' : ''}<div class="muted small nowrap">${esc(b.title || roleName(b))}${b.chair ? ' · Chair ' + esc(b.chair) : ''}</div><div class="pay-rule">${esc(payRule(b))}${b.productFee ? ' · product fee' : ''}</div></div></div></td>
       <td class="r">${P.days}</td><td class="r">${money(P.base)}${P.t === 'quota' && P.topUps ? `<div class="muted small nowrap">top-up on ${P.topUps} day${P.topUps === 1 ? '' : 's'}</div>` : P.t === 'monthly' ? '<div class="muted small">salary</div>' : ''}${P.dep ? `<div class="muted small nowrap">+ ${money(P.dep)} deposits</div>` : ''}</td><td class="r">${money(P.svc)}<div class="muted small">${P.x.length} client${P.x.length === 1 ? '' : 's'}</div></td><td class="r">${money(P.comm, P.comm % 1 !== 0)}${P.tips ? `<div class="muted small">+ ${money(P.tips)} tips</div>` : ''}</td><td class="r"><b>${money(P.total, P.total % 1 !== 0)}</b>${P.fines ? `<div class="muted small nowrap">−${money(P.fines)} late (${P.lates})</div>` : ''}</td><td class="r"><b class="${owed > 0 ? '' : 'muted'}">${money(owed, owed % 1 !== 0)}</b></td>
       <td><div class="acts acts-col"><button class="btn btn-sm btn-primary" data-act="payStaff" data-id="${esc(b.id)}" ${owed <= 0 ? 'disabled' : ''}>Pay</button><button class="btn btn-sm btn-ghost" data-act="editStaff" data-id="${esc(b.id)}">Edit</button></div></td></tr>`; }).join('')}
     </tbody></table></div>` : '<p class="empty">No staff yet. Use “+ Staff member”, or load the starter team in Shop setup.</p>'}

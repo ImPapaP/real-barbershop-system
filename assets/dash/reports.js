@@ -261,12 +261,12 @@ Object.assign(ACT, {
   // Mark paid: asks how (cash or online), then saves the payslip, the payout and any cash taken from the drawer
   paySlip(el) {
     const b = staffById(el.dataset.id), c = S.cutoff; if (!b) return; const s = payslip(b, c); if (!s.draft) return;
-    openModal(`Pay ${b.name}`, `<form class="stack" data-form="paySlip" data-id="${esc(b.id)}" data-c="${esc(c)}"><p>${esc(cutoffLabel(c))} · net pay <b>${money(s.net, 1)}</b></p>${methodFields(b)}<p class="err" id="m-err" hidden></p>
+    openModal(`Pay ${b.name}`, `<form class="stack" data-form="paySlip" data-id="${esc(b.id)}" data-c="${esc(c)}"><p>${esc(cutoffLabel(c))} · net pay <b>${money(s.net, 1)}</b>${s.prepaid && s.prepaid.total ? ` · ${money(s.prepaid.total)} already paid during the period, so <b>${money(s.toPay, 1)}</b> left to hand over${s.toPay ? '' : ' (this just saves the payslip)'}` : ''}</p>${methodFields(b)}<p class="err" id="m-err" hidden></p>
       <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="closeModal">Cancel</button><button class="btn btn-primary" type="submit">Mark paid</button></div></form>`);
     syncHow();
   },
   payAll() {
-    const c = S.cutoff, list = staffAll().filter(x => x.active !== false).map(b => ({ b, s: payslip(b, c) })).filter(x => x.s.draft).map(x => ({ b: x.b, net: x.s.net }));
+    const c = S.cutoff, list = staffAll().filter(x => x.active !== false).map(b => ({ b, s: payslip(b, c) })).filter(x => x.s.draft).map(x => ({ b: x.b, net: x.s.toPay ?? x.s.net }));
     if (!list.length) { toast('Everyone is already paid'); return; }
     openModal(`Mark all paid · ${cutoffLabel(c)}`, `<form class="stack" data-form="payAll" data-c="${esc(c)}"><p class="muted small">Each person starts with their usual way of being paid (Staff → Edit). Change any row before saving. Total <b>${money(sum(list, x => x.net), 1)}</b>.</p>${methodRows(list)}<p class="err" id="m-err" hidden></p>
       <div class="modal-f"><button type="button" class="btn btn-ghost" data-act="closeModal">Cancel</button><button class="btn btn-primary" type="submit">Mark ${list.length} paid</button></div></form>`, true);
@@ -331,8 +331,9 @@ async function savePaid(b, c, how) {
   const s = payslip(b, c); if (!s.draft) return false;
   const rec = { ...s, draft: false, paidOn: how.paidOn, paidAt: Date.now(), paidBy: meName(), method: how.method, ref: how.ref, fromDrawer: how.fromDrawer }; delete rec.id;
   if (!await put('payslips', `${c}_${b.id}`, rec)) return false;
-  await put('payouts', `ps_${c}_${b.id}`, { barberId: b.id, amount: rec.net, date: how.paidOn, note: `Payslip ${cutoffLabel(c)}`, payslip: `${c}_${b.id}`, method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() });
-  if (how.fromDrawer) await drawerAdd(how.paidOn, `ps_${c}_${b.id}`, rec.net);
+  const amt = round2(rec.toPay ?? rec.net); // daily or weekly payouts in the cutoff were already handed over
+  if (amt > 0) { await put('payouts', `ps_${c}_${b.id}`, { barberId: b.id, amount: amt, date: how.paidOn, note: `Payslip ${cutoffLabel(c)}`, payslip: `${c}_${b.id}`, method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() });
+    if (how.fromDrawer) await drawerAdd(how.paidOn, `ps_${c}_${b.id}`, amt); }
   if (pol().emailSlips && slipTo(b)) emailSlip(b, c, true);
   return rec;
 }

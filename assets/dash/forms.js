@@ -1,5 +1,5 @@
 // Dashboard · Form submissions (data-form).
-import { checkLoanFields, payLoanTotal, saveLoanPays } from './loans.js';
+import { checkLoanFields, payGov, payLoanTotal, saveLoanPays } from './loans.js';
 import { readPrefs } from './clients2.js';
 import { PAY_METHODS, drawerAdd, methodLabel, readMethod } from './payout.js';
 import { guardLock } from './payroll.js';
@@ -136,7 +136,7 @@ Object.assign(FORM, {
     const groups = svcRole ? fd.getAll('groups') : []; if (svcRole && !groups.length) return modalErr(f, 'Pick which services they take bookings for.');
     const shifts = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) if (fd.has('in-' + d)) { const a = String(fd.get('start-' + d) || ''), b = String(fd.get('end-' + d) || ''); if (!a || !b || toMin(b) <= toMin(a)) return modalErr(f, `${DAYS_LONG[d]}: the shift must end after it starts.`); shifts[d] = [a, b]; }
     const productFee = svcRole && fd.has('pf') ? { threshold: Math.max(0, num(fd.get('pfThreshold'))), low: Math.max(0, num(fd.get('pfLow'))), high: Math.max(0, num(fd.get('pfHigh'))) } : null;
-    const data = { name, title: String(fd.get('title') || '').trim(), phone: String(fd.get('phone') || '').trim(), specialty: String(fd.get('specialty') || '').trim(), bio: String(fd.get('bio') || '').trim().slice(0, 300), role, rate, productFee, noDeposit: svcRole && fd.has('noDeposit'), dailyPay: Math.max(0, Number(fd.get('dailyPay')) || 0), payType: ['quota', 'monthly'].includes(fd.get('payType')) ? fd.get('payType') : 'daily', monthlyPay: Math.max(0, Number(fd.get('monthlyPay')) || 0), groups, tiers: svcRole ? fd.getAll('tiers') : [], chair: fd.get('chair') ? +fd.get('chair') : '', shifts, gov: fd.has('gov'), govBasis: Math.max(0, Number(fd.get('govBasis')) || 0), slipEmail: String(fd.get('slipEmail') || '').trim(), no13: fd.has('no13'), target: num(fd.get('target')) > 0 ? round2(num(fd.get('target'))) : 0, textMe: fd.has('textMe'), payBy: PAY_METHODS.includes(String(fd.get('payBy'))) ? String(fd.get('payBy')) : 'Cash', days: Object.keys(shifts).map(Number).sort(), lateFine: String(fd.get('lateFine') ?? '').trim() === '' ? null : Math.max(0, num(fd.get('lateFine'))), shiftStart: '' };
+    const data = { name, title: String(fd.get('title') || '').trim(), phone: String(fd.get('phone') || '').trim(), specialty: String(fd.get('specialty') || '').trim(), bio: String(fd.get('bio') || '').trim().slice(0, 300), role, rate, productFee, noDeposit: svcRole && fd.has('noDeposit'), dailyPay: Math.max(0, Number(fd.get('dailyPay')) || 0), payType: ['quota', 'monthly'].includes(fd.get('payType')) ? fd.get('payType') : 'daily', monthlyPay: Math.max(0, Number(fd.get('monthlyPay')) || 0), groups, tiers: svcRole ? fd.getAll('tiers') : [], chair: fd.get('chair') ? +fd.get('chair') : '', shifts, gov: fd.has('gov'), govCollect: fd.get('govCollect') === 'payout' ? 'payout' : 'slip', govDays: fd.getAll('govDays').map(Number).filter(n => n >= 0 && n <= 6), paySched: ['daily', 'weekly'].includes(fd.get('paySched')) ? String(fd.get('paySched')) : 'cutoff', payDay: Math.min(6, Math.max(0, parseInt(fd.get('payDay') ?? 6, 10) || 0)), govBasis: Math.max(0, Number(fd.get('govBasis')) || 0), slipEmail: String(fd.get('slipEmail') || '').trim(), no13: fd.has('no13'), target: num(fd.get('target')) > 0 ? round2(num(fd.get('target'))) : 0, textMe: fd.has('textMe'), payBy: PAY_METHODS.includes(String(fd.get('payBy'))) ? String(fd.get('payBy')) : 'Cash', days: Object.keys(shifts).map(Number).sort(), lateFine: String(fd.get('lateFine') ?? '').trim() === '' ? null : Math.max(0, num(fd.get('lateFine'))), shiftStart: '' };
     const id = f.dataset.id, old = id ? staffById(id) : null;
     const ok = id ? await patch('staff', id, { ...data, active: fd.has('active') }) : await put('staff', newId(), { ...data, active: true, since: today() });
     if (ok && id && fd.has('idSss')) { const g = k => String(fd.get(k) || '').trim().slice(0, 20); const t = String(fd.get('payAcctType') || ''); await put('staffPrivate', id, { sss: g('idSss'), philhealth: g('idPh'), pagibig: g('idHdmf'), tin: g('idTin'), payout: ['GCash', 'Maya', 'Bank'].includes(t) ? { type: t, bank: String(fd.get('payAcctBank') || '').trim().slice(0, 40), name: String(fd.get('payAcctName') || '').trim().slice(0, 60), number: String(fd.get('payAcctNo') || '').replace(/[^\d]/g, '').slice(0, 24) } : null, at: Date.now() }); }
@@ -147,13 +147,14 @@ Object.assign(FORM, {
     }
   },
   async payout(f) {
-    const fd = new FormData(f), amt = num(fd.get('amount')), bid = f.dataset.id, loanT = payLoanTotal(f), hasLoans = !!f.querySelector('input[data-loan]');
+    const fd = new FormData(f), amt = round2(num(fd.get('amount'))), bid = f.dataset.id, dedT = payLoanTotal(f), hasDed = !!f.querySelector('input[data-ded]'), gov = payGov(f);
     const bad = checkLoanFields(f); if (bad) return modalErr(f, bad);
-    if (!(amt > 0) && !(hasLoans && loanT > 0)) return modalErr(f, hasLoans ? 'Enter an amount to hand over, or a loan payment.' : 'Enter an amount above zero.');
-    const how = readMethod(fd), id = newId();
-    if (!(amt > 0)) { await saveLoanPays(f, bid, how.paidOn, ''); closeModal(); toast('Loan payment saved'); return; } // only a loan payment, no money handed over
-    if (hasLoans) await saveLoanPays(f, bid, how.paidOn, id);
-    if (await put('payouts', id, { barberId: bid, amount: round2(amt), date: how.paidOn, note: String(fd.get('note') || '').trim(), method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() })) { if (how.fromDrawer) await drawerAdd(how.paidOn, id, amt); logAct('money', `Paid ${staffName(bid)} ${money(amt, 1)} by ${methodLabel(how)}`); closeModal(); toast(`Paid ${staffName(bid)} ${money(amt, 1)} by ${how.method}`); }
+    if (!(amt > 0) && !(hasDed && dedT !== 0)) return modalErr(f, hasDed ? 'Enter an amount to hand over, or something to take off.' : 'Enter an amount above zero.');
+    if (amt < 0) return modalErr(f, 'The amount can’t be below zero.');
+    const how = readMethod(fd), id = newId(), govRec = gov && gov.ee ? { gov: { ym: gov.ym, ee: gov.ee } } : {};
+    if (hasDed) await saveLoanPays(f, bid, how.paidOn, amt > 0 || govRec.gov ? id : '');
+    if (!(amt > 0) && !govRec.gov) { closeModal(); toast('Saved'); return; } // only a debt payment, no money handed over
+    if (await put('payouts', id, { ...govRec, barberId: bid, amount: round2(amt), date: how.paidOn, note: String(fd.get('note') || '').trim(), method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() })) { if (how.fromDrawer) await drawerAdd(how.paidOn, id, amt); logAct('money', `Paid ${staffName(bid)} ${money(amt, 1)} by ${methodLabel(how)}`); closeModal(); toast(`Paid ${staffName(bid)} ${money(amt, 1)} by ${how.method}`); }
   },
   async client(f) {
     const fd = new FormData(f), name = String(fd.get('name') || '').trim();

@@ -49,7 +49,7 @@ export const PAGE_TABS = {
     ['gov', 'Contributions', ['Contributions to remit']],
     ['holidays', 'Holidays & rates', ['Holidays for pay']],
     ['13th', '13th month', ['13th month']],
-    ['vale', 'Loans & vale', ['Loans', 'Cash advances']],
+    ['vale', 'Loans & debts', ['Loans and other debts', 'Cash advances']],
   ],
   reports: [
     ['forecast', 'Forecast', ['Next 7 days forecast', 'How accurate the predictions are'], { kpis: true }],
