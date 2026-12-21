@@ -7,7 +7,8 @@ import { addDays, pol, payIndex, payStart, inR, $, activeStaff, av, chip, cur, d
 import { saveBlob } from './money.js';
 import { mFoot, openModal } from './modals.js';
 import { myRole } from './access.js';
-import { loansPanel } from './loans.js';
+import { govAtPay, loansPanel } from './loans.js';
+import { pctField } from './controls.js';
 import { cutoffOf, cutoffRange, cutoffShift, cutoffIdx, slipNet, govSlip, holidayExtra, otPay, dailyOfMonthly, rateTable, PAY_RATES } from './calc.js';
 import { holidayOf, shiftOf, toMin } from '../shared.js';
 export { cutoffOf, cutoffRange, cutoffShift, cutoffIdx };
@@ -42,6 +43,13 @@ export function govOf(b, c, P) {
   return govSlip({ timing, half, monthPay: basis || round2(firstPay + thisPay), before: s1 && s1.gov });
 }
 export const govEE = s => (s.gov && s.gov.ee) || 0;
+// what was already paid during the cutoff (daily or weekly payouts): money handed over, contributions and debts taken then
+export function prepaidIn(id, r) {
+  const po = (S.payouts || []).filter(p => p.barberId === id && !p.payslip && !p.bonus13 && p.date >= r[0] && p.date <= r[1]);
+  const cash = round2(sum(po, p => p.amount || 0)), gov = round2(sum(po, p => (p.gov && p.gov.ee) || 0));
+  const debts = round2(sum((S.loans || []).filter(l => l.staffId === id), l => sum((l.pays || []).filter(p => p.kind === 'pay' && p.d >= r[0] && p.d <= r[1]), p => p.amt || 0)));
+  return { cash, gov, debts, total: round2(cash + gov + debts) };
+}
 // The owner's changes to a payslip before it's paid (slipAdjust/{cutoff}_{staffId}): holiday lines, overtime, SSS,
 // PhilHealth, Pag-IBIG, tax, and extra pay or deductions (bonus, allowance, uniform...). 13th month: slipAdjust/13_{year}_{staffId}.
 export const adjOf = (c, id) => (S.slipAdj || []).find(a => a.id === `${c}_${id}`) || {};
@@ -86,11 +94,13 @@ export function payslip(b, c) {
   const extras = (A.extras || []).filter(x => x.amount > 0), extraEarn = round2(sum(extras.filter(x => x.kind === 'earn'), x => x.amount)), less = round2(sum(extras.filter(x => x.kind === 'deduct'), x => x.amount));
   let gov = govOf(b, c, { ...P, comm: (P.comm || 0) + sum(extras.filter(x => x.kind === 'earn' && x.taxable), x => x.amount) });
   if (A.gov && gov) { gov = { ...gov, ...Object.fromEntries(['sss', 'ph', 'hdmf'].filter(k => A.gov[k] != null).map(k => [k, A.gov[k]])), edited: true }; gov.ee = round2(gov.sss + gov.ph + gov.hdmf); }
-  const { gross, net } = slipNet({ base: P.base, comm: P.comm, dep: P.dep, tips: P.tips, hol: P.hol, ot: P.ot, fines: P.fines || 0, adv, gov: gov ? gov.ee : 0, tax: 0, extra: extraEarn, less });
+  if (gov && govAtPay(b)) gov = { ...gov, atPay: true }; // collected when paying (Staff → Edit), so not taken again here
+  const { gross, net } = slipNet({ base: P.base, comm: P.comm, dep: P.dep, tips: P.tips, hol: P.hol, ot: P.ot, fines: P.fines || 0, adv, gov: gov && !gov.atPay ? gov.ee : 0, tax: 0, extra: extraEarn, less });
+  const pre = prepaidIn(b.id, r);
   return { id: `${c}_${b.id}`, cutoff: c, staffId: b.id, name: b.name, title: b.title || roleName(b), payType: P.t, rule: payRule(b), from: r[0], to: r[1],
     days: P.days, daily: P.daily, base: P.base, topUps: P.topUps || 0, svc: round2(P.svc), rate: Number(b.rate) || 0, comm: P.comm, dep: P.dep, tips: round2(P.tips), clients: P.x.length,
     paidLeave: lv.paid, unpaidLeave: lv.unpaid, lates: P.lates || 0, fines: P.fines || 0, adv: adv.map(x => ({ id: x.id, amount: x.amount, note: x.a.note || '', left: round2(x.left - x.amount) })),
-    holidayPay: P.hol, holidays: hols, otPay: P.ot, otHours: OT.hours, extras, adjusted: !!(A.at), adjNote: A.note || '', otEdited: !!OT.edited, ...(gov ? { gov } : {}), gross, net, draft: true };
+    holidayPay: P.hol, holidays: hols, otPay: P.ot, otHours: OT.hours, extras, adjusted: !!(A.at), adjNote: A.note || '', otEdited: !!OT.edited, ...(gov ? { gov } : {}), gross, net, prepaid: pre, toPay: round2(Math.max(0, net - pre.total)), draft: true };
 }
 export function vPayroll() {
   const c = S.cutoff || (S.cutoff = cutoffShift(cutoffOf(today()), -1)); // default: the last cutoff that has ended
@@ -112,7 +122,7 @@ export function vPayroll() {
       return `<tr><td><div class="row" style="flex-wrap:nowrap">${av(b)}<div><b>${esc(b.name)}</b><div class="muted small">${esc(s.title || '')}</div></div></div></td><td class="r">${s.days}</td>
       <td class="r">${money(s.base)}${s.payType === 'quota' && s.topUps ? `<div class="muted small">top-up ${s.topUps} day${s.topUps > 1 ? 's' : ''}</div>` : ''}</td><td class="r">${money(s.comm)}${s.dep ? `<div class="muted small">+ ${money(s.dep)} kept DP</div>` : ''}</td><td class="r">${s.tips ? money(s.tips) : '—'}</td>${xN ? `<td class="r">${s.holidayPay || s.otPay ? money(round2((s.holidayPay || 0) + (s.otPay || 0))) : '—'}</td>` : ''}
       <td class="r small">${s.paidLeave ? `${s.paidLeave} paid` : ''}${s.paidLeave && s.unpaidLeave ? '<br>' : ''}${s.unpaidLeave ? `${s.unpaidLeave} unpaid` : ''}${!s.paidLeave && !s.unpaidLeave ? '—' : ''}</td>
-      <td class="r">${s.fines ? `−${money(s.fines)}` : '—'}</td><td class="r">${advT ? `−${money(advT)}` : '—'}</td>${govN ? `<td class="r">${s.gov ? `−${money(s.gov.ee)}` : '—'}</td>` : ''}<td class="r"><b>${money(s.net)}</b></td>
+      <td class="r">${s.fines ? `−${money(s.fines)}` : '—'}</td><td class="r">${advT ? `−${money(advT)}` : '—'}</td>${govN ? `<td class="r">${s.gov ? (s.gov.atPay ? '<span class="muted small">at payouts</span>' : `−${money(s.gov.ee)}`) : '—'}</td>` : ''}<td class="r"><b>${money(s.net)}</b>${s.prepaid && s.prepaid.total ? `<div class="muted small nowrap">${money(s.toPay ?? 0)} left to pay</div>` : ''}</td>
       <td>${s.draft ? chip({ kind: ended ? 'warn' : 'mute', icon: ended ? '!' : '…', label: ended ? 'Not paid' : 'Running' }) : chip({ kind: 'good', icon: '✓', label: `Paid ${shortDate(s.paidOn)}` })}${!s.draft && s.method ? `<div class="muted small">${esc(methodLabel(s))}</div>` : ''}</td>
       <td><div class="acts"><button class="btn btn-sm btn-ghost" data-act="viewSlip" data-id="${esc(b.id)}">Payslip</button>${s.draft ? (ended ? `<button class="btn btn-sm btn-primary" data-act="paySlip" data-id="${esc(b.id)}">Mark paid</button>` : '') : locked ? '' : `<button class="btn btn-sm btn-ghost" data-act="unpaySlip" data-id="${esc(b.id)}">Undo</button>`}</div></td></tr>`; }).join('')}
     </tbody></table></div>
@@ -155,7 +165,7 @@ export function holidaysPanel(c) {
       <div class="row ph-event"><label class="small" for="ph-w">Worked pays</label><input id="ph-w" name="workedPct" type="number" min="100" max="400" class="num-in" placeholder="150"><span class="small">% of a day</span><label class="small" for="ph-o">Off pays</label><input id="ph-o" name="offPct" type="number" min="0" max="200" class="num-in" placeholder="0"><span class="small">%</span><span class="muted small">(for shop events only)</span></div>
       <button class="btn btn-sm" type="submit" style="justify-self:start">Save day</button></form>
     <details class="field"><summary><b>Pay rates</b> <span class="muted small">regular holiday ${R0.regWorked}% / ${R0.regOff}% · special ${R0.spWorked}% · overtime +${R0.ot - 100}%</span></summary>
-      <form class="stack" data-form="payRates"><div class="fgrid three">${[['regWorked', 'Regular holiday, worked (%)'], ['regOff', 'Regular holiday, off (%)'], ['spWorked', 'Special day, worked (%)'], ['spOff', 'Special day, off (%)'], ['ot', 'Overtime hour, normal day (%)'], ['holOt', 'Overtime on a holiday: holiday rate × (%)']].map(([k, l]) => field(l, `<input id="pr-${k}" name="${k}" type="number" min="0" max="500" value="${esc(R0[k])}">`, 'pr-' + k)).join('')}</div>
+      <form class="stack" data-form="payRates"><div class="fgrid three">${[['regWorked', 'Regular holiday, worked (%)'], ['regOff', 'Regular holiday, off (%)'], ['spWorked', 'Special day, worked (%)'], ['spOff', 'Special day, off (%)'], ['ot', 'Overtime hour, normal day (%)'], ['holOt', 'Overtime on a holiday: holiday rate × (%)']].map(([k, l]) => pctField(l.replace(' (%)', '').replace(' (%)', ''), 'pr-' + k, k, R0[k], { max: 300, step: 5 })).join('')}</div>
       <p class="hint">These are the DOLE rates. Raise them if the shop pays more (for example 250% on Christmas). The law sets the minimum, so don't go below them.</p><div class="row"><button class="btn btn-sm btn-primary" type="submit">Save rates</button><button class="btn btn-sm btn-ghost" type="button" data-act="ratesReset">Back to the DOLE rates</button></div></form></details>
     <p class="muted small" style="margin-top:8px">The Philippine holidays for late 2026 and 2027 are built in. Add proclaimed ones (like Eid’l Fitr and Eid’l Adha) or local holidays here. Overtime on a holiday is paid at the holiday rate +30%.</p></section>`;
 }
@@ -232,10 +242,12 @@ export function slipHTML(s) {
     <div class="ps-meta"><div><span>Employee</span><b>${esc(s.name)}</b><small>${esc(s.title || '')}</small></div><div><span>Pay period</span><b>${esc(cutoffLabel(s.cutoff))}</b><small>${s.draft ? 'Not paid yet' : `Paid ${fmtDate(s.paidOn)}${s.method ? ' · ' + esc(methodLabel(s)) : ''}`}</small></div></div>
     <p class="ps-rule">${esc(s.rule || '')}</p>
     <div class="ps-sec"><h4>Earnings</h4>${row(baseLabel, money(s.base))}${row(`Commission (${s.rate}% of ${money(s.svc)} services · ${s.clients} client${s.clients === 1 ? '' : 's'})`, money(s.comm))}${s.dep ? row('Share of kept down payments', money(s.dep)) : ''}${(s.holidays || []).map(h => row(`${esc(h.label)} (${h.type === 'regular' ? 'regular holiday' : h.type === 'event' ? 'shop event' : 'special day'}, ${h.worked ? 'worked' : 'paid off'})${h.edited ? ' · set by owner' : ''}`, money(h.amount))).join('')}${s.otPay ? row(`Overtime (${s.otHours} h)${s.otEdited ? ' · set by owner' : ''}`, money(s.otPay)) : ''}${(s.extras || []).filter(x => x.kind === 'earn').map(x => row(esc(x.label), money(x.amount))).join('')}${row('Tips', money(s.tips))}${row('Gross pay', money(s.gross), 'tot')}</div>
-    <div class="ps-sec"><h4>Deductions</h4>${row(`Late (${s.lates || 0} time${s.lates === 1 ? '' : 's'})`, s.fines ? '−' + money(s.fines) : money(0))}${(s.adv || []).length ? s.adv.map(x => row(`Cash advance${x.note ? ' · ' + esc(x.note) : ''}${x.left > 0 ? ` (${money(x.left)} left)` : ' (paid off)'}`, '−' + money(x.amount))).join('') : row('Cash advance', money(0))}${s.gov ? row('SSS', '−' + money(s.gov.sss)) + row('PhilHealth', '−' + money(s.gov.ph)) + row('Pag-IBIG', '−' + money(s.gov.hdmf)) : ''}${s.wtax ? row(`Withholding tax${s.taxEdited ? ' · set by owner' : ''}`, '−' + money(s.wtax)) : ''}${(s.extras || []).filter(x => x.kind === 'deduct').map(x => row(esc(x.label), '−' + money(x.amount))).join('')}${row('Total deductions', '−' + money(round2((s.fines || 0) + advT + govEE(s) + (s.wtax || 0) + sum((s.extras || []).filter(x => x.kind === 'deduct'), x => x.amount))), 'tot')}${s.adjNote ? `<p class="ps-rule">Note: ${esc(s.adjNote)}</p>` : ''}</div>
+    <div class="ps-sec"><h4>Deductions</h4>${row(`Late (${s.lates || 0} time${s.lates === 1 ? '' : 's'})`, s.fines ? '−' + money(s.fines) : money(0))}${(s.adv || []).length ? s.adv.map(x => row(`Cash advance${x.note ? ' · ' + esc(x.note) : ''}${x.left > 0 ? ` (${money(x.left)} left)` : ' (paid off)'}`, '−' + money(x.amount))).join('') : row('Cash advance', money(0))}${s.gov && s.gov.atPay ? row('SSS, PhilHealth, Pag-IBIG for the month (collected when paid)', money(s.gov.ee)) : ''}${s.gov && !s.gov.atPay ? row('SSS', '−' + money(s.gov.sss)) + row('PhilHealth', '−' + money(s.gov.ph)) + row('Pag-IBIG', '−' + money(s.gov.hdmf)) : ''}${s.wtax ? row(`Withholding tax${s.taxEdited ? ' · set by owner' : ''}`, '−' + money(s.wtax)) : ''}${(s.extras || []).filter(x => x.kind === 'deduct').map(x => row(esc(x.label), '−' + money(x.amount))).join('')}${row('Total deductions', '−' + money(round2((s.fines || 0) + advT + govEE(s) + (s.wtax || 0) + sum((s.extras || []).filter(x => x.kind === 'deduct'), x => x.amount))), 'tot')}${s.adjNote ? `<p class="ps-rule">Note: ${esc(s.adjNote)}</p>` : ''}</div>
     ${s.gov && s.gov.er ? `<p class="ps-rule">The shop also pays its share: SSS ${money(s.gov.erSss)} (with EC), PhilHealth ${money(s.gov.erPh)}, Pag-IBIG ${money(s.gov.erHdmf)}.</p>` : ''}
     <div class="ps-sec ps-att"><h4>Attendance</h4>${row('Days in', s.days)}${row('Paid leave', `${s.paidLeave || 0} day${s.paidLeave === 1 ? '' : 's'}`)}${row('Unpaid leave', `${s.unpaidLeave || 0} day${s.unpaidLeave === 1 ? '' : 's'}`)}</div>
     <div class="ps-net"><span>NET PAY</span><b>${money(s.net)}</b></div>
+    ${s.prepaid && s.prepaid.total ? `<div class="ps-sec"><h4>Already paid during this period</h4>${s.prepaid.cash ? row('Handed over (daily or weekly pay)', '−' + money(s.prepaid.cash)) : ''}${s.prepaid.gov ? row('SSS, PhilHealth, Pag-IBIG taken then', '−' + money(s.prepaid.gov)) : ''}${s.prepaid.debts ? row('Loans and debts taken then', '−' + money(s.prepaid.debts)) : ''}</div>
+    <div class="ps-net"><span>LEFT TO PAY</span><b>${money(s.toPay ?? s.net)}</b></div>` : ''}
     <p class="ps-foot">${s.draft ? 'Preview: this payslip can still change until it’s marked paid.' : `Ref ${esc(s.id)} · issued by ${esc(s.paidBy || '')}`}</p></div>`;
 }
 export function slipModal(b, c) {

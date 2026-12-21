@@ -354,7 +354,7 @@ async def contributions_and_payroll_lock(c):
     check(lyn['method'] == 'GCash' and lyn['ref'] == '7012345678' and not lyn['fromDrawer'], f'paid by GCash with the reference: {lyn.get("method")}')
     cashers = [x for x in slips if x['method'] == 'Cash' and x.get('fromDrawer')]
     close = [x for x in await store_get(pg, 'closings/') if x.get('drawerOut')]
-    check(cashers and close and abs(sum(x['amount'] for x in close[0]['drawerOut']) - sum(x['net'] for x in cashers)) < 0.02, 'cash from the drawer is noted for Close the day')
+    check(cashers and close and abs(sum(x['amount'] for x in close[0]['drawerOut']) - sum(x.get('toPay', x['net']) for x in cashers)) < 0.02, 'cash from the drawer is noted for Close the day')
     await pg.goto(D + '#overview'); await pg.wait_for_timeout(900); await pg.click('[data-act=closeDay]'); await pg.wait_for_timeout(500)
     check(await pg.locator('#modal :text("Staff pay from the drawer")').count() == 1, 'Close the day subtracts staff pay taken from the drawer')
     await pg.keyboard.press('Escape'); await pg.goto(D + '#payroll/slips'); await pg.wait_for_timeout(1300)

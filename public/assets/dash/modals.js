@@ -1,5 +1,6 @@
 // Dashboard · Pop-up forms (modals).
-import { loanDue, openLoans, payLoanFields } from './loans.js';
+import { payDeductions, payLoanFields } from './loans.js';
+import { dayPick, pctField } from './controls.js';
 import { clientPackages, prefsFields, prefsHint } from './clients2.js';
 import { PAY_METHODS, methodFields, syncHow, usualMethod } from './payout.js';
 import { bdayDays, DAYS, esc, sum, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
@@ -114,7 +115,7 @@ export function staffModal(b) {
       ${field('Short bio for their profile (optional)', `<textarea id="m-sbio" name="bio" rows="2" maxlength="300" placeholder="e.g. 8 years behind the chair. Known for clean skin fades and textured crops.">${esc(c.bio || '')}</textarea>`, 'm-sbio')}</div>
     <fieldset class="field pay-plan"><legend>How they’re paid</legend>
       <div class="seg-pick" role="radiogroup">${[['daily', 'Daily pay + commission', 'A set amount every day worked, plus their % of services'], ['quota', 'Daily minimum or commission', 'Whichever is higher; the shop tops up slow days'], ['monthly', 'Monthly salary', 'A fixed amount each month']].map(([k, l, d]) => `<label class="pp-opt"><input type="radio" name="payType" value="${k}" ${payType(c) === k ? 'checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
-      <div class="fgrid">${field(payType(c) === 'quota' ? 'Daily minimum (₱)' : 'Daily pay (₱)', `<input id="m-sdaily" name="dailyPay" type="number" min="0" step="any" value="${esc(c.dailyPay ?? 0)}">`, 'm-sdaily')}${field('Monthly salary (₱)', `<input id="m-smonth" name="monthlyPay" type="number" min="0" step="any" value="${esc(c.monthlyPay ?? 0)}">`, 'm-smonth')}${field('Commission on their services (%)', `<input id="m-srate" name="rate" type="number" min="0" max="100" value="${esc(c.rate ?? 0)}">`, 'm-srate')}</div>
+      <div class="fgrid">${field(payType(c) === 'quota' ? 'Daily minimum (₱)' : 'Daily pay (₱)', `<input id="m-sdaily" name="dailyPay" type="number" min="0" step="any" value="${esc(c.dailyPay ?? 0)}">`, 'm-sdaily')}${field('Monthly salary (₱)', `<input id="m-smonth" name="monthlyPay" type="number" min="0" step="any" value="${esc(c.monthlyPay ?? 0)}">`, 'm-smonth')}${pctField('Commission on their services', 'm-srate', 'rate', c.rate ?? 0, { max: 100, step: 1 })}</div>
       <p class="hint pp-explain" id="pay-explain">${esc(payRule(c))}. ${esc(payExample(c))}</p>
       <p class="muted small" style="margin:0">Half of a forfeited down payment (late cancel, or over 20 minutes late) also goes to the barber of that booking.</p>
     </fieldset>
@@ -127,8 +128,14 @@ export function staffModal(b) {
     <fieldset class="field svc-only barber-only"><legend>Men’s haircuts they do</legend><div class="row">${[['deluxe', 'Deluxe (senior barber)'], ['regular', 'Regular']].map(([k, l]) => `<label class="check"><input type="checkbox" name="tiers" value="${k}" ${(c.tiers || []).includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div><p class="muted small">Online, clients can only book this barber for these haircuts. Add-ons work with either.</p></fieldset>
     <div class="fgrid">${field('Late deduction per 15 minutes (₱)', `<input id="m-slate" name="lateFine" type="number" min="0" step="1" value="${esc(c.lateFine ?? '')}" placeholder="${lateRateOf({ ...c, lateFine: null })}">`, 'm-slate')}${field('Email for payslips (optional)', `<input id="m-sslip" name="slipEmail" type="email" value="${esc(c.slipEmail || '')}" placeholder="${esc((c.login && c.login.email) || 'name@gmail.com')}">`, 'm-sslip')}</div>
     ${b ? `<details class="field"><summary>Time clock PIN ${b.clockPin ? '(set)' : '(not set)'}</summary>${clockPinForm(b.id, b.clockPin)}</details>` : ''}
+    <fieldset class="field"><legend>When they’re paid</legend>
+      <div class="seg" role="radiogroup" aria-label="Pay schedule">${[['daily', 'Every day'], ['weekly', 'Once a week'], ['cutoff', 'Every 15th and end of month']].map(([k, l]) => `<label><input type="radio" name="paySched" value="${k}" ${(c.paySched || 'cutoff') === k ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      <div class="pay-weekday" ${c.paySched === 'weekly' ? '' : 'hidden'}>${dayPick('payDay', [c.payDay ?? 6], { legend: 'Payday', single: true })}</div>
+      <p class="hint">Staff → Pay marks who’s due today. Payslips still add up each 15 days and only hand over what wasn’t paid yet.</p></fieldset>
     <fieldset class="field"><legend>Government contributions</legend>
-      <label class="check"><input type="checkbox" name="gov" ${c.gov ? 'checked' : ''}> Deduct SSS, PhilHealth and Pag-IBIG from their payslips</label>
+      <label class="check"><input type="checkbox" name="gov" ${c.gov ? 'checked' : ''}> Deduct SSS, PhilHealth and Pag-IBIG</label>
+      <div class="seg" role="radiogroup" aria-label="When contributions are taken">${[['slip', 'On payslips'], ['payout', 'When I pay them']].map(([k, l]) => `<label><input type="radio" name="govCollect" value="${k}" ${(c.govCollect || 'slip') === k ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      <div class="gov-days" ${c.govCollect === 'payout' ? '' : 'hidden'}>${dayPick('govDays', c.govDays && c.govDays.length ? c.govDays : [6], { legend: 'Collect on', hint: 'Each week on these days, a share of the month’s contributions comes off when you tap Pay. The last one of the month corrects it to the real amount.' })}</div>
       ${field('Monthly pay used for contributions (₱, optional)', `<input id="m-sgovb" name="govBasis" type="number" min="0" step="any" value="${esc(c.govBasis || '')}" placeholder="Leave blank to use what they actually earn">`, 'm-sgovb')}
       <p class="hint">Leave the amount blank to work it out from their real pay each month (base + commission, without tips). The shop’s share is shown in Payroll → Contributions to remit.</p>
       <label class="check"><input type="checkbox" name="no13" ${c.no13 ? 'checked' : ''}> No 13th month pay (owner, or paid purely by commission)</label>
@@ -227,7 +234,7 @@ export function clientDrawer(c) {
   </div>`, 'side');
 }
 export function payModal(b) {
-  const owed = owedFor(b.id), loanF = payLoanFields(b), loanT = round2(sum(openLoans(b.id), l => loanDue(l).amt)), pay = round2(Math.max(0, owed - loanT));
+  const owed = owedFor(b.id), loanF = payLoanFields(b, owed), loanT = payDeductions(b, owed).total, pay = round2(Math.max(0, owed - loanT));
   openModal(`Pay ${b.name}`, `<form class="stack" data-form="payout" data-id="${esc(b.id)}" data-owed="${owed}">
     <p class="muted">Owed now: <b style="color:var(--ink)">${money(owed, 1)}</b> (daily pay, commission and tips, minus earlier payouts)</p>
     ${loanF}

@@ -1,4 +1,5 @@
 // Dashboard · Shop setup, backups, Facebook photos, promos and promo codes, walk-in QR, Website page, client search.
+import { pctField } from './controls.js';
 import { defaultsPanel } from './staff2.js';
 import { packagesPanel } from './clients2.js';
 import { bdayDays, cleanBday, DAYS_LONG, defaultFaq, esc, fmtTime, initials, loyaltyPlan, loyaltySummary, priceLabel, resizeImage, sum } from '../shared.js';
@@ -57,7 +58,7 @@ export function vSetup() {
         <div class="fgrid">${field('Currency symbol', `<input id="sh-cur" name="currency" value="${esc(sh.currency || '₱')}" maxlength="4">`, 'sh-cur')}</div>
         </div></details><details class="fgroup"><summary>Loyalty card</summary><div class="stack"><fieldset class="field"><legend>Loyalty card</legend>
           <div class="fgrid">${field('Visits per card (0 = no card)', `<input id="sh-loy" name="loyaltyEvery" type="number" min="0" max="50" value="${esc(sh.loyaltyEvery ?? 12)}">`, 'sh-loy')}${field('Last visit of the card is free', `<select id="sh-loyf" name="loyaltyFreeService"><option value="">Their haircut</option>${(I.services || []).filter(x => x.active !== false && x.group === 'him' && x.kind === 'base').map(x => opt(x.id, x.name, sh.loyaltyFreeService === x.id)).join('')}</select>`, 'sh-loyf')}</div>
-          <div class="fgrid">${field('Discount on visit number (0 = none)', `<input id="sh-loym" name="loyaltyMidAt" type="number" min="0" max="49" value="${esc(sh.loyaltyMidAt ?? 0)}">`, 'sh-loym')}${field('Discount (%)', `<input id="sh-loyp" name="loyaltyMidPct" type="number" min="0" max="100" value="${esc(sh.loyaltyMidPct ?? 0)}">`, 'sh-loyp')}</div>
+          <div class="fgrid">${field('Discount on visit number (0 = none)', `<input id="sh-loym" name="loyaltyMidAt" type="number" min="0" max="49" value="${esc(sh.loyaltyMidAt ?? 0)}">`, 'sh-loym')}${pctField('Discount', 'sh-loyp', 'loyaltyMidPct', sh.loyaltyMidPct ?? 0, { max: 100, step: 5 })}</div>
           <p class="muted small" style="margin:0">Now: ${esc(loyaltySummary(loyaltyPlan({ ...sh }, I.services || [])) || 'no loyalty card')}.</p></fieldset>
         </div></details><details class="fgroup"><summary>Privacy Policy details</summary><div class="stack"><fieldset class="field"><legend>For the Privacy Policy</legend>
           <div class="fgrid">${field('Registered business name (DTI/SEC)', `<input id="sh-legal" name="legalName" value="${esc(sh.legalName || '')}" maxlength="120">`, 'sh-legal')}${field('Privacy contact (Data Protection Officer)', `<input id="sh-dpo" name="dpoName" value="${esc(sh.dpoName || '')}" maxlength="80">`, 'sh-dpo')}</div>

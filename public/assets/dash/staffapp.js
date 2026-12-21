@@ -1,4 +1,5 @@
 // Dashboard · Time clock, My day / My pay, closing the day, owner PIN and sign-in settings.
+import { pctField } from './controls.js';
 import { daysText, ledgerHTML, loanEnd, loanLeft } from './loans.js';
 import { myTargetPanel } from './staff2.js';
 import { appBtn, pushOn } from './push.js';
@@ -186,7 +187,7 @@ export function loginFields(b) {
     ${L && L.role === 'desk' ? `<details class="perm-set"${(L.perms || []).length || L.discMax != null ? ' open' : ''}><summary><b>Extra access</b> <span class="muted small">${(L.perms || []).length ? (L.perms || []).length + ' on' : 'none'}</span></summary>
       <p class="muted small">On top of the receptionist pages. It applies the next time they open the dashboard.</p>
       <div class="perm-grid">${Object.entries(PERMS).map(([k, l]) => `<label class="check"><input type="checkbox" name="perm" value="${k}" ${(L.perms || []).includes(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
-      ${field('Biggest discount they can give without the owner (%)', `<input id="m-discmax" type="number" min="0" max="100" value="${esc(L.discMax ?? '')}" placeholder="No limit">`, 'm-discmax')}
+      ${pctField('Biggest discount they can give without the owner', 'm-discmax', 'discMax', L.discMax ?? '', { max: 100, step: 5, placeholder: 'No limit' })}
       <button type="button" class="btn btn-sm" data-act="saveAccess" data-id="${esc(b.id)}">Save extra access</button></details>` : L && L.role === 'staff' ? '<p class="muted small">To give extra access (inventory, reports, voiding sales…), change their access to Receptionist.</p>' : ''}
     <div class="row"><button type="button" class="btn btn-sm btn-primary" data-act="saveLogin" data-id="${esc(b.id)}">${L ? 'Update sign-in' : 'Create sign-in'}</button>${L ? `<button type="button" class="btn btn-sm btn-ghost" data-act="removeLogin" data-id="${esc(b.id)}">Remove sign-in</button>` : ''}<span class="muted small" id="m-lgmsg"></span></div></fieldset>`;
 }
