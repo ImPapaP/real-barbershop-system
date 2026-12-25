@@ -691,7 +691,7 @@ function detailErrors() {
   if (!(b.first || '').trim()) e.first = 'Enter your first name.';
   if (!(b.last || '').trim()) e.last = 'Enter your last name.'; else if ((b.last || '').trim().length < 2) e.last = 'Enter your full last name.';
   if (!b.phone.trim()) e.phone = 'Enter your mobile number.'; else if (!validPhone(b.phone)) e.phone = 'Enter an 11-digit mobile number, like 0917 123 4567.';
-  if (b.email.trim() && !validEmail(b.email)) e.email = 'Check your email address, like juan@gmail.com, or leave it blank.';
+  if (!b.email.trim()) e.email = 'Enter your email address.'; else if (!validEmail(b.email)) e.email = 'Check your email address, like juan@gmail.com.';
   if (b.guest.on) {
     const gn = b.guest.name.trim(), same = x => x.toLowerCase().replace(/[^a-z]/g, '');
     if (!b.guest.self && gn.split(/\s+/).filter(Boolean).length < 2) e.gname = 'Enter the second person’s first and last name.';
@@ -768,7 +768,8 @@ function booker() {
         <div class="fgrid fgrid-2">${fieldIn('First name', 'bk-first', 'first', 'text', 'given-name', 'Juan', 'autocapitalize="words" enterkeyhint="next"')}${fieldIn('Last name', 'bk-last', 'last', 'text', 'family-name', 'Dela Cruz', 'autocapitalize="words" enterkeyhint="next"')}</div>
         ${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="13" enterkeyhint="next" data-fmt="phone"')}
       </div>
-      ${fieldIn('Email', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email" enterkeyhint="done"', true, 'For a copy of your booking. We also text you.')}
+      ${fieldIn('Email', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email" enterkeyhint="done"', false, 'We text your booking updates to your mobile number.')}
+      <label class="check bk-mailopt"><input type="checkbox" data-bind="bk.emailNotify" ${S.bk.emailNotify !== false ? 'checked' : ''}> Also email me my booking, reminders and receipts</label>
       <details class="more-opts" id="bk-more" ${moreOpen() ? 'open' : ''}><summary><span>Add more <span class="opt">(optional)</span></span><small>${esc(moreSummary())}</small></summary>
         <div class="more-in">
           ${st.when ? guestBox(times) : ''}
@@ -1222,7 +1223,7 @@ const ACT = {
     if (dueFor(gp) > 0 && !S.agreed) { agreePop(); return; }
     S.busy = true; S.err = ''; renderBooker();
     try {
-      const r = await call('createBooking', { serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), barberId: b.barber, date: b.date, time: b.time, options: chosenOpts(), name: joinName(b.first, b.last), first: tidyName(b.first), last: tidyName(b.last), phone: b.phone, email: b.email, birthday: bdayOf(b), notes: b.notes, consent: b.consent,
+      const r = await call('createBooking', { serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), barberId: b.barber, date: b.date, time: b.time, options: chosenOpts(), emailNotify: S.bk.emailNotify !== false, name: joinName(b.first, b.last), first: tidyName(b.first), last: tidyName(b.last), phone: b.phone, email: b.email, birthday: bdayOf(b), notes: b.notes, consent: b.consent,
         payMethod: gcashOnly() ? 'gcash' : payChoice() ? S.pay : 'online', promo: S.promo.applied ? S.promo.applied.code : '',
         ...(prodNote() ? { notes: [b.notes, `Set aside for me: ${prodNote()}`].filter(Boolean).join(' · ') } : {}),
         ...(gp ? { guest: { name: b.guest.self ? b.name.trim() : b.guest.name.trim(), ...(!b.guest.self && (b.guest.phone || '').trim() ? { phone: b.guest.phone.trim() } : {}), ...(b.guest.self ? { sameClient: true } : {}), time: gp.time, barberId: gp.barberId, ...(gp.mode === 'pick' && gp.date !== b.date ? { date: gp.date } : {}), ...(b.guest.own ? { serviceIds: guestSvcs().map(x => x.id) } : {}) } } : {}) });

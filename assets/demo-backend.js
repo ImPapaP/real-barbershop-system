@@ -317,7 +317,8 @@ const FUNCS = {
     const I = info(), pol = policyOf(I);
     if (!String(d.name || '').trim()) fail('invalid-argument', 'Enter your name.');
     if (String(d.phone || '').replace(/\D/g, '').length < 10) fail('invalid-argument', 'Enter a valid mobile number, like 0917 123 4567.');
-    if (String(d.email || '').trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(d.email || '').trim())) fail('invalid-argument', 'Check your email address, or leave it blank.');
+    if (!String(d.email || '').trim()) fail('invalid-argument', 'Enter your email address.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(d.email || '').trim())) fail('invalid-argument', 'Check your email address, like juan@gmail.com.');
     if (!d.consent) fail('invalid-argument', 'Please agree to the booking policy.');
     const services = (d.serviceIds || []).map(s => I.services.find(x => x.id === s)).filter(Boolean);
     if (!services.length) fail('invalid-argument', 'Pick at least one service.');
@@ -363,7 +364,7 @@ const FUNCS = {
     const dep = depOf(depMain);
     const code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
     store.set('appointments/' + id, {
-      code, token, source: 'online', ...st, ...(promo ? { promo } : {}), notify: true, name: d.name.trim(), phone: d.phone.trim(), email: d.email.trim(), notes: d.notes || '', customerId: '', ...(cleanBday(d.birthday) ? { birthday: cleanBday(d.birthday) } : {}),
+      code, token, source: 'online', ...st, ...(promo ? { promo } : {}), notify: true, emailNotify: d.emailNotify !== false, name: d.name.trim(), phone: d.phone.trim(), email: d.email.trim(), notes: d.notes || '', customerId: '', ...(cleanBday(d.birthday) ? { birthday: cleanBday(d.birthday) } : {}),
       serviceIds: services.map(s => s.id), options: cleanOptions(I, services.map(s => s.id), d.options), mins: Math.max(pol.step, sum(services, s => s.mins ?? pol.step)), date: d.date, time: d.time, startAt: startMs(d.date, d.time), barberId: mainB, ...(d.barberId ? {} : { anyBarber: true }),
       deposit: dep, reminders: {}, reschedules: 0, createdAt: Date.now(), guests: gid ? [gid] : []
     });
