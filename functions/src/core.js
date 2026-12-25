@@ -101,7 +101,8 @@ export function eligibleBarbers(info, services, date, barberId, time, mins) {
 export function validateRequest(info, data, now = Date.now()) {
   const pol = policyOf(info);
   const r = data || {};
-  const name = String(r.name || '').trim().slice(0, 80);
+  const first = String(r.first || '').trim().replace(/\s+/g, ' ').slice(0, 40), last = String(r.last || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const name = (first || last ? [first, last].filter(Boolean).join(' ') : String(r.name || '').trim()).slice(0, 80);
   const phone = normalizePhone(r.phone);
   const email = String(r.email || '').trim().toLowerCase().slice(0, 120);
   const notes = String(r.notes || '').trim().slice(0, 400);
@@ -138,7 +139,7 @@ export function validateRequest(info, data, now = Date.now()) {
     if (eligibleBarbers(info, services, date, barberId).length) return { ok: false, error: barberId ? `${(who && who.name) || 'That barber'} can’t take a booking at that time. Pick an earlier time.` : 'No one can take a booking at that time. Pick another time.' };
     return { ok: false, error: barberId ? 'That barber isn’t in on that day.' : 'No barber offers that on that day.' };
   }
-  return { ok: true, name, phone, email, notes, date, time, mins, at, services, serviceIds: ids, barbers, times: blockTimes(time, mins, pol.step), policy: pol };
+  return { ok: true, name, ...(first || last ? { first, last } : {}), phone, email, notes, date, time, mins, at, services, serviceIds: ids, barbers, times: blockTimes(time, mins, pol.step), policy: pol };
 }
 
 export function apptMins(appt, info) {

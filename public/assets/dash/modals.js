@@ -3,7 +3,7 @@ import { payDeductions, payLoanFields } from './loans.js';
 import { dayPick, pctField } from './controls.js';
 import { clientPackages, prefsFields, prefsHint } from './clients2.js';
 import { PAY_METHODS, methodFields, syncHow, usualMethod } from './payout.js';
-import { bdayDays, DAYS, esc, sum, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
+import { bdayDays, DAYS, esc, sum, splitName, fmtBday, fmtTime, lateFine, lateRateOf, loyaltyReward, loyaltyState, loyaltySummary, priceLabel, PRODUCT_FEE, ROLES, taxRowsHTML } from '../shared.js';
 import { db, demo } from '../fb.js';
 import { clockPinForm } from './teamx.js';
 import { isBoss } from './access.js';
@@ -201,7 +201,8 @@ export function serviceModal(s) {
 export function clientModal(c) {
   const x = c || {};
   openModal(c ? 'Edit client' : 'Add client', `<form class="stack" data-form="client" data-id="${esc(x.id || '')}">
-    <div class="fgrid">${field('Name', `<input id="m-cname" name="name" value="${esc(x.name || '')}" required>`, 'm-cname')}${field('Phone', `<input id="m-cphone" name="phone" inputmode="tel" value="${esc(x.phone || '')}">`, 'm-cphone')}</div>
+    <div class="fgrid">${field('First name', `<input id="m-cfirst" name="first" autocapitalize="words" autocomplete="off" value="${esc(x.first ?? splitName(x.name).first)}" required>`, 'm-cfirst')}${field('Last name', `<input id="m-clast" name="last" autocapitalize="words" autocomplete="off" value="${esc(x.last ?? splitName(x.name).last)}" required>`, 'm-clast')}</div>
+    <div class="fgrid">${field('Phone', `<input id="m-cphone" name="phone" inputmode="tel" value="${esc(x.phone || '')}">`, 'm-cphone')}</div>
     ${bdayField(x.birthday)}
     ${field('Notes', `<textarea id="m-cnotes" name="notes" rows="3" placeholder="Usual cut, guard number, preferences">${esc(x.notes || '')}</textarea>`, 'm-cnotes')}
     <label class="row small"><input type="checkbox" name="noReminders" ${x.noReminders ? 'checked' : ''}> Don’t send this client “time for a trim” texts</label>
