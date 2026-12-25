@@ -2,7 +2,7 @@
 // The page is drawn once; the booking panel, menu tabs and lightbox redraw on their own so animations don't replay.
 import { db, call, demo, demoBar, resetDemo } from './fb.js';
 import { worksOn,
-  $, esc, money, priceLabel, fmtTime, fmtDate, DAYS, DAYS_LONG, MONTHS, sum, phNow, dowOf, policyOf, openStatus, hoursFor,
+  $, esc, money, splitName, tidyName, joinName, priceLabel, fmtTime, fmtDate, DAYS, DAYS_LONG, MONTHS, sum, phNow, dowOf, policyOf, openStatus, hoursFor,
   availableTimes, bookableDates, timeChips, initials, canServe, comboError, TIERS, STARTER, STARTER_STAFF, publicBarber, revealOnScroll, morph, brand, LOGO_LG, dur, isServiceStaff, toMin, fromMin, addDays, blockTimes, slotId, messengerLink, defaultFaq, monthGrid, shiftMonth, BACK_IC, bdaySelects, cleanBday, BDAY_TITLE, BDAY_HINT, queueEstimate, resizeImage, depositFor
 } from './shared.js';
 import { paintBanners } from './banner.js';
@@ -67,7 +67,7 @@ function saveDraft() {
   if (S.draftOffer) return; clearTimeout(draftT);
   draftT = setTimeout(() => { const b = S.bk, ids = Object.keys(b.svc).filter(k => b.svc[k]);
     try { if (!ids.length) { localStorage.removeItem(DRAFT); return; }
-      localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), group: b.group, tier: b.tier, svc: ids, opt: b.opt || {}, barber: b.barber, date: b.date, ...(b.remember ? { name: b.name, phone: b.phone, email: b.email } : {}) })); } catch (_) {} }, 400);
+      localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), group: b.group, tier: b.tier, svc: ids, opt: b.opt || {}, barber: b.barber, date: b.date, ...(b.remember ? { name: b.name, first: b.first, last: b.last, phone: b.phone, email: b.email } : {}) })); } catch (_) {} }, 400);
 }
 function loadDraft() {
   let d = null; try { d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (_) {}
@@ -192,7 +192,7 @@ function page() {
       <div class="hero-side">
       <aside class="hero-card" aria-label="Today at the shop">
         <p class="eyebrow">Today, ${DAYS_LONG[today.dow]}</p>
-        <p class="today-hours">${th && !th.closed ? `${fmtTime(th.open)} – ${fmtTime(th.close)}` : 'Closed today'}${th && th.label ? ` <span class="muted small">· ${esc(th.label)}</span>` : ''}</p>
+        <p class="today-hours">${th && !th.closed ? `${fmtTime(th.open)} – ${fmtTime(th.close)}` : 'Closed today'}${th && th.label ? ` <span class="small today-label">· ${esc(th.label)}</span>` : ''}</p>
         ${th && !th.closed && inToday.length ? `<div class="faces">${inToday.slice(0, 6).map(b => b.photo ? `<img src="${esc(b.photo)}" alt="${esc(b.name)}" title="${esc(b.name)}">` : `<span title="${esc(b.name)}">${esc(initials(b.name))}</span>`).join('')}<small><b data-count="${inToday.length}">${inToday.length}</b> in today</small></div>` : ''}
         <p class="row small">${ic('pin')}${esc(shop.address)}</p>
         <p class="row small">${ic('phone')}<b>${esc(shop.phone)}</b><button class="btn btn-sm btn-ghost" data-act="copy" data-text="${esc(shop.phone)}">Copy</button></p>
@@ -456,7 +456,7 @@ function walkinBox() {
   const picks = [['deluxe', 'Deluxe haircut'], ['regular', 'Regular haircut'], ['her', 'For her'], ['nails', 'Nails'], ['other', 'Not sure yet']].filter(([k]) => k === 'other' || (k === 'her' || k === 'nails' ? svcs().some(x => x.group === k) : svcs().some(x => x.tier === k)));
   return `<div class="walkin"><div class="walkin-h"><p class="eyebrow">At the shop now?</p><h2 class="sec-title" style="font-size:clamp(26px,4vw,36px)">Join the walk-in queue</h2>${waitText() ? `<p class="wait-now"><b aria-hidden="true">⏱</b> Right now: <b>${esc(waitText())}</b></p>` : ''}<p class="muted">No down payment. We call names in order, and clients with a booking go first at their time.</p></div>
     <div class="walkin-f">
-      <div class="fgrid"><div class="field"><label for="q-name">Your name <span class="req" aria-hidden="true">*</span></label><input id="q-name" data-bind="q.name" value="${esc(q.name)}" autocomplete="name" required></div>
+      <div class="fgrid"><div class="field"><label for="q-first">First name <span class="req" aria-hidden="true">*</span></label><input id="q-first" data-bind="q.first" value="${esc(q.first || '')}" autocomplete="given-name" autocapitalize="words" required></div><div class="field"><label for="q-last">Last name <span class="req" aria-hidden="true">*</span></label><input id="q-last" data-bind="q.last" value="${esc(q.last || '')}" autocomplete="family-name" autocapitalize="words" required></div>
       <div class="field"><label for="q-phone">Mobile number <span class="req" aria-hidden="true">*</span></label><input id="q-phone" type="tel" inputmode="tel" data-bind="q.phone" value="${esc(q.phone)}" autocomplete="tel" placeholder="0917 123 4567" required></div></div>
       ${bdayBox('q')}
       ${refBox('q')}
@@ -521,11 +521,11 @@ function saveMe() {
   const b = S.bk;
   try {
     if (!b.remember) { localStorage.removeItem(ME_KEY); return; }
-    localStorage.setItem(ME_KEY, JSON.stringify({ name: b.name.trim(), phone: b.phone.trim(), email: b.email.trim(), birthday: bdayOf(b),
+    localStorage.setItem(ME_KEY, JSON.stringify({ name: b.name.trim(), first: tidyName(b.first), last: tidyName(b.last), phone: b.phone.trim(), email: b.email.trim(), birthday: bdayOf(b),
       last: { group: b.group, svc: chosen().map(x => x.id), barber: b.barber }, at: Date.now() }));
   } catch (_) {}
 }
-function forgetMe() { try { localStorage.removeItem(ME_KEY); } catch (_) {} S.me = null; Object.assign(S.bk, { name: '', phone: '', email: '', bm: '', bd: '' }); }
+function forgetMe() { try { localStorage.removeItem(ME_KEY); } catch (_) {} S.me = null; Object.assign(S.bk, { name: '', first: '', last: '', phone: '', email: '', bm: '', bd: '' }); }
 // Pick services + barber (from "Book again", a rebook link, or the remembered last visit), then go to the date step.
 function applySelection({ group, svc = [], barber: bid = '' }) {
   const list = svc.map(id => svcs().find(x => x.id === id)).filter(Boolean);
@@ -641,7 +641,7 @@ function guestBox(times) {
   if (!g.on) return `<button type="button" class="link-btn add-guest" data-act="guestOn">${ic('user')} Booking for someone else too? Add a second person</button>`;
   const opts = guestOptions(times), gs = guestSvcs();
   return `<div class="guest-box"><div class="row" style="justify-content:space-between"><b>Second person</b><button type="button" class="link-btn" data-act="guestOff">Remove</button></div>
-    <div class="field${showErr('gname') && detailErrors().gname ? ' has-err' : ''}"><label for="bk-gname">Their name <span class="req" aria-hidden="true">*</span></label><input id="bk-gname" data-bind="bk.guest.name" data-touch="gname" value="${esc(g.name)}" autocomplete="off" placeholder="e.g. Miguel" required aria-required="true" data-live>${showErr('gname') && detailErrors().gname ? `<p class="field-err">${esc(detailErrors().gname)}</p>` : ''}</div>
+    <div class="field${showErr('gname') && detailErrors().gname ? ' has-err' : ''}"><label for="bk-gname">Their first and last name <span class="req" aria-hidden="true">*</span></label><input id="bk-gname" data-bind="bk.guest.name" data-touch="gname" value="${esc(g.name)}" autocomplete="off" autocapitalize="words" placeholder="e.g. Miguel Santos" required aria-required="true" aria-describedby="bk-gname-tip" data-live><p class="field-hint" id="bk-gname-tip">Use <b>their</b> name, not yours, so the visit, receipt and loyalty stamps go to them.</p>${showErr('gname') && detailErrors().gname ? `<p class="field-err">${esc(detailErrors().gname)}</p>` : ''}</div>
     <div><p class="small" style="font-weight:700;margin:0 0 8px">Their services</p>
       <div class="seg" role="group" aria-label="Their services"><button type="button" data-act="guestOwn" data-v="0" aria-pressed="${!g.own}">Same as mine</button><button type="button" data-act="guestOwn" data-v="1" aria-pressed="${g.own}">Choose different</button></div>
       ${g.own ? guestPicker() : `<p class="muted small" style="margin:8px 0 0">${esc(chosen().map(x => x.name).join(', '))}</p>`}</div>
@@ -687,11 +687,14 @@ const validPhone = v => /^(09\d{9}|639\d{9})$/.test(phoneDigits(v));
 const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
 function detailErrors() {
   const b = S.bk, e = {};
-  if (b.name.trim().length < 2) e.name = 'Enter your full name.';
+  if (!(b.first || '').trim()) e.first = 'Enter your first name.';
+  if (!(b.last || '').trim()) e.last = 'Enter your last name.'; else if ((b.last || '').trim().length < 2) e.last = 'Enter your full last name.';
   if (!b.phone.trim()) e.phone = 'Enter your mobile number.'; else if (!validPhone(b.phone)) e.phone = 'Enter an 11-digit mobile number, like 0917 123 4567.';
   if (b.email.trim() && !validEmail(b.email)) e.email = 'Check your email address, like juan@gmail.com, or leave it blank.';
   if (b.guest.on) {
-    if (!b.guest.self && b.guest.name.trim().length < 2) e.gname = 'Enter the second person’s name.';
+    const gn = b.guest.name.trim(), same = x => x.toLowerCase().replace(/[^a-z]/g, '');
+    if (!b.guest.self && gn.split(/\s+/).filter(Boolean).length < 2) e.gname = 'Enter the second person’s first and last name.';
+    else if (!b.guest.self && (same(gn) === same(joinName(b.first, b.last)) || (b.first && same(gn) === same(b.first)))) e.gname = 'That’s your name. Enter the other person’s own name, so their visit and loyalty stamps go to them.';
     if (!guestValid()) e.gsvc = 'Pick the second person’s services.'; else if (!b.guest.mode) e.gmode = 'Pick when the second person comes.'; else if (b.guest.mode === 'pick' && !guestPick(availableTimes(info(), { services: chosen(), date: b.date, barberId: b.barber }, S.slots))) e.gmode = 'Pick a day and time for the second person.';
   }
   if (!b.consent) e.consent = 'Please agree to the Booking Terms and Privacy Policy.';
@@ -760,7 +763,7 @@ function booker() {
     </section>
     <section class="${cls(4)}" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${chk('n4', st.details, 4)}</span><h3>Your details</h3>${open === 4 ? '<span class="req-note"><span class="req">*</span> Required</span>' : fold(4)}</div>${back(4, 3, 'date and time')}
       <div class="fgrid">
-        ${fieldIn('Full name', 'bk-name', 'name', 'text', 'name', '', 'autocapitalize="words" enterkeyhint="next"')}
+        <div class="fgrid fgrid-2">${fieldIn('First name', 'bk-first', 'first', 'text', 'given-name', 'Juan', 'autocapitalize="words" enterkeyhint="next"')}${fieldIn('Last name', 'bk-last', 'last', 'text', 'family-name', 'Dela Cruz', 'autocapitalize="words" enterkeyhint="next"')}</div>
         ${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="13" enterkeyhint="next" data-fmt="phone"')}
       </div>
       ${fieldIn('Email', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email" enterkeyhint="done"', true, 'For a copy of your booking. We also text you.')}
@@ -786,7 +789,7 @@ function booker() {
       ${due ? payChoice() : ''}
       <p class="muted small">${!due ? 'No down payment needed with this barber. You pay at the shop after your cut.' : S.pay === 'gcash' ? 'Your slot is held for 30 minutes while you send the payment and upload the screenshot.' : `Your slot is held for ${pol.holdMinutes} minutes while you pay.`}</p>
       ${S.err ? `<p class="err shake" role="alert">${esc(S.err)}</p>` : ''}
-      ${st.when && !st.details ? `<p class="muted small" id="pay-missing">${S.tried ? `Still needed: ${esc(Object.keys(detailErrors()).map(k => ({ name: 'your name', phone: 'mobile number', email: 'email', consent: 'agreeing to the terms', gname: 'second person’s name', gsvc: 'their services', gmode: 'when they come' }[k])).join(', '))}.` : 'Fill in your details to continue.'}</p>` : ''}
+      ${st.when && !st.details ? `<p class="muted small" id="pay-missing">${S.tried ? `Still needed: ${esc(Object.keys(detailErrors()).map(k => ({ first: 'your first name', last: 'your last name', phone: 'mobile number', email: 'email', consent: 'agreeing to the terms', gname: 'second person’s name', gsvc: 'their services', gmode: 'when they come' }[k])).join(', '))}.` : 'Fill in your details to continue.'}</p>` : ''}
       <button type="button" class="btn btn-accent btn-lg pay-btn" data-act="pay" ${st.when && !S.busy ? '' : 'disabled'} ${st.details ? '' : 'aria-describedby="pay-missing"'}>${S.busy ? '<span class="spinner"></span> Securing your slot…' : !due ? `Confirm booking ${ic('arrow')}` : S.pay === 'gcash' ? `Book and pay ${m(due)} by GCash ${ic('arrow')}` : `Pay ${m(due)} deposit${due > pol.deposit ? 's' : ''} ${ic('arrow')}`}</button>
       <p class="paynote">${ic('check')} ${!due ? 'Confirmed right away. We send your booking link by email.' : S.pay === 'gcash' ? `Next: send ${m(due)} to our GCash and upload the screenshot. We confirm it as soon as we see it.` : 'Secure payment by PayMongo: GCash, Maya, card or QR Ph'}</p>
     </div>
@@ -899,7 +902,7 @@ function waitlistBox(times) {
   const WIN = [['any', 'Any time'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Evening']];
   return `<div class="wl"><div class="wl-h"><b>Waitlist for ${fmtDate(b.date)}${b.barber ? ' with ' + esc(barber(b.barber)?.name || '') : ''}</b><button type="button" class="icon-btn" data-act="wlClose" aria-label="Close">${ic('close')}</button></div>
     <div class="seg" role="group" aria-label="Time of day">${WIN.map(([k, l]) => `<button type="button" data-act="wlWin" data-v="${k}" aria-pressed="${w.window === k}">${l}</button>`).join('')}</div>
-    <div class="fgrid">${fieldIn('Full name', 'wl-name', 'name', 'text', 'name')}${fieldIn('Mobile number', 'wl-phone', 'phone', 'tel', 'tel', '0917 123 4567')}</div>
+    <div class="fgrid">${fieldIn('First name', 'wl-first', 'first', 'text', 'given-name')}${fieldIn('Last name', 'wl-last', 'last', 'text', 'family-name')}</div><div class="fgrid">${fieldIn('Mobile number', 'wl-phone', 'phone', 'tel', 'tel', '0917 123 4567')}</div>
     ${fieldIn('Email', 'wl-email', 'email', 'email', 'email', 'you@example.com', '', true)}
     <label class="consent"><input type="checkbox" id="wl-consent" data-bind="wl.consent" ${w.consent ? 'checked' : ''}><span>Text or email me if a slot opens that day. No deposit is taken until I book.</span></label>
     ${w.err ? `<p class="err shake" role="alert">${esc(w.err)}</p>` : ''}
@@ -1072,7 +1075,9 @@ const ACT = {
     const d = S.draftOffer; S.draftOffer = null; if (!d) return; const b = S.bk;
     b.group = d.group || b.group; b.tier = d.tier || ''; b.svc = Object.fromEntries(d.svc.map(id => [id, true])); b.opt = d.opt || {};
     b.barber = barber(d.barber) ? d.barber : ''; b.date = d.date && d.date >= phNow().date ? d.date : firstDate(); b.time = '';
-    ['name', 'phone', 'email'].forEach(k => { if (d[k] && !b[k]) b[k] = d[k]; });
+    if (!b.first && !b.last && (d.first || d.last || d.name)) Object.assign(b, d.first || d.last ? { first: d.first || '', last: d.last || '' } : splitName(d.name));
+    if (b.first || b.last) b.name = joinName(b.first, b.last);
+    ['phone', 'email'].forEach(k => { if (d[k] && !b[k]) b[k] = d[k]; });
     watchSlots(); renderBooker(); goStep(3);
   },
   draftDrop() { S.draftOffer = null; clearDraft(); renderBooker(); },
@@ -1110,12 +1115,12 @@ const ACT = {
   refRemove(el) { S[el.dataset.k].ref = ''; renderBooker(); schedule(); },
   async joinQueue() {
     const q = S.q; q.err = '';
-    if (q.name.trim().length < 2) q.err = 'Enter your name.'; else if (!validPhone(q.phone)) q.err = 'Enter an 11-digit mobile number, like 0917 123 4567.';
+    if (!(q.first || '').trim() || !(q.last || '').trim()) q.err = 'Enter your first and last name.'; else if (!validPhone(q.phone)) q.err = 'Enter an 11-digit mobile number, like 0917 123 4567.';
     if (q.err) { schedule(); return; }
     const base = q.pick === 'nails' ? svcs().find(x => x.group === 'nails') : svcs().filter(x => x.kind === 'base' && x.tier === q.pick).sort((a, b) => a.price - b.price)[0];
     q.busy = true; schedule();
     try {
-      q.done = await call('joinQueue', { name: q.name.trim(), phone: q.phone, birthday: bdayOf(q), serviceIds: base ? [base.id] : [], barberId: q.barber });
+      q.done = await call('joinQueue', { name: joinName(q.first, q.last), first: tidyName(q.first), last: tidyName(q.last), phone: q.phone, birthday: bdayOf(q), serviceIds: base ? [base.id] : [], barberId: q.barber });
       await sendRef(q, q.done);
       try { localStorage.setItem('lastQueue', JSON.stringify({ ...q.done, date: phNow().date })); } catch (_) {}
     } catch (e) { q.err = e.message || 'Couldn’t add you to the queue. Ask the front desk.'; }
@@ -1184,7 +1189,7 @@ const ACT = {
   async wlJoin() {
     const b = S.bk, w = S.wl; w.busy = true; w.err = ''; renderBooker();
     try {
-      await call('joinWaitlist', { name: b.name, phone: b.phone, email: b.email, date: b.date, window: w.window, barberId: b.barber, serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), consent: w.consent });
+      await call('joinWaitlist', { name: joinName(b.first, b.last), phone: b.phone, email: b.email, date: b.date, window: w.window, barberId: b.barber, serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), consent: w.consent });
       w.done = b.date; w.open = false;
     } catch (e) { w.err = e.message || 'Couldn’t add you to the waitlist.'; }
     w.busy = false; renderBooker();
@@ -1204,7 +1209,7 @@ const ACT = {
     const errs = detailErrors();
     if (Object.keys(errs).length) {
       S.tried = true; S.err = ''; S.bkOpen = 4; if (Object.keys(errs).some(k => k[0] === 'g')) S.bkMore = true; renderBooker();
-      const first = { name: 'bk-name', phone: 'bk-phone', email: 'bk-email', gname: 'bk-gname', consent: 'bk-consent' }[Object.keys(errs)[0]];
+      const first = { first: 'bk-first', last: 'bk-last', phone: 'bk-phone', email: 'bk-email', gname: 'bk-gname', consent: 'bk-consent' }[Object.keys(errs)[0]];
       const el = first && document.getElementById(first) || document.querySelector('.guest-box');
       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) setTimeout(() => el.focus({ preventScroll: true }), 350); }
       return;
@@ -1215,7 +1220,7 @@ const ACT = {
     if (dueFor(gp) > 0 && !S.agreed) { agreePop(); return; }
     S.busy = true; S.err = ''; renderBooker();
     try {
-      const r = await call('createBooking', { serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), barberId: b.barber, date: b.date, time: b.time, options: chosenOpts(), name: b.name, phone: b.phone, email: b.email, birthday: bdayOf(b), notes: b.notes, consent: b.consent,
+      const r = await call('createBooking', { serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), barberId: b.barber, date: b.date, time: b.time, options: chosenOpts(), name: joinName(b.first, b.last), first: tidyName(b.first), last: tidyName(b.last), phone: b.phone, email: b.email, birthday: bdayOf(b), notes: b.notes, consent: b.consent,
         payMethod: gcashOnly() ? 'gcash' : payChoice() ? S.pay : 'online', promo: S.promo.applied ? S.promo.applied.code : '',
         ...(prodNote() ? { notes: [b.notes, `Set aside for me: ${prodNote()}`].filter(Boolean).join(' · ') } : {}),
         ...(gp ? { guest: { name: b.guest.self ? b.name.trim() : b.guest.name.trim(), ...(b.guest.self ? { sameClient: true } : {}), time: gp.time, barberId: gp.barberId, ...(gp.mode === 'pick' && gp.date !== b.date ? { date: gp.date } : {}), ...(b.guest.own ? { serviceIds: guestSvcs().map(x => x.id) } : {}) } } : {}) });
@@ -1237,7 +1242,7 @@ function setPath(path, val) { const k = path.split('.'); let o = S; for (let i =
 document.addEventListener('input', e => { const r = e.target instanceof Element && e.target.closest('.ba-range'); if (r) r.parentElement.style.setProperty('--p', r.value + '%'); });
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { if (el.tagName === 'A') e.preventDefault(); f(el, e); } });
 document.addEventListener('focusout', e => { const k = e.target && e.target.dataset && e.target.dataset.touch; if (k && !S.touched[k]) { S.touched[k] = true; renderBooker(); } });
-document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.bind) return; setPath(el.dataset.bind, el.type === 'checkbox' ? el.checked : el.value); S.err = ''; if (el.hasAttribute('data-live')) { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderBooker); } });
+document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.bind) return; setPath(el.dataset.bind, el.type === 'checkbox' ? el.checked : el.value); if (el.dataset.bind === 'bk.first' || el.dataset.bind === 'bk.last') S.bk.name = joinName(S.bk.first, S.bk.last); if (el.dataset.bind === 'q.first' || el.dataset.bind === 'q.last') S.q.name = joinName(S.q.first, S.q.last); S.err = ''; if (el.hasAttribute('data-live')) { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderBooker); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#faqpop') && !$('#faqpop').hidden) { faqShow(false); return; }
   if (S.profile && e.key === 'Escape') { S.profile = ''; profile(); return; }
@@ -1262,7 +1267,7 @@ registerSW('sw.js'); netBanner(); installCard();
     S.info = s.exists ? s.data() : null; S.loaded = true;
     if (!S.urlApplied) {
       S.urlApplied = true;
-      S.me = loadMe(); if (S.me) { const bd = cleanBday(S.me.birthday); Object.assign(S.bk, { name: S.me.name || '', phone: S.me.phone || '', email: S.me.email || '', bm: bd ? String(+bd.slice(0, 2)) : '', bd: bd ? String(+bd.slice(3)) : '' }); }
+      S.me = loadMe(); if (S.me) { const bd = cleanBday(S.me.birthday); Object.assign(S.bk, { name: S.me.name || '', ...(S.me.first || S.me.last ? { first: S.me.first || '', last: S.me.last || '' } : splitName(S.me.name)), phone: S.me.phone || '', email: S.me.email || '', bm: bd ? String(+bd.slice(0, 2)) : '', bd: bd ? String(+bd.slice(3)) : '' }); }
       const q = new URLSearchParams(location.search), svc = (q.get('svc') || '').split(',').filter(Boolean), bid = q.get('barber') || '';
       if ((svc.length || bid) && applySelection({ svc, barber: bid })) { S.fromLink = true; history.replaceState(null, '', location.pathname + '#book'); }
       else S.draftOffer = loadDraft();

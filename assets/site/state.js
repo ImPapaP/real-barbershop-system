@@ -4,11 +4,11 @@ import { money, STARTER, STARTER_STAFF, publicBarber, isServiceStaff } from '../
 export const S = {
   info: null, loaded: false, slow: false, menuTab: 'him', painted: false, drawn: new Set(), menuLit: false, teamTab: 'senior', bkOpen: 1, bkEnter: 0, lbShown: -1, counted: false,
   slots: {}, slotsDate: '', slotsLoaded: false, unsub: null,
-  bk: { group: 'him', tier: '', svc: {}, barber: '', date: '', time: '', name: '', phone: '', email: '', bm: '', bd: '', ref: '', refBusy: false, notes: '', consent: false, remember: true, guest: { on: false, mode: '', name: '', own: false, group: 'him', tier: '', svc: {}, date: '', time: '', barber: '' } },
+  bk: { group: 'him', tier: '', svc: {}, barber: '', date: '', time: '', name: '', first: '', last: '', phone: '', email: '', bm: '', bd: '', ref: '', refBusy: false, notes: '', consent: false, remember: true, guest: { on: false, mode: '', name: '', own: false, group: 'him', tier: '', svc: {}, date: '', time: '', barber: '' } },
   touched: {}, tried: false, pay: 'online',
   promo: { open: false, code: '', applied: null, err: '', busy: false },
   walkin: new URLSearchParams(location.search).get('walkin') === '1',
-  q: { name: '', phone: '', bm: '', bd: '', ref: '', refBusy: false, pick: '', barber: '', err: '', busy: false, done: null },
+  q: { name: '', first: '', last: '', phone: '', bm: '', bd: '', ref: '', refBusy: false, pick: '', barber: '', err: '', busy: false, done: null },
   galTag: 'all', profile: '',
   me: null, byBarber: false, range: { slots: {}, at: 0, loading: false }, urlApplied: false,
   err: '', busy: false, last: null, lb: -1,

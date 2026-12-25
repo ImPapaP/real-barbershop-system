@@ -697,3 +697,17 @@ export function celebrate(anchor) {
   setTimeout(() => requestAnimationFrame(frame), 650);
   setTimeout(() => snip.remove(), 1600);
 }
+
+// Names are kept as first + last, and still saved joined in `name` for everything that reads it.
+// splitName guesses the parts of an older full name: the last word is the last name, with Filipino and Spanish
+// particles kept with it ("Juan Dela Cruz" → Juan / Dela Cruz, "Ma. Clara de los Santos" → Ma. Clara / de los Santos).
+const PARTICLES = new Set(['de', 'dela', 'del', 'della', 'delos', 'de los', 'las', 'los', 'la', 'san', 'santa', 'sta.', 'van', 'von', 'di', 'da', 'dos', 'du']);
+export function splitName(full) {
+  const w = String(full || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean); if (w.length < 2) return { first: w[0] || '', last: '' };
+  let i = w.length - 1; while (i > 1 && PARTICLES.has(w[i - 1].toLowerCase())) i--;
+  return { first: w.slice(0, i).join(' '), last: w.slice(i).join(' ') };
+}
+// "juan  DELA cruz" → "Juan Dela Cruz" (only fixes all-lowercase or ALL-CAPS words; leaves "McDonald" or "dela" alone when typed that way)
+export const tidyName = s => String(s || '').trim().replace(/\s+/g, ' ').split(' ').map(x => x === x.toLowerCase() || (x === x.toUpperCase() && x.length > 2) ? x.charAt(0).toUpperCase() + x.slice(1).toLowerCase() : x).join(' ').slice(0, 40);
+export const joinName = (first, last) => [tidyName(first), tidyName(last)].filter(Boolean).join(' ');
+

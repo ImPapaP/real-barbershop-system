@@ -4,7 +4,7 @@ import { readPrefs } from './clients2.js';
 import { PAY_METHODS, drawerAdd, methodLabel, readMethod } from './payout.js';
 import { guardLock } from './payroll.js';
 import { warnConflicts } from './teamx.js';
-import { DAYS_LONG, STARTER, cleanCode, defaultFaq, fmtTime, isServiceStaff, lateFine, lateRateOf, phoneKey, publicBarber, startMs, sum, toMin } from '../shared.js';
+import { DAYS_LONG, STARTER, joinName, tidyName, cleanCode, defaultFaq, fmtTime, isServiceStaff, lateFine, lateRateOf, phoneKey, publicBarber, startMs, sum, toMin } from '../shared.js';
 import { FORM, S } from './state.js';
 import { call } from '../fb.js';
 import { $, addDays, bdayFrom, delta, ensureCustomer, fmtDate, info, mark, matchCustomer, money, newId, nowHM, num, patch, payRule, payType, pol, put, render, round2, services, short, staffById, staffName, svcMins, toast, today } from './core.js';
@@ -157,9 +157,15 @@ Object.assign(FORM, {
     if (await put('payouts', id, { ...govRec, barberId: bid, amount: round2(amt), date: how.paidOn, note: String(fd.get('note') || '').trim(), method: how.method, ref: how.ref, fromDrawer: how.fromDrawer, createdAt: Date.now() })) { if (how.fromDrawer) await drawerAdd(how.paidOn, id, amt); logAct('money', `Paid ${staffName(bid)} ${money(amt, 1)} by ${methodLabel(how)}`); closeModal(); toast(`Paid ${staffName(bid)} ${money(amt, 1)} by ${how.method}`); }
   },
   async client(f) {
-    const fd = new FormData(f), name = String(fd.get('name') || '').trim();
-    if (!name) return modalErr(f, 'Enter a name.');
-    const data = { name, phone: String(fd.get('phone') || '').trim(), phoneKey: phoneKey(fd.get('phone')), notes: String(fd.get('notes') || '').trim(), noReminders: fd.has('noReminders'), birthday: bdayFrom(fd), ...readPrefs(fd) };
+    const fd = new FormData(f), first = tidyName(fd.get('first')), last = tidyName(fd.get('last')), name = joinName(first, last);
+    if (!first || !last) return modalErr(f, 'Enter the first and last name.');
+    // no duplicates: the same mobile number is always the same client; the same name asks once before saving
+    const pk = phoneKey(fd.get('phone')), others = S.customers.filter(c => c.id !== f.dataset.id);
+    const byPhone = pk && others.find(c => c.phoneKey === pk);
+    if (byPhone) return modalErr(f, `${byPhone.name} already has this number. Open their record instead (Clients → search the number), or check the number.`);
+    const norm = v => String(v || '').toLowerCase().replace(/[^a-z]/g, ''), byName = others.find(c => norm(c.name) === norm(name));
+    if (byName && f.dataset.sameOk !== name) { f.dataset.sameOk = name; return modalErr(f, `There’s already a client named ${byName.name}${byName.phone ? ` (${byName.phone})` : ''}. If this is a different person, tap Save again. If it’s the same person, open their record instead.`); }
+    const data = { name, first, last, phone: String(fd.get('phone') || '').trim(), phoneKey: pk, notes: String(fd.get('notes') || '').trim(), noReminders: fd.has('noReminders'), birthday: bdayFrom(fd), ...readPrefs(fd) };
     if ((fd.get('bm') ? 1 : 0) + (fd.get('bd') ? 1 : 0) === 1) return modalErr(f, 'Pick both the birthday month and day, or leave both empty.');
     const ok = f.dataset.id ? await patch('customers', f.dataset.id, data) : await put('customers', newId(), { ...data, createdAt: Date.now() });
     if (ok) { closeModal(); toast(f.dataset.id ? 'Client updated' : `${name} added`); }

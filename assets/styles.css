@@ -2636,3 +2636,4 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .tag-pay{background:#1f7a43;border-color:#1f7a43;color:#fff}
 .cap-form{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 14px}
 .cap-form .pct-field{flex:1;min-width:240px}
+.today-hours .today-label{color:inherit;opacity:1;font-weight:600}
