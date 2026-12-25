@@ -258,6 +258,7 @@ export function vCheckout() {
         <div class="fgrid">
           ${field('Client', `<input id="pos-name" data-bind="pos.name" data-live data-cust role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cust-pop" value="${esc(p.name)}" placeholder="Walk-in" autocomplete="off">`, 'pos-name')}
           ${field('Phone', `<input id="pos-phone" data-bind="pos.phone" data-live value="${esc(p.phone)}" inputmode="tel" placeholder="Optional">`, 'pos-phone')}
+          ${p.forOther && !String(p.phone || '').trim() ? `<p class="hint pos-forother" role="note">${esc(p.forOther)} booked this for ${esc(p.name || 'them')}. Ask for <b>${esc((p.name || 'their').split(' ')[0])}’s own number</b> so the visit and loyalty stamp are theirs.</p>` : ''}
         </div>
         ${field('Email for the receipt (optional)', `<input id="pos-email" data-bind="pos.email" data-live type="email" inputmode="email" autocomplete="off" value="${esc(p.email || '')}" placeholder="${esc((cust && cust.email) || 'name@email.com')}">`, 'pos-email')}
         ${inChair != null ? `<p class="hint timer-hint">⏱ In the chair <b>${inChair} min</b> · planned ${plannedMins(appt)} min${inChair > plannedMins(appt) ? ` · <b>${inChair - plannedMins(appt)} min over</b>` : ''}</p>` : ''}

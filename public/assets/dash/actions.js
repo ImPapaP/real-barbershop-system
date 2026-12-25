@@ -151,7 +151,7 @@ Object.assign(ACT, {
   async markRefunded(el) { if (!armed(el)) return; const a = S.appointments.find(x => x.id === el.dataset.id); if (a && await patch('appointments', a.id, { deposit: { ...a.deposit, status: 'refunded', refundedAt: Date.now() } })) { logAct('void', `Marked ${money(a.deposit.amount)} down payment refunded to ${a.name}`); toast('Marked as refunded'); } },
   checkoutAppt(el) {
     const a = S.appointments.find(x => x.id === el.dataset.id); if (!a) return;
-    const p = blankPos(); p.apptId = a.id; p.name = a.name || ''; p.phone = a.phone || ''; p.barberId = a.barberId || ''; p.email = a.email || (custById(a.customerId) || {}).email || '';
+    const p = blankPos(); p.apptId = a.id; p.name = a.name || ''; p.phone = a.forOther && !a.bookerPhone ? '' : (a.phone || ''); p.forOther = a.forOther && !a.bookerPhone ? (a.bookerName || 'someone else') : ''; p.barberId = a.barberId || ''; p.email = a.email || (custById(a.customerId) || {}).email || '';
     p.deposit = depositPaid(a); p.depositMethod = a.deposit && a.deposit.method;
     p.lines = (a.serviceIds || []).map(svcById).filter(Boolean).map(s => withOption(s, a.options)).map(s => ({ kind: 'service', ref: s.id, name: s.name, price: s.price, qty: 1 }));
     // products the client asked us to set aside on the website ("Set aside for me: Liquid Pomade ×2; Sea Salt Spray")

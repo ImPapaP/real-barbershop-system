@@ -192,6 +192,9 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
 
   // Same client adding a service of another kind (e.g. nails with a haircut): one person, one down payment
   const sameClient = !!(vg && req.data.guest && req.data.guest.sameClient);
+  const guestPhone = vg && !sameClient ? normalizePhone(req.data.guest.phone) : '';
+  if (vg && !sameClient && req.data.guest.phone && !guestPhone) throw new HttpsError('invalid-argument', 'Second person: check their mobile number, like 0917 123 4567, or leave it blank.');
+  if (guestPhone && guestPhone === v.phone) throw new HttpsError('invalid-argument', 'Second person: that’s your number. Enter theirs, or leave it blank.');
   // Pay online (PayMongo checkout) or send to the shop's GCash and upload a screenshot for the shop to check.
   const manual = req.data && req.data.payMethod === 'gcash' && !!(info.shop && info.shop.gcashNumber) && pol.manualGcash !== false;
   const onlineOff = pol.onlinePay === false; // switched off in Shop setup until PayMongo approves the shop
@@ -256,7 +259,8 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
       grefs[gpick].forEach((r, i) => tx.set(r, { barberId: gb, date: vg.date, time: vg.times[i], state: free ? 'booked' : 'held', holdUntil: free ? 0 : holdUntil, bookingId: gid }));
       tx.set(apptRef(gid), {
         code: bookingCode(), token: newToken(), source: 'online', status: free ? 'booked' : 'pending_payment', notify: false, groupOf: id, bookedBy: v.name, payMethod: free ? 'none' : manual ? 'gcash' : 'online', ...(sameClient ? { addOnOf: id } : {}),
-        name: vg.name, phone: v.phone, email: v.email, notes: v.notes, customerId: '',
+        // booking for someone else: their own number (optional) keeps their visits and loyalty stamps separate from the booker's
+        name: vg.name, ...(guestPhone ? { phone: guestPhone, bookerPhone: v.phone } : { phone: v.phone }), ...(sameClient ? {} : { forOther: true, bookerName: v.name }), email: guestPhone ? '' : v.email, notes: v.notes, customerId: '',
         serviceIds: vg.serviceIds, options: cleanOptions(info, vg.serviceIds, req.data.options), mins: vg.mins, date: vg.date, time: vg.time, startAt: vg.at, barberId: gb, ...(anyGuest ? { anyBarber: true } : {}),
         blocks: grefs[gpick].map(r => r.id), holdUntil: free ? 0 : holdUntil,
         deposit: depGuest ? { amount: depGuest, status: 'unpaid' } : { amount: 0, status: 'none' }, reminders: {}, reschedules: 0, createdAt: now
