@@ -642,6 +642,7 @@ function guestBox(times) {
   const opts = guestOptions(times), gs = guestSvcs();
   return `<div class="guest-box"><div class="row" style="justify-content:space-between"><b>Second person</b><button type="button" class="link-btn" data-act="guestOff">Remove</button></div>
     <div class="field${showErr('gname') && detailErrors().gname ? ' has-err' : ''}"><label for="bk-gname">Their first and last name <span class="req" aria-hidden="true">*</span></label><input id="bk-gname" data-bind="bk.guest.name" data-touch="gname" value="${esc(g.name)}" autocomplete="off" autocapitalize="words" placeholder="e.g. Miguel Santos" required aria-required="true" aria-describedby="bk-gname-tip" data-live><p class="field-hint" id="bk-gname-tip">Use <b>their</b> name, not yours, so the visit, receipt and loyalty stamps go to them.</p>${showErr('gname') && detailErrors().gname ? `<p class="field-err">${esc(detailErrors().gname)}</p>` : ''}</div>
+    <div class="field${showErr('gphone') && detailErrors().gphone ? ' has-err' : ''}"><label for="bk-gphone">Their mobile number <span class="opt">(optional)</span></label><input id="bk-gphone" type="tel" inputmode="tel" data-bind="bk.guest.phone" data-touch="gphone" value="${esc(g.phone || '')}" autocomplete="off" placeholder="0917 123 4567" data-live aria-describedby="bk-gphone-tip">${showErr('gphone') && detailErrors().gphone ? `<p class="field-err">${esc(detailErrors().gphone)}</p>` : `<p class="field-hint" id="bk-gphone-tip">So their visits and loyalty card are their own. Leave blank if they don’t have one; texts about their visit come to you.</p>`}</div>
     <div><p class="small" style="font-weight:700;margin:0 0 8px">Their services</p>
       <div class="seg" role="group" aria-label="Their services"><button type="button" data-act="guestOwn" data-v="0" aria-pressed="${!g.own}">Same as mine</button><button type="button" data-act="guestOwn" data-v="1" aria-pressed="${g.own}">Choose different</button></div>
       ${g.own ? guestPicker() : `<p class="muted small" style="margin:8px 0 0">${esc(chosen().map(x => x.name).join(', '))}</p>`}</div>
@@ -694,7 +695,8 @@ function detailErrors() {
   if (b.guest.on) {
     const gn = b.guest.name.trim(), same = x => x.toLowerCase().replace(/[^a-z]/g, '');
     if (!b.guest.self && gn.split(/\s+/).filter(Boolean).length < 2) e.gname = 'Enter the second person’s first and last name.';
-    else if (!b.guest.self && (same(gn) === same(joinName(b.first, b.last)) || (b.first && same(gn) === same(b.first)))) e.gname = 'That’s your name. Enter the other person’s own name, so their visit and loyalty stamps go to them.';
+    if (!b.guest.self && (b.guest.phone || '').trim()) { if (!validPhone(b.guest.phone)) e.gphone = 'Check their mobile number, like 0917 123 4567, or leave it blank.'; else if (b.guest.phone.replace(/\D/g, '').slice(-10) === b.phone.replace(/\D/g, '').slice(-10)) e.gphone = 'That’s your number. Enter theirs, or leave it blank.'; }
+    if (!e.gname && !b.guest.self && (same(gn) === same(joinName(b.first, b.last)) || (b.first && same(gn) === same(b.first)))) e.gname = 'That’s your name. Enter the other person’s own name, so their visit and loyalty stamps go to them.';
     if (!guestValid()) e.gsvc = 'Pick the second person’s services.'; else if (!b.guest.mode) e.gmode = 'Pick when the second person comes.'; else if (b.guest.mode === 'pick' && !guestPick(availableTimes(info(), { services: chosen(), date: b.date, barberId: b.barber }, S.slots))) e.gmode = 'Pick a day and time for the second person.';
   }
   if (!b.consent) e.consent = 'Please agree to the Booking Terms and Privacy Policy.';
@@ -789,7 +791,7 @@ function booker() {
       ${due ? payChoice() : ''}
       <p class="muted small">${!due ? 'No down payment needed with this barber. You pay at the shop after your cut.' : S.pay === 'gcash' ? 'Your slot is held for 30 minutes while you send the payment and upload the screenshot.' : `Your slot is held for ${pol.holdMinutes} minutes while you pay.`}</p>
       ${S.err ? `<p class="err shake" role="alert">${esc(S.err)}</p>` : ''}
-      ${st.when && !st.details ? `<p class="muted small" id="pay-missing">${S.tried ? `Still needed: ${esc(Object.keys(detailErrors()).map(k => ({ first: 'your first name', last: 'your last name', phone: 'mobile number', email: 'email', consent: 'agreeing to the terms', gname: 'second person’s name', gsvc: 'their services', gmode: 'when they come' }[k])).join(', '))}.` : 'Fill in your details to continue.'}</p>` : ''}
+      ${st.when && !st.details ? `<p class="muted small" id="pay-missing">${S.tried ? `Still needed: ${esc(Object.keys(detailErrors()).map(k => ({ first: 'your first name', last: 'your last name', phone: 'mobile number', email: 'email', consent: 'agreeing to the terms', gname: 'second person’s name', gphone: 'second person’s number', gsvc: 'their services', gmode: 'when they come' }[k])).join(', '))}.` : 'Fill in your details to continue.'}</p>` : ''}
       <button type="button" class="btn btn-accent btn-lg pay-btn" data-act="pay" ${st.when && !S.busy ? '' : 'disabled'} ${st.details ? '' : 'aria-describedby="pay-missing"'}>${S.busy ? '<span class="spinner"></span> Securing your slot…' : !due ? `Confirm booking ${ic('arrow')}` : S.pay === 'gcash' ? `Book and pay ${m(due)} by GCash ${ic('arrow')}` : `Pay ${m(due)} deposit${due > pol.deposit ? 's' : ''} ${ic('arrow')}`}</button>
       <p class="paynote">${ic('check')} ${!due ? 'Confirmed right away. We send your booking link by email.' : S.pay === 'gcash' ? `Next: send ${m(due)} to our GCash and upload the screenshot. We confirm it as soon as we see it.` : 'Secure payment by PayMongo: GCash, Maya, card or QR Ph'}</p>
     </div>
@@ -1209,7 +1211,7 @@ const ACT = {
     const errs = detailErrors();
     if (Object.keys(errs).length) {
       S.tried = true; S.err = ''; S.bkOpen = 4; if (Object.keys(errs).some(k => k[0] === 'g')) S.bkMore = true; renderBooker();
-      const first = { first: 'bk-first', last: 'bk-last', phone: 'bk-phone', email: 'bk-email', gname: 'bk-gname', consent: 'bk-consent' }[Object.keys(errs)[0]];
+      const first = { first: 'bk-first', last: 'bk-last', phone: 'bk-phone', email: 'bk-email', gname: 'bk-gname', gphone: 'bk-gphone', consent: 'bk-consent' }[Object.keys(errs)[0]];
       const el = first && document.getElementById(first) || document.querySelector('.guest-box');
       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) setTimeout(() => el.focus({ preventScroll: true }), 350); }
       return;
@@ -1223,7 +1225,7 @@ const ACT = {
       const r = await call('createBooking', { serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), barberId: b.barber, date: b.date, time: b.time, options: chosenOpts(), name: joinName(b.first, b.last), first: tidyName(b.first), last: tidyName(b.last), phone: b.phone, email: b.email, birthday: bdayOf(b), notes: b.notes, consent: b.consent,
         payMethod: gcashOnly() ? 'gcash' : payChoice() ? S.pay : 'online', promo: S.promo.applied ? S.promo.applied.code : '',
         ...(prodNote() ? { notes: [b.notes, `Set aside for me: ${prodNote()}`].filter(Boolean).join(' · ') } : {}),
-        ...(gp ? { guest: { name: b.guest.self ? b.name.trim() : b.guest.name.trim(), ...(b.guest.self ? { sameClient: true } : {}), time: gp.time, barberId: gp.barberId, ...(gp.mode === 'pick' && gp.date !== b.date ? { date: gp.date } : {}), ...(b.guest.own ? { serviceIds: guestSvcs().map(x => x.id) } : {}) } } : {}) });
+        ...(gp ? { guest: { name: b.guest.self ? b.name.trim() : b.guest.name.trim(), ...(!b.guest.self && (b.guest.phone || '').trim() ? { phone: b.guest.phone.trim() } : {}), ...(b.guest.self ? { sameClient: true } : {}), time: gp.time, barberId: gp.barberId, ...(gp.mode === 'pick' && gp.date !== b.date ? { date: gp.date } : {}), ...(b.guest.own ? { serviceIds: guestSvcs().map(x => x.id) } : {}) } } : {}) });
       await sendRef(b, r);
       saveMe(); clearDraft();
       try { localStorage.setItem('lastBooking', JSON.stringify({ id: r.id, token: r.token, ...when })); } catch (_) {}

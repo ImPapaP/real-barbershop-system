@@ -369,7 +369,7 @@ const FUNCS = {
     });
     if (guest) store.set('appointments/' + gid, {
       code: code.slice(0, 5) + '2', token: Math.random().toString(36).slice(2, 14), source: 'online', ...st, notify: false, groupOf: id, bookedBy: d.name.trim(), ...(d.guest.sameClient ? { addOnOf: id } : {}),
-      name: guest.name, phone: d.phone.trim(), email: d.email.trim(), notes: d.notes || '', customerId: '',
+      name: guest.name, ...(!d.guest.sameClient && d.guest.phone ? { phone: String(d.guest.phone).trim(), bookerPhone: d.phone.trim() } : { phone: d.phone.trim() }), ...(d.guest.sameClient ? {} : { forOther: true, bookerName: d.name.trim() }), email: !d.guest.sameClient && d.guest.phone ? '' : d.email.trim(), notes: d.notes || '', customerId: '',
       serviceIds: guest.services.map(s => s.id), options: cleanOptions(I, guest.services.map(s => s.id), d.options), mins: Math.max(pol.step, sum(guest.services, s => s.mins ?? pol.step)), date: guest.date, time: guest.time, startAt: startMs(guest.date, guest.time), barberId: guest.barberId, ...(d.guest.barberId ? {} : { anyBarber: true }),
       deposit: depGuest ? { ...depOf(depGuest), ...(manual ? {} : { paidWith: id }) } : d.guest.sameClient && depMain ? { amount: 0, status: dep.status, paidWith: id } : { amount: 0, status: 'none' }, reminders: {}, reschedules: 0, createdAt: Date.now()
     });
