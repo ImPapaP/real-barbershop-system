@@ -52,6 +52,8 @@ test('request rules', () => {
   const bad = (patch, msg) => { const v = validateRequest(info, { ...base, ...patch }, NOW); assert.equal(v.ok, false, msg); return v.error; };
   bad({ consent: false }, 'consent');
   bad({ email: 'nope' }, 'email');
+  bad({ email: '' }, 'email is required');
+  { const v = validateRequest(info, { ...base, first: ' Juan ', last: 'Dela  Cruz' }, NOW); assert.equal(v.ok, true); assert.equal(v.name, 'Juan Dela Cruz'); assert.equal(v.last, 'Dela Cruz'); }
   bad({ serviceIds: ['old'] }, 'inactive service');
   bad({ serviceIds: ['cut', 'blow'] }, 'mixed groups');
   bad({ date: '2026-11-09' }, 'closed Monday');

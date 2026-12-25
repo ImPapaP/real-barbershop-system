@@ -103,7 +103,8 @@ async function notify(kind, id, a, info, { sms = true, email = true, shop = null
   const mailCfg = { user: SHOP_EMAIL.value(), pass: GMAIL_APP_PASSWORD.value(), fromName: (info.shop && info.shop.name) || 'Barbershop' };
   const results = {};
   if (sms && a.phone) results.sms = await sendSms(smsCfg, a.phone, smsText(kind, v, info));
-  if (email && a.email && a.token) results.email = await sendEmail(mailCfg, a.email, emailContent(kind, v, info, bookingLink(id, a.token)));
+  if (email && a.email && a.token && a.emailNotify !== false) results.email = // texts always go; emails only if the client said yes when booking
+     await sendEmail(mailCfg, a.email, emailContent(kind, v, info, bookingLink(id, a.token)));
   if (shop) results.shop = await sendEmail(mailCfg, SHOP_EMAIL.value(), emailContent(shop, v, info, `${site()}/r3al-hq-7m2k/#schedule`));
   if (!kind.startsWith('shop_') && a.phone && a.token) results.push = await pushClient(a.phone, smsText(kind, v, info), bookingLink(id, a.token), `${kind}-${id}`, info);
   await apptRef(id).update({ notices: FieldValue.arrayUnion({ at: Date.now(), kind, ...results }) }).catch(() => {});
@@ -249,7 +250,7 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
     refs[pick].forEach((r, i) => tx.set(r, { barberId: b, date: v.date, time: v.times[i], state: free ? 'booked' : 'held', holdUntil: free ? 0 : holdUntil, bookingId: id }));
     tx.set(apptRef(id), {
       code: bcode, token, source: 'online', status: free ? 'booked' : 'pending_payment', notify: true, payMethod: free ? 'none' : manual ? 'gcash' : 'online', ...(promo ? { promo } : {}),
-      name: v.name, ...(v.first ? { first: v.first, last: v.last } : {}), phone: v.phone, email: v.email, notes: v.notes, customerId: '', ...(cleanBday(req.data.birthday) ? { birthday: cleanBday(req.data.birthday) } : {}),
+      name: v.name, ...(v.first ? { first: v.first, last: v.last } : {}), emailNotify: req.data.emailNotify !== false, phone: v.phone, email: v.email, notes: v.notes, customerId: '', ...(cleanBday(req.data.birthday) ? { birthday: cleanBday(req.data.birthday) } : {}),
       serviceIds: v.serviceIds, options: cleanOptions(info, v.serviceIds, req.data.options), mins: v.mins, date: v.date, time: v.time, startAt: v.at, barberId: b, ...(anyMain ? { anyBarber: true } : {}),
       blocks: refs[pick].map(r => r.id), holdUntil: free ? 0 : holdUntil, guests: gid ? [gid] : [],
       deposit: depMain ? { amount: depMain, status: 'unpaid' } : { amount: 0, status: 'none' }, reminders: {}, reschedules: 0, createdAt: now
@@ -260,7 +261,7 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
       tx.set(apptRef(gid), {
         code: bookingCode(), token: newToken(), source: 'online', status: free ? 'booked' : 'pending_payment', notify: false, groupOf: id, bookedBy: v.name, payMethod: free ? 'none' : manual ? 'gcash' : 'online', ...(sameClient ? { addOnOf: id } : {}),
         // booking for someone else: their own number (optional) keeps their visits and loyalty stamps separate from the booker's
-        name: vg.name, ...(guestPhone ? { phone: guestPhone, bookerPhone: v.phone } : { phone: v.phone }), ...(sameClient ? {} : { forOther: true, bookerName: v.name }), email: guestPhone ? '' : v.email, notes: v.notes, customerId: '',
+        name: vg.name, ...(guestPhone ? { phone: guestPhone, bookerPhone: v.phone } : { phone: v.phone }), ...(sameClient ? {} : { forOther: true, bookerName: v.name }), email: guestPhone ? '' : v.email, emailNotify: req.data.emailNotify !== false, notes: v.notes, customerId: '',
         serviceIds: vg.serviceIds, options: cleanOptions(info, vg.serviceIds, req.data.options), mins: vg.mins, date: vg.date, time: vg.time, startAt: vg.at, barberId: gb, ...(anyGuest ? { anyBarber: true } : {}),
         blocks: grefs[gpick].map(r => r.id), holdUntil: free ? 0 : holdUntil,
         deposit: depGuest ? { amount: depGuest, status: 'unpaid' } : { amount: 0, status: 'none' }, reminders: {}, reschedules: 0, createdAt: now
