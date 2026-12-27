@@ -2653,3 +2653,27 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 #oops.out{opacity:0;transform:translateY(-8px)}
 .si-eye{display:grid;place-items:center;width:40px;height:40px;padding:0}
 .si-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* payment step: R3AL Barbers frame around the shop's InstaPay QR (only the QR is uploaded) */
+.qr-frame{margin:0 auto 18px;width:min(420px,100%);background:#0b0b0c;color:#f3f3f3;border-radius:22px;padding:22px 18px 16px;display:grid;gap:16px;text-align:center;forced-color-adjust:none}
+.qf-head{display:grid;justify-items:center;gap:4px}
+.qf-head img{width:56px;height:56px;border-radius:50%}
+.qf-head b{font-family:var(--f-display,inherit);font-size:clamp(24px,6vw,30px);letter-spacing:.04em;line-height:1.1}
+.qf-head span{font-size:13px;color:#bdbdbd}
+.qf-head i{display:block;width:56px;height:4px;border-radius:2px;background:#c8102e;margin-top:6px}
+.qf-card{background:#fff;color:#0b0b0c;border-radius:16px;padding:18px 14px 16px;display:grid;justify-items:center;gap:6px}
+.qf-title{margin:0;font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:15px}
+.qf-title em{display:block;font-style:normal;color:#c8102e;font-size:17px}
+.qf-amt{margin:2px 0 4px;font-size:28px;font-weight:800;line-height:1}
+.qf-amt small{font-size:13px;font-weight:600;color:#555}
+.qf-qr{width:min(320px,74vw);max-width:100%;height:auto;aspect-ratio:1;image-rendering:pixelated;display:block}
+.qf-name{margin:6px 0 0;font-weight:800;font-size:17px}
+.qf-sub{margin:0;font-size:13px;color:#555}
+.qf-ip{display:inline-block;background:#0b3d91;color:#fff;font-weight:800;font-size:11px;padding:2px 7px;border-radius:5px;letter-spacing:.02em}
+.qr-frame figcaption{font-size:13px;color:#d0d0d0;line-height:1.5}
+.qr-frame figcaption a{color:#fff;font-weight:700}
+/* booking details: names side by side, labels and boxes lined up even when one shows an error */
+.name-row{align-items:start}
+.name-row > .field{min-width:0}
+.guest-out{margin:2px 0 4px}
+.guest-out .add-guest{display:flex;align-items:center;gap:10px;width:100%;justify-content:flex-start;padding:14px 16px;border:1.5px dashed var(--line-2);border-radius:14px;background:var(--surface);font-weight:700;text-decoration:none}
+.guest-out .add-guest:hover{border-color:var(--ink)}

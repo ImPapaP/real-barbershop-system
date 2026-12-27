@@ -49,8 +49,8 @@ export function vSetup() {
         <div class="fgrid">${field('Phone', `<input id="sh-phone" name="phone" value="${esc(sh.phone)}">`, 'sh-phone')}${field('Facebook page', `<input id="sh-fb" name="facebook" value="${esc(sh.facebook || '')}">`, 'sh-fb')}</div>
         <div class="fgrid">${field('Instagram', `<input id="sh-ig" name="instagram" value="${esc(sh.instagram || '')}" placeholder="https://www.instagram.com/...">`, 'sh-ig')}${field('Messenger link (optional)', `<input id="sh-msg" name="messenger" value="${esc(sh.messenger || '')}" placeholder="Made from your Facebook page if empty">`, 'sh-msg')}</div>
         ${field('How to find us (shown under the map)', `<textarea id="sh-dir" name="directions" rows="2" maxlength="240" placeholder="e.g. Ground floor, beside the escalator. Jeepneys to Antipolo Cathedral stop in front.">${esc(sh.directions || '')}</textarea>`, 'sh-dir')}
-        </div></details><details class="fgroup"><summary>GCash for down payments</summary><div class="stack"><div class="fgrid">${field('GCash number for down payments', `<input id="sh-gcash" name="gcashNumber" value="${esc(sh.gcashNumber || '')}" inputmode="tel">`, 'sh-gcash')}${field('GCash account name', `<input id="sh-gname" name="gcashName" value="${esc(sh.gcashName || '')}">`, 'sh-gname')}</div>
-          <div class="field"><label>GCash QR code (shown on the payment step)</label><div class="row" id="gq-img">${gqHTML(sh.gcashQr)}</div><p class="hint">In GCash: <b>QR → Receive → Download QR</b>, then upload the picture here. Clients can scan it or upload it in their own GCash.</p></div>
+        </div></details><details class="fgroup"><summary>InstaPay QR / GCash for down payments</summary><div class="stack"><div class="fgrid">${field('GCash number for down payments', `<input id="sh-gcash" name="gcashNumber" value="${esc(sh.gcashNumber || '')}" inputmode="tel">`, 'sh-gcash')}${field('GCash account name', `<input id="sh-gname" name="gcashName" value="${esc(sh.gcashName || '')}">`, 'sh-gname')}</div>
+          <div class="field"><label>InstaPay QR code (shown on the payment step)</label><div class="row" id="gq-img">${gqHTML(sh.gcashQr)}</div><p class="hint">In GCash: <b>QR → Receive → Download QR</b>, then upload that screenshot here. Only the QR code is kept; the website puts it in the R3AL Barbers frame. Clients scan it with GCash, Maya or any bank app (InstaPay).</p></div>
         </div></details><details class="fgroup"><summary>Official receipts (BIR) and currency</summary><div class="stack"><fieldset class="field"><legend>Official receipts (BIR)</legend>
           <label class="row small"><input type="checkbox" id="sh-or" name="orEnabled" ${sh.orEnabled ? 'checked' : ''}> Number every receipt in order (official receipt numbers)</label>
           <div class="fgrid three">${field('Number starts with', `<input id="sh-orp" name="orPrefix" value="${esc(sh.orPrefix || 'OR-')}" maxlength="10">`, 'sh-orp')}${field('Next number', `<input id="sh-orn" name="orNext" type="number" min="1" placeholder="${esc(S.orNext || 1)}">`, 'sh-orn')}${field('TIN', `<input id="sh-tin" name="tin" value="${esc(sh.tin || '')}" placeholder="000-000-000-000">`, 'sh-tin')}</div>
@@ -350,6 +350,24 @@ export function autoBadge() {
   const code = document.getElementById('hp-code'), b = document.getElementById('hp-badge'); if (!code || !b || (b.value && !b.dataset.auto)) return;
   const p = S.promos.find(x => x.id === code.value); b.value = p ? (p.kind === 'amount' ? `₱${p.value} OFF` : `${p.value}% OFF`) : ''; b.dataset.auto = '1';
 }
+// Finds the QR code in an uploaded picture (a GCash screenshot, a poster…) and cuts it out with a white border,
+// redrawn sharp at 900 px. Returns a PNG blob, or null when there's no readable QR code.
+function loadJsQr() { return window.jsQR ? Promise.resolve(window.jsQR) : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = new URL('../vendor/jsQR.js', import.meta.url).href; sc.onload = () => ok(window.jsQR); sc.onerror = no; document.head.appendChild(sc); }); }
+async function cropQr(file) {
+  const jsQR = await loadJsQr(), url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height)), cw = Math.round(img.width * k), ch = Math.round(img.height * k);
+    const c = document.createElement('canvas'); c.width = cw; c.height = ch; const x = c.getContext('2d'); x.drawImage(img, 0, 0, cw, ch);
+    const hit = jsQR(x.getImageData(0, 0, cw, ch).data, cw, ch); if (!hit) return null;
+    const L = hit.location, xs = [L.topLeftCorner.x, L.topRightCorner.x, L.bottomLeftCorner.x, L.bottomRightCorner.x], ys = [L.topLeftCorner.y, L.topRightCorner.y, L.bottomLeftCorner.y, L.bottomRightCorner.y];
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), side = Math.max(x1 - x0, y1 - y0), m = 0.06; // white quiet zone added around the code, nothing else from the picture
+    const out = document.createElement('canvas'), N = 900; out.width = out.height = N; const o = out.getContext('2d');
+    o.fillStyle = '#fff'; o.fillRect(0, 0, N, N); o.imageSmoothingEnabled = false;
+    const q = N / (1 + m * 2); o.drawImage(c, x0, y0, side, side, (N - q) / 2, (N - q) / 2, q, q);
+    return await new Promise(ok => out.toBlob(ok, 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
+}
 const gqHTML = url => `${url ? `<img class="gq-thumb" src="${esc(siteUrl(url))}" alt="GCash QR code">` : ''}<label class="btn btn-sm upload">${url ? 'Replace QR' : 'Upload QR'}<input type="file" accept="image/*" data-upload="gcashqr" hidden></label>${url ? '<button type="button" class="btn btn-sm btn-ghost" data-act="gcashQrOff">Remove</button>' : ''}`;
 ACT.gcashQrOff = async el => { if (!armed(el)) return; if (await saveInfo({ shop: { ...info().shop, gcashQr: '' } })) { const w = document.getElementById('gq-img'); if (w) w.innerHTML = gqHTML(''); toast('QR removed'); } };
 export async function handleUpload(input) {
@@ -357,7 +375,10 @@ export async function handleUpload(input) {
   if (kind === 'gcashqr') { // kept sharp (light compression) so phones can still read it
     const w = document.getElementById('gq-img'); if (w) w.innerHTML = '<span class="spinner"></span> Uploading…';
     let url = info().shop.gcashQr || '';
-    try { const up = await uploadImage(await resizeImage(files[0], 1000, 0.95), 'payment'); if (await saveInfo({ shop: { ...info().shop, gcashQr: up.url } })) { url = up.url; toast('GCash QR saved'); } }
+    try {
+      const qr = await cropQr(files[0]); // just the code, so the website's branded frame goes around it
+      if (!qr) { toast('Couldn’t find a QR code in that picture. Try a clearer screenshot of the QR.', 'bad'); if (w) w.innerHTML = gqHTML(url); return; }
+      const up = await uploadImage(qr, 'payment'); if (await saveInfo({ shop: { ...info().shop, gcashQr: up.url } })) { url = up.url; toast('QR saved'); } }
     catch (e) { toast(/^storage\//.test(e.code || '') ? 'Uploads need Firebase Storage.' : 'Couldn’t upload the QR.', 'bad'); }
     if (w) w.innerHTML = gqHTML(url); return;
   }

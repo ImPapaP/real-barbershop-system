@@ -59,19 +59,29 @@ function loyaltyCard(b) {
     <div class="stamps" aria-hidden="true">${loyaltyStamps(L, st.k)}</div></section>`;
 }
 const methodName = k => ({ gcash: 'GCash', paymaya: 'Maya', card: 'card', qrph: 'QR Ph', grab_pay: 'GrabPay' }[k] || k);
-// ---------- pay by GCash: send, then upload the screenshot ----------
+// ---------- pay by InstaPay QR (GCash, Maya or any bank app), then upload the screenshot ----------
+// The shop uploads only the QR (Shop setup); the branded frame around it is drawn here, so a new QR is just a new upload.
+function qrFrame(g, amt, ppl) {
+  const sh = info().shop || {};
+  return `<figure class="qr-frame" aria-label="InstaPay QR code for the down payment">
+    <div class="qf-head"><img src="assets/logo-192.png" alt="" width="64" height="64"><b>${esc(sh.wordmark || 'R3AL BARBERS')}</b><span>${esc([sh.city || 'Antipolo', sh.tagline || 'Best looks realized.'].filter(Boolean).join(' · '))}</span><i aria-hidden="true"></i></div>
+    <div class="qf-card"><p class="qf-title">Scan to pay your <em>down payment</em></p><p class="qf-amt">${m(amt)}${ppl > 1 ? ' <small>for 2 people</small>' : ''}</p>
+      <img class="qf-qr" src="${esc(g.qr)}" alt="InstaPay QR code" loading="eager">
+      ${g.name ? `<p class="qf-name">${esc(g.name)}</p>` : ''}<p class="qf-sub"><span class="qf-ip">InstaPay</span> QR Ph · GCash, Maya or any bank app</p></div>
+    <figcaption>On this phone? <a href="${esc(g.qr)}" target="_blank" rel="noopener" download="real-barbers-qr.png">Save the QR</a>, then choose <b>Upload QR</b> in your app.</figcaption></figure>`;
+}
 function gcashPay(b) {
   const pol = b.policy, ppl = 1 + (b.guests || []).length, amt = pol.deposit * ppl, P = S.proof, g = b.gcash || {};
   if (b.proof && b.proof.status === 'review') return `<div class="status-hero">${chipHTML('info', '◷', 'Checking your payment')}<h1>Got your screenshot</h1>
     <p class="muted">We’re matching it with our GCash. You’ll get a text and email once your booking is confirmed, usually within the hour during shop hours. Your slot${ppl > 1 ? 's stay' : ' stays'} reserved meanwhile.</p></div>${details(b)}${guestsCard(b)}`;
   const left = Math.max(0, Math.ceil((b.holdUntil - Date.now()) / 60000));
   if (!left) return `<div class="status-hero">${chipHTML('mute', '–', 'Not confirmed')}<h1>Your hold ran out</h1><p class="muted">The screenshot didn’t arrive within the time limit, so the slot was released. Already paid? Call <b>${esc(info().shop.phone)}</b> and we’ll sort it out.</p><a class="btn btn-accent btn-lg" href="${esc(b.rebook || './#book')}">Book again</a></div>`;
-  return `<div class="status-hero">${chipHTML('warn', '●', 'Waiting for deposit')}<h1>Pay by GCash</h1><p class="muted">Your slot${ppl > 1 ? 's are' : ' is'} held for ${left} more minute${left === 1 ? '' : 's'}. Send the down payment, then upload the screenshot here.</p></div>
+  return `<div class="status-hero">${chipHTML('warn', '●', 'Waiting for deposit')}<h1>Pay the down payment</h1><p class="muted">Your slot${ppl > 1 ? 's are' : ' is'} held for ${left} more minute${left === 1 ? '' : 's'}. Pay ${m(amt)} by InstaPay QR, then upload the screenshot here.</p></div>
     <section class="panel gcash-steps">
-      ${g.qr ? `<div class="gq-card"><img src="${esc(g.qr)}" alt="Our GCash QR code for the down payment" width="240" height="240" loading="eager">
-        <p class="small"><b>Scan or upload this QR in GCash</b> (Pay QR). On this phone: <a href="${esc(g.qr)}" target="_blank" rel="noopener" download="gcash-qr.jpg">save the QR</a>, then in GCash tap <b>Pay QR → Upload QR</b> and pick it. Works with Maya and bank apps too (InstaPay).</p></div>` : ''}
+      ${g.qr ? qrFrame(g, amt, ppl) : ''}
       <ol class="steps-ol">
-        <li><span>Open GCash and send <b class="big">${m(amt)}</b>${ppl > 1 ? ' (2 people)' : ''} to<br><b class="big">${esc(g.number)}</b>${g.name ? ` · ${esc(g.name)}` : ''} <button type="button" class="btn btn-sm btn-ghost" data-act="copy" data-text="${esc(String(g.number).replace(/\s/g, ''))}">Copy number</button><small class="alt-pay"><b>Not using GCash?</b> From Maya or any bank app, send by <b>InstaPay</b>: pick <b>GCash</b> as the bank and use ${esc(g.number)} as the account number. ${g.name ? `It shows the name ${esc(g.name)}${/\.$/.test(g.name) ? '' : '.'}` : ''} Your bank may charge a small fee.</small></span></li>
+        <li><span>${g.qr ? `Open <b>GCash, Maya or your bank app</b>, tap <b>Scan QR</b> (or <b>Upload QR</b> if you saved it) and pay <b class="big">${m(amt)}</b>${ppl > 1 ? ' (2 people)' : ''}.` : `Pay <b class="big">${m(amt)}</b>${ppl > 1 ? ' (2 people)' : ''} by GCash or InstaPay to the number below.`}
+          ${g.number ? `<small class="alt-pay">${g.qr ? 'No QR scanner? ' : ''}Send to <b>${esc(g.number)}</b>${g.name ? ` · ${esc(g.name)}` : ''} (GCash, or InstaPay from Maya or any bank) <button type="button" class="btn btn-sm btn-ghost" data-act="copy" data-text="${esc(String(g.number).replace(/\s/g, ''))}">Copy number</button></small>` : ''}</span></li>
         <li><span>Take a screenshot of the receipt that shows the amount and reference number.</span></li>
         <li><span>Upload it below. We confirm it and text you.</span></li>
       </ol>
