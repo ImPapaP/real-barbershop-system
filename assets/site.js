@@ -770,9 +770,9 @@ function booker() {
         ${fieldIn('Email', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email" enterkeyhint="done"', false, 'We text your booking updates to your mobile number.')}
       </div>
       <label class="check bk-mailopt"><input type="checkbox" data-bind="bk.emailNotify" ${S.bk.emailNotify !== false ? 'checked' : ''}> Also email me my booking, reminders and receipts</label>
-      ${st.when && !S.bk.guest.self ? `<details class="more-opts guest-opts" id="bk-guest" ${S.bk.guest.on ? 'open' : ''}><summary><span>${ic('user')} Booking for someone else too? <span class="opt">(optional)</span></span><small>${S.bk.guest.on ? esc(S.bk.guest.name.trim() || 'Second person added') : 'Add a second person to this booking'}</small></summary>
-        <div class="more-in">${S.bk.guest.on ? guestBox(times) : ''}</div></details>` : ''}
-      <details class="more-opts" id="bk-more" ${moreOpen() ? 'open' : ''}><summary><span>Add more <span class="opt">(optional)</span></span><small>${esc(moreSummary())}</small></summary>
+      ${st.when && !S.bk.guest.self ? `<details class="more-opts guest-opts" id="bk-guest" ${S.bk.guest.on ? 'open' : ''}><summary><span class="mo-ic">${ic('user')}</span><span class="mo-tx"><span>Add a second person <span class="opt">(optional)</span></span><small>${S.bk.guest.on ? esc(S.bk.guest.name.trim() || 'Second person added') : 'Booking for someone else too?'}</small></span></summary>
+        ${S.bk.guest.on ? `<div class="more-in">${guestBox(times)}</div>` : ''}</details>` : ''}
+      <details class="more-opts guest-opts" id="bk-more" ${moreOpen() ? 'open' : ''}><summary><span class="mo-ic">${ic('camera')}</span><span class="mo-tx"><span>Add more <span class="opt">(optional)</span></span><small>${esc(moreSummary())}</small></span></summary>
         <div class="more-in">
           ${refBox('bk')}
           <div class="field"><label for="bk-notes">Notes <span class="opt">(optional)</span></label><textarea id="bk-notes" data-bind="bk.notes" rows="2" placeholder="Style, anything we should know">${esc(b.notes)}</textarea></div>
