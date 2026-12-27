@@ -754,7 +754,7 @@ function booker() {
     <section class="${cls(2)}" id="st-2" ${st.picked ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.picked ? 'ok' : ''}">${chk('n2', st.picked, 2)}</span><h3>Choose your ${staffWord(b.group)}</h3>${fold(2)}</div>${back(2, 1, 'services')}
       <div class="pick barbers-pick">
         <button type="button" class="pickcard" data-act="bkBarber" data-id="" aria-pressed="${!b.barber}" ${st.picked ? '' : 'disabled'}><span class="av any">${ic('scissors')}</span><b>Any available</b><small>The shop picks your barber</small></button>
-        ${bars.map(x => `<button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small>${x.noDeposit ? '<small class="nodep">No down payment</small>' : ''}</button>`).join('')}
+        ${bars.map(x => `<button type="button" class="pickcard" data-act="bkBarber" data-id="${esc(x.id)}" aria-pressed="${b.barber === x.id}" ${st.picked ? '' : 'disabled'}><span class="av">${x.photo ? `<img src="${esc(x.photo)}" alt="">` : esc(initials(x.name))}</span><b>${esc(x.name)}</b><small>${esc(x.title || '')}</small></button>`).join('')}
       </div>
       ${st.picked ? next(3, `Continue with ${b.barber ? esc(barber(b.barber)?.name || '') : 'any available'}`) : ''}
     </section>
@@ -1250,6 +1250,8 @@ function oops(err, where) {
   const msg = String((err && (err.message || err)) || 'Unknown error').slice(0, 160);
   try { console.error('[REAL Barbers]', where, err); } catch (_) {}
   let box = document.getElementById('oops'); if (!box) { box = document.createElement('div'); box.id = 'oops'; box.setAttribute('role', 'alert'); document.body.appendChild(box); }
+  clearTimeout(oops.t); oops.t = setTimeout(() => { const b = document.getElementById('oops'); if (b) { b.classList.add('out'); setTimeout(() => b.remove(), 300); } }, 8000); // goes away by itself
+  box.classList.remove('out');
   box.innerHTML = `<b>Sorry, something went wrong.</b> Refresh the page and try again. If it keeps happening, call ${esc(info().shop.phone || 'the shop')}.<small>${esc(where)}: ${esc(msg)}</small><button type="button" aria-label="Close" onclick="this.parentNode.remove()">×</button>`;
 }
 window.addEventListener('error', e => { if (e && e.error) oops(e.error, 'page'); });

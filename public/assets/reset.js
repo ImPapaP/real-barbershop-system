@@ -3,6 +3,8 @@
 // Expired or used links get a "Send a new link" button that opens Forgot password on the sign-in page.
 import { checkReset, doReset, useCode, demo } from './fb.js';
 import { $, esc, STARTER, themeBtn } from './shared.js';
+// eye icon for show / hide password (crossed out while the password is showing)
+const EYE = on => on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c6 0 9.5 7 9.5 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C4 8.3 2.5 12 2.5 12S6 19 12 19c1.9 0 3.6-.6 5-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg>';
 
 const q = new URLSearchParams(location.search), CODE = q.get('code') || q.get('oobCode') || '';
 // Firebase sends every account email link here (one action URL for all templates): mode says which kind it is
@@ -44,7 +46,7 @@ function body() {
     <p class="si-sub">For <b>${esc(S.email)}</b>. Pick something only you know; the shop never asks for it.</p>
     <form id="rs-form" class="si-form" novalidate>
       <input type="email" autocomplete="username" value="${esc(S.email)}" hidden readonly>
-      <label class="si-field" for="rs-p1"><span class="si-lbl">New password</span><span class="si-in">${IC.lock}<input id="rs-p1" type="${S.show ? 'text' : 'password'}" autocomplete="new-password" value="${esc(S.p1)}" required aria-describedby="rs-rules"><button type="button" class="si-eye" data-act="eye" aria-label="${S.show ? 'Hide' : 'Show'} passwords" aria-pressed="${S.show}">${S.show ? 'Hide' : 'Show'}</button></span></label>
+      <label class="si-field" for="rs-p1"><span class="si-lbl">New password</span><span class="si-in">${IC.lock}<input id="rs-p1" type="${S.show ? 'text' : 'password'}" autocomplete="new-password" value="${esc(S.p1)}" required aria-describedby="rs-rules"><button type="button" class="si-eye" data-act="eye" aria-label="${S.show ? 'Hide' : 'Show'} passwords" aria-pressed="${S.show}" title="${S.show ? 'Hide' : 'Show'} passwords">${EYE(S.show)}</button></span></label>
       <label class="si-field" for="rs-p2"><span class="si-lbl">Type it again</span><span class="si-in">${IC.lock}<input id="rs-p2" type="${S.show ? 'text' : 'password'}" autocomplete="new-password" value="${esc(S.p2)}" required></span></label>
       <ul class="rs-rules" id="rs-rules" aria-live="polite">${list.map(([t, ok]) => `<li class="${ok ? 'ok' : ''}"><span aria-hidden="true">${ok ? '✓' : '•'}</span>${esc(t)}<span class="sr">${ok ? ' (done)' : ' (not yet)'}</span></li>`).join('')}</ul>
       ${S.err ? `<p class="si-err" role="alert">${esc(S.err)}</p>` : ''}
