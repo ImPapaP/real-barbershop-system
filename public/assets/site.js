@@ -765,15 +765,14 @@ function booker() {
       ${st.when ? next(4, 'Continue to your details') : ''}
     </section>
     <section class="${cls(4)}" id="st-4" ${st.when ? '' : 'aria-disabled="true"'}><div class="step-h"><span class="n ${st.details ? 'ok' : ''}">${chk('n4', st.details, 4)}</span><h3>Your details</h3>${open === 4 ? '<span class="req-note"><span class="req">*</span> Required</span>' : fold(4)}</div>${back(4, 3, 'date and time')}
-      <div class="fgrid">
-        <div class="fgrid fgrid-2">${fieldIn('First name', 'bk-first', 'first', 'text', 'given-name', 'Juan', 'autocapitalize="words" enterkeyhint="next"')}${fieldIn('Last name', 'bk-last', 'last', 'text', 'family-name', 'Dela Cruz', 'autocapitalize="words" enterkeyhint="next"')}</div>
-        ${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="13" enterkeyhint="next" data-fmt="phone"')}
+      <div class="fgrid fgrid-2 name-row">${fieldIn('First name', 'bk-first', 'first', 'text', 'given-name', 'Juan', 'autocapitalize="words" enterkeyhint="next"')}${fieldIn('Last name', 'bk-last', 'last', 'text', 'family-name', 'Dela Cruz', 'autocapitalize="words" enterkeyhint="next"')}</div>
+      <div class="fgrid fgrid-2 name-row">${fieldIn('Mobile number', 'bk-phone', 'phone', 'tel', 'tel', '0917 123 4567', 'inputmode="tel" maxlength="13" enterkeyhint="next" data-fmt="phone"')}
+        ${fieldIn('Email', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email" enterkeyhint="done"', false, 'We text your booking updates to your mobile number.')}
       </div>
-      ${fieldIn('Email', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email" enterkeyhint="done"', false, 'We text your booking updates to your mobile number.')}
       <label class="check bk-mailopt"><input type="checkbox" data-bind="bk.emailNotify" ${S.bk.emailNotify !== false ? 'checked' : ''}> Also email me my booking, reminders and receipts</label>
+      ${st.when ? `<div class="guest-out">${guestBox(times)}</div>` : ''}
       <details class="more-opts" id="bk-more" ${moreOpen() ? 'open' : ''}><summary><span>Add more <span class="opt">(optional)</span></span><small>${esc(moreSummary())}</small></summary>
         <div class="more-in">
-          ${st.when ? guestBox(times) : ''}
           ${refBox('bk')}
           <div class="field"><label for="bk-notes">Notes <span class="opt">(optional)</span></label><textarea id="bk-notes" data-bind="bk.notes" rows="2" placeholder="Style, anything we should know">${esc(b.notes)}</textarea></div>
           ${bdayBox('bk')}
@@ -920,8 +919,8 @@ function fieldIn(label, id, key, type, ac, ph = '', extra = '', optional = false
     ${hint && !err ? `<p class="field-hint" id="${id}-hint">${esc(hint)}</p>` : ''}${err ? `<p class="field-err" id="${id}-err">${esc(err)}</p>` : ''}</div>`;
 }
 // "Add more" fold in Your details: open when something in it is filled, or the client opened it
-const moreOpen = () => { const b = S.bk; return S.bkMore || b.guest.on || !!b.ref || !!b.notes.trim() || !!(b.bm || b.bd); };
-const moreSummary = () => { const b = S.bk, x = [b.guest.on && 'second person', b.ref && 'photo', b.notes.trim() && 'notes', bdayOf(b) && 'birthday'].filter(Boolean); return x.length ? x.join(', ') : 'Second person, photo of the cut, notes, birthday treat'; };
+const moreOpen = () => { const b = S.bk; return S.bkMore || !!b.ref || !!b.notes.trim() || !!(b.bm || b.bd); };
+const moreSummary = () => { const b = S.bk, x = [b.ref && 'photo', b.notes.trim() && 'notes', bdayOf(b) && 'birthday'].filter(Boolean); return x.length ? x.join(', ') : 'Photo of the cut, notes, birthday treat'; };
 document.addEventListener('toggle', e => { if (e.target && e.target.id === 'bk-more') S.bkMore = e.target.open; }, true);
 // mobile number shows as 0917 123 4567 while typing
 const fmtPhone = v => { const d = String(v).replace(/\D/g, '').slice(0, 11); return d.length > 7 ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : d.length > 4 ? `${d.slice(0, 4)} ${d.slice(4)}` : d; };
@@ -1212,7 +1211,7 @@ const ACT = {
     const b = S.bk, when = { date: b.date, time: b.time };
     const errs = detailErrors();
     if (Object.keys(errs).length) {
-      S.tried = true; S.err = ''; S.bkOpen = 4; if (Object.keys(errs).some(k => k[0] === 'g')) S.bkMore = true; renderBooker();
+      S.tried = true; S.err = ''; S.bkOpen = 4; renderBooker();
       const first = { first: 'bk-first', last: 'bk-last', phone: 'bk-phone', email: 'bk-email', gname: 'bk-gname', gphone: 'bk-gphone', consent: 'bk-consent' }[Object.keys(errs)[0]];
       const el = first && document.getElementById(first) || document.querySelector('.guest-box');
       if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) setTimeout(() => el.focus({ preventScroll: true }), 350); }
