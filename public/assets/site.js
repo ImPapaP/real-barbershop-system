@@ -521,7 +521,7 @@ function saveMe() {
   const b = S.bk;
   try {
     if (!b.remember) { localStorage.removeItem(ME_KEY); return; }
-    localStorage.setItem(ME_KEY, JSON.stringify({ name: b.name.trim(), first: tidyName(b.first), last: tidyName(b.last), phone: b.phone.trim(), email: b.email.trim(), birthday: bdayOf(b),
+    localStorage.setItem(ME_KEY, JSON.stringify({ name: b.name.trim(), firstName: tidyName(b.first), lastName: tidyName(b.last), phone: b.phone.trim(), email: b.email.trim(), birthday: bdayOf(b),
       last: { group: b.group, svc: chosen().map(x => x.id), barber: b.barber }, at: Date.now() }));
   } catch (_) {}
 }
@@ -688,6 +688,7 @@ const validPhone = v => /^(09\d{9}|639\d{9})$/.test(phoneDigits(v));
 const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim());
 function detailErrors() {
   const b = S.bk, e = {};
+  if (typeof b.first !== 'string') b.first = ''; if (typeof b.last !== 'string') b.last = '';
   if (!(b.first || '').trim()) e.first = 'Enter your first name.';
   if (!(b.last || '').trim()) e.last = 'Enter your last name.'; else if ((b.last || '').trim().length < 2) e.last = 'Enter your full last name.';
   if (!b.phone.trim()) e.phone = 'Enter your mobile number.'; else if (!validPhone(b.phone)) e.phone = 'Enter an 11-digit mobile number, like 0917 123 4567.';
@@ -1078,7 +1079,7 @@ const ACT = {
     const d = S.draftOffer; S.draftOffer = null; if (!d) return; const b = S.bk;
     b.group = d.group || b.group; b.tier = d.tier || ''; b.svc = Object.fromEntries(d.svc.map(id => [id, true])); b.opt = d.opt || {};
     b.barber = barber(d.barber) ? d.barber : ''; b.date = d.date && d.date >= phNow().date ? d.date : firstDate(); b.time = '';
-    if (!b.first && !b.last && (d.first || d.last || d.name)) Object.assign(b, d.first || d.last ? { first: d.first || '', last: d.last || '' } : splitName(d.name));
+    if (!b.first && !b.last && (d.first || d.last || d.name)) Object.assign(b, typeof d.first === 'string' || typeof d.last === 'string' ? { first: String(d.first || ''), last: String(d.last || '') } : splitName(d.name));
     if (b.first || b.last) b.name = joinName(b.first, b.last);
     ['phone', 'email'].forEach(k => { if (d[k] && !b[k]) b[k] = d[k]; });
     watchSlots(); renderBooker(); goStep(3);
@@ -1280,7 +1281,7 @@ registerSW('sw.js'); netBanner(); installCard();
     S.info = s.exists ? s.data() : null; S.loaded = true;
     if (!S.urlApplied) {
       S.urlApplied = true;
-      S.me = loadMe(); if (S.me) { const bd = cleanBday(S.me.birthday); Object.assign(S.bk, { name: S.me.name || '', ...(S.me.first || S.me.last ? { first: S.me.first || '', last: S.me.last || '' } : splitName(S.me.name)), phone: S.me.phone || '', email: S.me.email || '', bm: bd ? String(+bd.slice(0, 2)) : '', bd: bd ? String(+bd.slice(3)) : '' }); }
+      S.me = loadMe(); if (S.me) { const bd = cleanBday(S.me.birthday); Object.assign(S.bk, { name: S.me.name || '', ...(typeof S.me.firstName === 'string' || typeof S.me.lastName === 'string' ? { first: S.me.firstName || '', last: S.me.lastName || '' } : splitName(S.me.name)), phone: S.me.phone || '', email: S.me.email || '', bm: bd ? String(+bd.slice(0, 2)) : '', bd: bd ? String(+bd.slice(3)) : '' }); }
       const q = new URLSearchParams(location.search), svc = (q.get('svc') || '').split(',').filter(Boolean), bid = q.get('barber') || '';
       if ((svc.length || bid) && applySelection({ svc, barber: bid })) { S.fromLink = true; history.replaceState(null, '', location.pathname + '#book'); }
       else S.draftOffer = loadDraft();
