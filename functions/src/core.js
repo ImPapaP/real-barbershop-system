@@ -7,7 +7,7 @@ export const DEFAULT_POLICY = {
   deposit: 200,          // pesos, paid online to confirm a booking
   holdMinutes: 15,       // how long a slot is held while the customer pays
   rescheduleHours: 48,   // customers can reschedule up to this many hours before
-  lateMinutes: 5,        // junior barbers (no down payment): this late = the slot can go to a walk-in; fit in later
+  lateMinutes: 20,       // junior barbers (no down payment): this late = the slot can go to a walk-in; fit in later
   lateMinutesDeposit: 20, // senior barbers (down payment): over this late = deposit kept and the full price is owed
   cancelHours: 48,       // cancel at least this long before to get the down payment back; later = kept, split barber/shop
   cancelCutoffHours: 48, // closer than this, clients can't cancel online: they call the shop (same as the refund rule)
@@ -413,7 +413,7 @@ export const withOption = (s, opts) => { const o = s && (s.options || []).find(x
 // over that the down payment is kept and the full price is owed. Cancelling 48+ hours before gets the down
 // payment back; later, it's kept and split between the barber and the shop.
 export const hasDeposit = a => !!(a && a.deposit && a.deposit.status !== 'none' && (a.deposit.amount || 0) > 0);
-export const lateLimit = (a, pol) => hasDeposit(a) ? (pol.lateMinutesDeposit ?? 20) : (pol.lateMinutes ?? 5);
+export const lateLimit = (a, pol) => hasDeposit(a) ? (pol.lateMinutesDeposit ?? 20) : (pol.lateMinutes ?? 20);
 export const refundOnCancel = (a, pol, now = Date.now()) => hasDeposit(a) && a.deposit.status === 'paid' && (a.startAt || 0) - now >= (pol.cancelHours ?? 48) * 3600e3;
 
 // ---------- time clock ----------
