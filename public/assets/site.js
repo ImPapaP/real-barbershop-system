@@ -770,7 +770,8 @@ function booker() {
         ${fieldIn('Email', 'bk-email', 'email', 'email', 'email', 'you@example.com', 'inputmode="email" enterkeyhint="done"', false, 'We text your booking updates to your mobile number.')}
       </div>
       <label class="check bk-mailopt"><input type="checkbox" data-bind="bk.emailNotify" ${S.bk.emailNotify !== false ? 'checked' : ''}> Also email me my booking, reminders and receipts</label>
-      ${st.when ? `<div class="guest-out">${guestBox(times)}</div>` : ''}
+      ${st.when && !S.bk.guest.self ? `<details class="more-opts guest-opts" id="bk-guest" ${S.bk.guest.on ? 'open' : ''}><summary><span>${ic('user')} Booking for someone else too? <span class="opt">(optional)</span></span><small>${S.bk.guest.on ? esc(S.bk.guest.name.trim() || 'Second person added') : 'Add a second person to this booking'}</small></summary>
+        <div class="more-in">${S.bk.guest.on ? guestBox(times) : ''}</div></details>` : ''}
       <details class="more-opts" id="bk-more" ${moreOpen() ? 'open' : ''}><summary><span>Add more <span class="opt">(optional)</span></span><small>${esc(moreSummary())}</small></summary>
         <div class="more-in">
           ${refBox('bk')}
@@ -921,7 +922,9 @@ function fieldIn(label, id, key, type, ac, ph = '', extra = '', optional = false
 // "Add more" fold in Your details: open when something in it is filled, or the client opened it
 const moreOpen = () => { const b = S.bk; return S.bkMore || !!b.ref || !!b.notes.trim() || !!(b.bm || b.bd); };
 const moreSummary = () => { const b = S.bk, x = [b.ref && 'photo', b.notes.trim() && 'notes', bdayOf(b) && 'birthday'].filter(Boolean); return x.length ? x.join(', ') : 'Photo of the cut, notes, birthday treat'; };
-document.addEventListener('toggle', e => { if (e.target && e.target.id === 'bk-more') S.bkMore = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'bk-more') S.bkMore = e.target.open;
+  // the second-person box: opening it adds the second person, closing it removes them
+  if (e.target && e.target.id === 'bk-guest' && e.target.open !== !!S.bk.guest.on) { if (e.target.open) ACT.guestOn(); else ACT.guestOff(); } }, true);
 // mobile number shows as 0917 123 4567 while typing
 const fmtPhone = v => { const d = String(v).replace(/\D/g, '').slice(0, 11); return d.length > 7 ? `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : d.length > 4 ? `${d.slice(0, 4)} ${d.slice(4)}` : d; };
 document.addEventListener('input', e => { const el = e.target; if (!el.dataset || el.dataset.fmt !== 'phone' || /^\+|^63/.test(el.value)) return; const atEnd = el.selectionStart === el.value.length, f = fmtPhone(el.value); if (f !== el.value && atEnd) { el.value = f; } }, true);
