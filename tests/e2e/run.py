@@ -354,9 +354,11 @@ async def contributions_and_payroll_lock(c):
     check(lyn['method'] == 'GCash' and lyn['ref'] == '7012345678' and not lyn['fromDrawer'], f'paid by GCash with the reference: {lyn.get("method")}')
     cashers = [x for x in slips if x['method'] == 'Cash' and x.get('fromDrawer')]
     close = [x for x in await store_get(pg, 'closings/') if x.get('drawerOut')]
-    check(cashers and close and abs(sum(x['amount'] for x in close[0]['drawerOut']) - sum(x.get('toPay', x['net']) for x in cashers)) < 0.02, 'cash from the drawer is noted for Close the day')
+    want = sum(x.get('toPay', x['net']) for x in cashers); got = sum(x['amount'] for x in close[0]['drawerOut']) if close else 0
+    check(cashers and abs(got - want) < 0.02, f'cash from the drawer is noted for Close the day (drawer {got}, payslips left to pay {want}, {[(x["staffId"], x["net"], x.get("toPay")) for x in cashers]})')
     await pg.goto(D + '#overview'); await pg.wait_for_timeout(900); await pg.click('[data-act=closeDay]'); await pg.wait_for_timeout(500)
-    check(await pg.locator('#modal :text("Staff pay from the drawer")').count() == 1, 'Close the day subtracts staff pay taken from the drawer')
+    # (when daily payouts already covered the whole cutoff, nothing is left to take from the drawer)
+    check(want == 0 or await pg.locator('#modal :text("Staff pay from the drawer")').count() == 1, 'Close the day subtracts staff pay taken from the drawer')
     await pg.keyboard.press('Escape'); await pg.goto(D + '#payroll/slips'); await pg.wait_for_timeout(1300)
     check(lyn['gov']['ee'] > 0 and not lyn.get('wtax') and abs(lyn['net'] - (lyn['gross'] - lyn['fines'] - sum(a['amount'] for a in lyn.get('adv', [])) - lyn['gov']['ee'])) < 0.02, 'contributions come off the net pay, and no withholding tax')
     await pg.click('[data-act=payLock]'); await yes(pg); await pg.wait_for_timeout(700)

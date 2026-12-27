@@ -378,8 +378,9 @@ function publicView(id, a, info) {
     holdUntil: a.holdUntil || 0,
     checkoutUrl: a.status === 'pending_payment' && (a.holdUntil || 0) > now ? a.checkoutUrl || '' : '',
     canReschedule: a.status === 'booked' && startAt - now >= pol.rescheduleHours * 3600e3 && (a.reschedules || 0) < pol.maxReschedules,
-    canCancel: a.status === 'booked' && startAt > now,
-    policy: { deposit: pol.deposit, rescheduleHours: pol.rescheduleHours, lateMinutes: lateLimit(a, pol), lateMinutesJunior: pol.lateMinutes, lateMinutesDeposit: pol.lateMinutesDeposit ?? 20, cancelHours: pol.cancelHours ?? 48, holdMinutes: pol.holdMinutes },
+    canCancel: a.status === 'booked' && startAt - now >= (pol.cancelCutoffHours ?? 48) * 3600e3, // within the cutoff they call the shop
+    callToCancel: a.status === 'booked' && startAt > now && startAt - now < (pol.cancelCutoffHours ?? 48) * 3600e3,
+    policy: { deposit: pol.deposit, cancelCutoffHours: pol.cancelCutoffHours ?? 48, rescheduleHours: pol.rescheduleHours, lateMinutes: lateLimit(a, pol), lateMinutesJunior: pol.lateMinutes, lateMinutesDeposit: pol.lateMinutesDeposit ?? 20, cancelHours: pol.cancelHours ?? 48, holdMinutes: pol.holdMinutes },
     payMethod: a.payMethod || 'online', proof: a.proof ? { status: a.proof.status, at: a.proof.at, note: a.proof.note || '' } : null,
     gcash: a.payMethod === 'gcash' ? { number: (info.shop && info.shop.gcashNumber) || '', name: (info.shop && info.shop.gcashName) || '' } : null,
     promo: a.promo || null, late: a.late || null, rating: a.rating || null, receipt: a.receipt && a.receipt.id ? { id: a.receipt.id, t: a.receipt.t } : null, refPhoto: a.refPhoto ? { at: a.refPhoto.at, note: a.refPhoto.note || '' } : null, groupOf: a.groupOf || '', source: a.source || 'online', gaveToWalkin: !!a.gaveToWalkin
@@ -747,7 +748,7 @@ export const cancelBooking = onCall({ secrets: NOTIFY_SECRETS }, async req => {
   const info = await loadInfo();
   const result = await db.runTransaction(async tx => {
     const a = (await tx.get(apptRef(id))).data();
-    if (!publicView(id, a, info).canCancel) throw new HttpsError('failed-precondition', 'This booking can’t be cancelled online. Please call the shop.');
+    if (!publicView(id, a, info).canCancel) throw new HttpsError('failed-precondition', 'It’s too close to your appointment to cancel online. Please call the shop.');
     const pol = policyOf(info), refund = refundOnCancel({ ...a, startAt: a.startAt || startMs(a.date, a.time) }, pol);
     const upd = { status: 'cancelled', cancelledBy: 'customer', cancelledAt: Date.now(), 'deposit.status': refund ? 'refund_due' : a.deposit && a.deposit.status === 'paid' ? 'kept' : (a.deposit && a.deposit.status) || 'unpaid' };
     tx.update(apptRef(id), upd);

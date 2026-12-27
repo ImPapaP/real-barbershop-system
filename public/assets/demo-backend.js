@@ -294,7 +294,8 @@ function publicView(id) {
     services: services.map(s => withOption(s, a.options)).map(s => ({ name: s.name, price: s.price, priceFrom: !!s.priceFrom })), name: a.name,
     deposit: { ...(a.deposit || { amount: pol.deposit, status: 'unpaid' }) }, holdUntil: a.holdUntil || 0, checkoutUrl: '',
     canReschedule: a.status === 'booked' && startAt - now >= pol.rescheduleHours * 3600e3 && (a.reschedules || 0) < pol.maxReschedules,
-    canCancel: a.status === 'booked' && startAt > now,
+    canCancel: a.status === 'booked' && startAt - now >= ((I.policy || {}).cancelCutoffHours ?? 48) * 3600e3,
+    callToCancel: a.status === 'booked' && startAt > now && startAt - now < ((I.policy || {}).cancelCutoffHours ?? 48) * 3600e3,
     policy: { deposit: pol.deposit, rescheduleHours: pol.rescheduleHours, lateMinutes: lateLimit(a, pol), lateMinutesJunior: pol.lateMinutes, lateMinutesDeposit: pol.lateMinutesDeposit ?? 20, cancelHours: pol.cancelHours ?? 48, holdMinutes: pol.holdMinutes },
     payMethod: a.payMethod || 'online', proof: a.proof ? { status: a.proof.status, at: a.proof.at, note: a.proof.note || '' } : null,
     gcash: a.payMethod === 'gcash' ? { number: I.shop.gcashNumber || '', name: I.shop.gcashName || '' } : null,
@@ -684,7 +685,7 @@ const FUNCS = {
   },
   cancelBooking(d) {
     const a = byToken(d);
-    if (!publicView(d.id).canCancel) fail('failed-precondition', 'This booking can’t be cancelled online. Please call the shop.');
+    if (!publicView(d.id).canCancel) fail('failed-precondition', 'It’s too close to your appointment to cancel online. Please call the shop.');
     const refund = refundOnCancel({ ...a, startAt: a.startAt || startMs(a.date, a.time) }, policyOf(info()));
     store.set('appointments/' + d.id, { ...a, status: 'cancelled', cancelledBy: 'customer', deposit: { ...a.deposit, status: refund ? 'refund_due' : a.deposit && a.deposit.status === 'paid' ? 'kept' : (a.deposit || {}).status || 'unpaid' } });
     afterWrite('appointments/' + d.id);

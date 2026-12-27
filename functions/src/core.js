@@ -10,6 +10,7 @@ export const DEFAULT_POLICY = {
   lateMinutes: 5,        // junior barbers (no down payment): this late = the slot can go to a walk-in; fit in later
   lateMinutesDeposit: 20, // senior barbers (down payment): over this late = deposit kept and the full price is owed
   cancelHours: 48,       // cancel at least this long before to get the down payment back; later = kept, split barber/shop
+  cancelCutoffHours: 48, // closer than this, clients can't cancel online: they call the shop (same as the refund rule)
   leadMinutes: 60,       // earliest booking is this far from now
   bookAheadDays: 60,     // how far ahead customers can book (owner, Nov 2026)
   birthdayDays: 0,       // birthday promo: 0 = on the birthday itself only
