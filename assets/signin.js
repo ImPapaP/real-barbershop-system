@@ -2,6 +2,8 @@
 // Signs in with email and password, checks the account has dashboard access (admins/{uid}), then opens the dashboard.
 import { db, call, login, logout, resetPassword, onAuth, demo } from './fb.js';
 import { $, esc, STARTER, brand, themeBtn, phNow, fmtTime, DAYS, MONTHS } from './shared.js';
+// eye icon for show / hide password (crossed out while the password is showing)
+const EYE = on => on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.5 10.5 0 0 1 12 5c6 0 9.5 7 9.5 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C4 8.3 2.5 12 2.5 12S6 19 12 19c1.9 0 3.6-.6 5-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg>';
 
 const next = (() => { const n = new URLSearchParams(location.search).get('next') || ''; return /^#[\w-]*$/.test(n) ? n : ''; })();
 const S = { busy: false, err: '', msg: '', show: false, checking: true, email: '', two: null, uid: '', fp: null };
@@ -144,7 +146,7 @@ function render() {
       ${S.checking ? '<div class="si-wait"><span class="spinner"></span><span>Checking your sign-in…</span></div>' : S.two ? twoStep() : `
       <form id="si-form" class="si-form" novalidate>
         <label class="si-field" for="si-email"><span class="si-lbl">Email</span><span class="si-in">${IC.mail}<input id="si-email" type="email" inputmode="email" autocomplete="username" placeholder="name@example.com" value="${esc(val ?? S.email)}" required></span></label>
-        <label class="si-field" for="si-pass"><span class="si-lbl">Password</span><span class="si-in">${IC.lock}<input id="si-pass" type="${S.show ? 'text' : 'password'}" autocomplete="current-password" placeholder="••••••••" required><button type="button" class="si-eye" data-act="eye" aria-label="${S.show ? 'Hide' : 'Show'} password" aria-pressed="${S.show}">${S.show ? 'Hide' : 'Show'}</button></span></label>
+        <label class="si-field" for="si-pass"><span class="si-lbl">Password</span><span class="si-in">${IC.lock}<input id="si-pass" type="${S.show ? 'text' : 'password'}" autocomplete="current-password" placeholder="••••••••" required><button type="button" class="si-eye" data-act="eye" aria-label="${S.show ? 'Hide' : 'Show'} password" aria-pressed="${S.show}" title="${S.show ? 'Hide' : 'Show'} password">${EYE(S.show)}</button></span></label>
         <div class="si-row"><span class="si-caps" id="si-caps" hidden>Caps Lock is on</span><button type="button" class="si-link" data-act="forgot">Forgot password?</button></div>
         ${S.err ? `<p class="si-err" role="alert">${esc(S.err)}</p>` : ''}${S.msg ? `<p class="si-ok" role="status">${esc(S.msg)}</p>` : ''}
         <button class="si-btn" type="submit" ${S.busy ? 'disabled' : ''}>${S.busy ? '<span class="spinner"></span> Signing in…' : 'Sign in'}</button>

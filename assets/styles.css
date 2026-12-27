@@ -2649,3 +2649,7 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 #oops{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:1200;background:#7a1020;color:#fff;border-radius:14px;padding:12px 40px 12px 14px;font-size:14px;line-height:1.45;box-shadow:0 12px 30px rgba(0,0,0,.35)}
 #oops small{display:block;margin-top:6px;opacity:.85;font-family:ui-monospace,monospace;font-size:12px;word-break:break-word}
 #oops button{position:absolute;top:6px;right:8px;border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer;line-height:1}
+#oops{transition:opacity .3s,transform .3s}
+#oops.out{opacity:0;transform:translateY(-8px)}
+.si-eye{display:grid;place-items:center;width:40px;height:40px;padding:0}
+.si-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
