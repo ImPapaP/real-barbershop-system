@@ -440,7 +440,7 @@ function agreePop() {
   el.innerHTML = `<div class="agree-card" role="dialog" aria-modal="true" aria-labelledby="agree-h"><p class="eyebrow">Before you book</p><h2 id="agree-h">Senior barber booking rules</h2>
     <ul class="agree-list"><li><b>${m(p.deposit)} down payment</b> to confirm your slot. It comes off your bill.</li>
       <li><b>${p.lateMinutesDeposit ?? 20}-minute grace period.</b> If you’re more than ${p.lateMinutesDeposit ?? 20} minutes late, the down payment is kept and you still pay the <b>full price of your service</b>, for the barber’s reserved time.</li>
-      <li><b>Cancel at least ${p.cancelHours ?? 48} hours before</b> to get your down payment back. Later than that, it isn’t refunded.</li></ul>
+      <li><b>Cancel online up to ${p.cancelCutoffHours ?? p.cancelHours ?? 48} hours before</b> to get your down payment back. Closer than that, call the shop; the down payment isn’t refunded.</li></ul>
     <label class="consent"><input type="checkbox" id="agree-tick"><span>I understand and agree to these rules.</span></label>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn btn-ghost" data-act="agreeNo">Go back</button><button type="button" class="btn btn-accent" data-act="agreeYes" disabled>Agree and continue</button></div></div>`;
   document.body.appendChild(el); document.body.style.overflow = 'hidden';
