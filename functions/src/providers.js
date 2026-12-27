@@ -38,9 +38,17 @@ export async function expireCheckout(key, id) {
 }
 
 // ---------- Semaphore SMS ----------
+// The networks register a sender name with sample messages that start with it, so every text starts with
+// "<sender name>: " ("R3ALBarbers: Hi Marco, …"), replacing the shop-name label the message was written with.
+export function withSender(sender, message) {
+  const m = String(message || '').trim(); if (!sender) return m;
+  if (m.startsWith(sender + ':')) return m;
+  const lead = /^([A-Za-z0-9][A-Za-z0-9 .&'’-]{0,39}):\s+/.exec(m);
+  return `${sender}: ${lead && /barber/i.test(lead[1]) ? m.slice(lead[0].length) : m}`; // only the shop-name label is swapped
+}
 export async function sendSms({ apiKey, sender }, number, message) {
   if (!apiKey || apiKey === 'none' || !number || !message) return false;
-  const body = new URLSearchParams({ apikey: apiKey, number, message });
+  const body = new URLSearchParams({ apikey: apiKey, number, message: withSender(sender, message) });
   if (sender) body.set('sendername', sender);
   try {
     const res = await fetch('https://api.semaphore.co/api/v4/messages', { method: 'POST', body });

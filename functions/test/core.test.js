@@ -398,3 +398,13 @@ test('password reset email: branded, names the address, escapes, links to the sh
   const x = resetEmail({ name: '<b>x</b>', email: 'a@b.co', link, info: {} });
   assert.ok(!x.html.includes('<b>x</b>'));
 });
+
+test('texts start with the registered sender name', async () => {
+  const { withSender } = await import('../src/providers.js');
+  assert.equal(withSender('R3ALBarbers', 'REAL Barbers: Hi Marco, your booking is confirmed.'), 'R3ALBarbers: Hi Marco, your booking is confirmed.');
+  assert.equal(withSender('R3ALBarbers', 'CORRECTED receipt 123'), 'R3ALBarbers: CORRECTED receipt 123');
+  assert.equal(withSender('R3ALBarbers', 'R3ALBarbers: already'), 'R3ALBarbers: already');
+  assert.equal(withSender('', 'REAL Barbers: Hi'), 'REAL Barbers: Hi');
+  assert.equal(withSender('R3ALBarbers', 'Code: 123456 is yours'), 'R3ALBarbers: Code: 123456 is yours');
+});
+
