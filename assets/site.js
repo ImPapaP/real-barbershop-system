@@ -844,7 +844,7 @@ function payChoice() {
   if (gcashOnly()) { S.pay = 'gcash'; return `<p class="bill-h" style="margin-top:4px">How to pay the down payment</p><p class="muted small" style="margin:0 0 8px">After you book, send it by GCash (or InstaPay from any bank or e-wallet) to <b>${esc(sh.gcashNumber)}</b>, then upload the screenshot. The shop confirms it and texts you.</p>`; }
   const o = (v, t, d) => `<button type="button" class="pm" role="radio" data-act="payM" data-v="${v}" aria-checked="${S.pay === v}" aria-pressed="${S.pay === v}"><span class="tick" aria-hidden="true">${ic('check')}</span><b>${t}</b><small>${d}</small></button>`;
   if (S.pay !== 'gcash') return `<button type="button" class="link-btn pay-alt" data-act="payM" data-v="gcash">Or send by GCash and upload the screenshot</button>`;
-  return `<p class="bill-h" style="margin-top:4px">How do you want to pay?</p><div class="paym" role="radiogroup" aria-label="How to pay the down payment">${o('online', 'Pay online', 'GCash, Maya, card or QR Ph. Confirmed right away.')}${o('gcash', 'Send by GCash', 'Send to our number, then upload the screenshot. The shop confirms it.')}</div>`;
+  return `<p class="bill-h" style="margin-top:4px">How do you want to pay?</p><div class="paym" role="radiogroup" aria-label="How to pay the down payment">${o('online', 'Pay online', 'GCash, Maya or card. Confirmed right away.')}${o('gcash', 'Send by GCash', 'Send to our number, then upload the screenshot. The shop confirms it.')}</div>`;
 }
 function welcomeBack() {
   const me = S.me; if (!me || chosen().length) return '';
