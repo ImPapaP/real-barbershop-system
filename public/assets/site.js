@@ -1243,7 +1243,17 @@ let tt;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 2600); }
 function setPath(path, val) { const k = path.split('.'); let o = S; for (let i = 0; i < k.length - 1; i++) o = o[k[i]]; o[k[k.length - 1]] = val; }
 document.addEventListener('input', e => { const r = e.target instanceof Element && e.target.closest('.ba-range'); if (r) r.parentElement.style.setProperty('--p', r.value + '%'); });
-document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { if (el.tagName === 'A') e.preventDefault(); f(el, e); } });
+// If something breaks, say so on screen (with the error) instead of silently doing nothing, so the client can tell
+// the shop and the shop can send us a screenshot.
+function oops(err, where) {
+  const msg = String((err && (err.message || err)) || 'Unknown error').slice(0, 160);
+  try { console.error('[REAL Barbers]', where, err); } catch (_) {}
+  let box = document.getElementById('oops'); if (!box) { box = document.createElement('div'); box.id = 'oops'; box.setAttribute('role', 'alert'); document.body.appendChild(box); }
+  box.innerHTML = `<b>Sorry, something went wrong.</b> Refresh the page and try again. If it keeps happening, call ${esc(info().shop.phone || 'the shop')}.<small>${esc(where)}: ${esc(msg)}</small><button type="button" aria-label="Close" onclick="this.parentNode.remove()">×</button>`;
+}
+window.addEventListener('error', e => { if (e && e.error) oops(e.error, 'page'); });
+window.addEventListener('unhandledrejection', e => { const r = e && e.reason; if (r && !r.code) oops(r, 'page'); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { if (el.tagName === 'A') e.preventDefault(); try { const r = f(el, e); if (r && r.catch) r.catch(err => { if (!err || !err.code) oops(err, el.dataset.act); }); } catch (err) { oops(err, el.dataset.act); } } });
 document.addEventListener('focusout', e => { const k = e.target && e.target.dataset && e.target.dataset.touch; if (k && !S.touched[k]) { S.touched[k] = true; renderBooker(); } });
 document.addEventListener('input', e => { const el = e.target; if (!el.dataset || !el.dataset.bind) return; setPath(el.dataset.bind, el.type === 'checkbox' ? el.checked : el.value); if (el.dataset.bind === 'bk.first' || el.dataset.bind === 'bk.last') S.bk.name = joinName(S.bk.first, S.bk.last); if (el.dataset.bind === 'q.first' || el.dataset.bind === 'q.last') S.q.name = joinName(S.q.first, S.q.last); S.err = ''; if (el.hasAttribute('data-live')) { cancelAnimationFrame(raf); raf = requestAnimationFrame(renderBooker); } });
 document.addEventListener('keydown', e => {

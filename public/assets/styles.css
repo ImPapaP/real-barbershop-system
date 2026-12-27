@@ -2645,3 +2645,7 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .gq-card p{margin:0;max-width:42ch;line-height:1.5}
 .gq-thumb{width:72px;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff}
 .intro.out{pointer-events:none}
+/* "something went wrong" note on the website */
+#oops{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px));z-index:1200;background:#7a1020;color:#fff;border-radius:14px;padding:12px 40px 12px 14px;font-size:14px;line-height:1.45;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+#oops small{display:block;margin-top:6px;opacity:.85;font-family:ui-monospace,monospace;font-size:12px;word-break:break-word}
+#oops button{position:absolute;top:6px;right:8px;border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer;line-height:1}
