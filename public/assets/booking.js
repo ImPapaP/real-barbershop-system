@@ -67,7 +67,7 @@ function qrFrame(g, amt, ppl) {
     <div class="qf-head"><img src="assets/logo-192.png" alt="" width="64" height="64"><b>${esc(sh.wordmark || 'R3AL BARBERS')}</b><span>${esc([sh.city || 'Antipolo', sh.tagline || 'Best looks realized.'].filter(Boolean).join(' · '))}</span><i aria-hidden="true"></i></div>
     <div class="qf-card"><p class="qf-title">Scan to pay your <em>down payment</em></p><p class="qf-amt">${m(amt)}${ppl > 1 ? ' <small>for 2 people</small>' : ''}</p>
       <img class="qf-qr" src="${esc(g.qr)}" alt="InstaPay QR code" loading="eager">
-      ${g.name ? `<p class="qf-name">${esc(g.name)}</p>` : ''}<p class="qf-sub"><span class="qf-ip">InstaPay</span> QR Ph · GCash, Maya or any bank app</p></div>
+      ${g.name ? `<p class="qf-name">${esc(g.name)}</p>` : ''}<p class="qf-sub"><span class="qf-ip">InstaPay</span> GCash, Maya or any bank app</p></div>
     <figcaption>On this phone? <a href="${esc(g.qr)}" target="_blank" rel="noopener" download="real-barbers-qr.png">Save the QR</a>, then choose <b>Upload QR</b> in your app.</figcaption></figure>`;
 }
 function gcashPay(b) {
