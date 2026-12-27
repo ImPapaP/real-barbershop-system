@@ -2639,3 +2639,8 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .today-hours .today-label{color:inherit;opacity:1;font-weight:600}
 .pos-forother{background:var(--surface-2,var(--surface));border:1px dashed var(--line-2);border-radius:10px;padding:8px 10px;margin:0}
 .call-cancel{margin:10px 0 0}
+/* GCash QR on the payment step */
+.gq-card{display:grid;justify-items:center;gap:10px;text-align:center;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--surface-2,var(--surface));margin-bottom:14px}
+.gq-card img{width:min(240px,70vw);height:auto;aspect-ratio:auto;max-width:100%;border-radius:12px;background:#fff}
+.gq-card p{margin:0;max-width:42ch;line-height:1.5}
+.gq-thumb{width:72px;height:auto;border-radius:8px;border:1px solid var(--line);background:#fff}
