@@ -388,7 +388,9 @@ details.tbl-view summary{cursor:pointer;color:var(--ink-2);font-weight:600}
 .sumrow{display:flex;justify-content:space-between;gap:12px;font-size:14px}
 .sumrow span:first-child{color:var(--muted)}
 .sumrow b{text-align:right}
-.due{border-top:2px solid var(--ink);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline}
+.due{border-top:2px solid var(--ink);padding-top:12px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.due span{min-width:0}
+.due b{white-space:nowrap}
 .due b{font:800 32px/1 var(--f-display)}
 .spinner{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .8s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}

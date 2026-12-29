@@ -186,7 +186,7 @@ function page() {
         <dl class="facts">
           ${cut ? `<div><dt>${esc(cut.name)}</dt><dd data-count="${Number(cut.price) || 0}" data-money>${m(cut.price)}</dd></div>` : ''}
           <div><dt>Hours</dt><dd>${esc(hoursSummary(I.hours))}</dd></div>
-          ${policyOf(I).onlineBooking ? `<div><dt>Down payment</dt><dd>${m(policyOf(I).deposit)} · senior barbers only</dd></div>` : '<div><dt>Walk-ins</dt><dd>Welcome</dd></div>'}
+          <div><dt>Walk-ins</dt><dd>Welcome</dd></div>
         </dl>
       </div>
       <div class="hero-side">
@@ -817,7 +817,7 @@ function bill(picked, gpk, people, due = dueFor(gpk)) {
   const svcTotal = sum(all, x => x.price), from = all.some(x => x.priceFrom), off = promoOff(svcTotal), dep = due;
   const prodList = Object.entries(prodQ()).filter(([, n]) => n > 0).map(([name, n]) => { const p = products().find(x => x.name === name); return p && { ...p, n }; }).filter(Boolean), total = svcTotal + sum(prodList, p => p.price * p.n);
   const line = (l, r, cls = '') => `<div class="bill-row ${cls}"><span>${l}</span><b>${r}</b></div>`;
-  if (!picked.length) return `<div class="bill"><p class="muted small">Pick a service to see the price breakdown.</p></div><div class="due"><span>Down payment now</span><b>${dep ? m(dep) : 'None'}</b></div>`;
+  if (!picked.length) return `<div class="bill"><p class="muted small">Pick a service to see the price breakdown.</p></div><div class="due"><span>Down payment now</span><b>${m(dep)}</b></div>`;
   return `<div class="bill" aria-label="Price breakdown"><p class="bill-h">Price breakdown</p>
     ${gpk ? `<p class="bill-sub">${esc(S.bk.name.trim().split(' ')[0] || 'You')}</p>` : ''}
     ${picked.map(x => line(esc(x.name), esc(priceLabel(x, cur())))).join('')}
@@ -826,7 +826,7 @@ function bill(picked, gpk, people, due = dueFor(gpk)) {
     ${prodList.length ? `<p class="bill-sub">Set aside for you (pay at the shop)</p>${prodList.map(p => line(esc(p.name) + (p.n > 1 ? ' ×' + p.n : ''), p.price ? m(p.price * p.n) : 'price at the shop')).join('')}` : ''}
     ${line('Estimated total', (from ? 'starts at ' : '') + m(total - off), 'tot')}</div>
     ${promoBox()}
-    <div class="due"><span>Down payment now${dep > policyOf(info()).deposit ? ' (2 people)' : ''}</span><b>${dep ? m(dep) : 'None, pay at the shop'}</b></div>
+    <div class="due"><span>Down payment now${dep > policyOf(info()).deposit ? ' (2 people)' : ''}</span><b>${m(dep)}</b></div>
     ${line('Pay at the shop', (from ? 'starts at ' : '') + m(Math.max(0, total - off - dep)), 'rest')}
     ${from ? '<p class="muted small">Prices marked “from” depend on hair length and products. Your barber or stylist confirms the price first.</p>' : ''}`;
 }
