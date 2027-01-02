@@ -419,9 +419,9 @@ export function apptRow(a, compact) {
   return `<tr>
     <td class="num nowrap"><b>${a.source === 'walk-in' ? `Walk-in #${esc(a.queueNo || '')}` : fmtTime(a.time)}</b>${a.source === 'walk-in' ? `<div class="muted small">arrived ${fmtTime(a.time)}</div>` : ''}</td>
     <td><b>${esc(a.name || 'Walk-in')}</b>${a.code ? ` <span class="muted small">${esc(a.code)}</span>` : ''}${lateChip(a)}${timerChip(a)}${bdayChip(a)}${refChip(a)}${riskChip(a)}${a.promo ? ' ' + chip({ kind: 'info', icon: '%', label: `${a.promo.code} −${money(a.promo.off)}` }) : ''}${a.phone ? `<div class="muted small">${esc(a.phone)}</div>` : ''}</td>
-    <td>${esc(svcNames(a.serviceIds, a.options))}${a.notes ? `<div class="muted small">${esc(a.notes)}</div>` : ''}${flag}</td>
+    <td>${esc(svcNames(a.serviceIds, a.options) || (a.source === 'setmore' ? a.extTitle || '' : ''))}${a.notes ? `<div class="muted small">${esc(a.source === 'setmore' ? String(a.notes).split('\n')[0].slice(0, 120) : a.notes)}</div>` : ''}${a.source === 'setmore' ? ' ' + chip({ kind: 'mute', icon: 'S', label: 'From Setmore · change it there' }) : ''}${flag}</td>
     <td>${needsBarber(a) ? `<div class="assign"><span class="chip chip-warn"><b aria-hidden="true">?</b>Any barber</span>${assignSelect(a)}</div>` : esc(staffName(a.barberId))}</td>
-    <td><span class="muted small">${a.source === 'online' ? 'Online' : a.source === 'walk-in' ? 'Walk-in' : 'Phone / in person'}</span><div>${depositChip(a)}</div></td>
+    <td><span class="muted small">${a.source === 'online' ? 'Online' : a.source === 'walk-in' ? 'Walk-in' : a.source === 'setmore' ? 'Setmore' : 'Phone / in person'}</span><div>${depositChip(a)}</div></td>
     <td><select data-change="apptStatus" data-id="${esc(a.id)}" aria-label="Status for ${esc(a.name || 'walk-in')}">${choices.map(k => opt(k, (APPT[k] || APPT.booked).label, k === a.status)).join('')}</select></td>
     <td><div class="acts">${actions}<button class="btn btn-sm btn-ghost" data-act="editAppt" data-id="${esc(a.id)}">Edit</button></div></td>
   </tr>`;

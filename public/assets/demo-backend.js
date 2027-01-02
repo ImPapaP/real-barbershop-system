@@ -617,6 +617,7 @@ const FUNCS = {
     for (const gid of a.guests || []) { const g = store.get('appointments/' + gid); if (g) { store.set('appointments/' + gid, { ...g, holdUntil: keep }); afterWrite('appointments/' + gid); } }
     return publicView(d.id);
   },
+  syncSetmoreNow() { fail('failed-precondition', 'The demo can’t reach Setmore. This works once the site is live and the Setmore links are saved.'); },
   syncFacebookNow() { fail('failed-precondition', 'The demo can’t reach Facebook. This works once the site is live and the Page access token is saved.'); },
   joinQueue(d) {
     const I = info(), t = phNow(), h = hoursFor(I, t.date), toM = s => { const [a, b] = String(s).split(':').map(Number); return a * 60 + b; };

@@ -117,7 +117,7 @@ export function vSchedule() {
   const base = all.filter(visible);
   // filters: barber, where the booking came from, what state it's in, and a search
   const q = S.schedQ.trim().toLowerCase(), qd = q.replace(/\D/g, '');
-  const srcOf = a => a.source === 'online' ? 'online' : a.source === 'walk-in' ? 'walkin' : 'phone';
+  const srcOf = a => a.source === 'online' ? 'online' : a.source === 'walk-in' ? 'walkin' : a.source === 'setmore' ? 'setmore' : 'phone';
   const byBarber = a => !S.schedBarber || a.barberId === S.schedBarber || (!a.barberId && S.schedBarber === '__any');
   const bySrc = a => !S.schedSrc || srcOf(a) === S.schedSrc;
   const byQ = a => !q || (a.name || '').toLowerCase().includes(q) || (a.code || '').toLowerCase().includes(q) || (qd.length >= 3 && normPhone(a.phone).includes(qd)) || svcNames(a.serviceIds, a.options).toLowerCase().includes(q);
@@ -156,7 +156,7 @@ export function vSchedule() {
     <div class="filters">
       <input type="search" id="sch-q" data-bind="schedQ" data-live value="${esc(S.schedQ)}" placeholder="Search name, phone or code" aria-label="Search this day">
       ${filterDD('sched', (S.schedBarber ? 1 : 0) + (S.schedSrc ? 1 : 0) + (S.schedStatus ? 1 : 0), `<div class="fdd-grid"><select id="sch-barber" data-bind="schedBarber" data-live aria-label="Filter by barber">${opt('', `All barbers (${base.length})`, !S.schedBarber)}${serviceStaff().map(b => { const n = base.filter(a => a.barberId === b.id).length; return opt(b.id, `${b.name}${n ? ` (${n})` : ''}`, b.id === S.schedBarber); }).join('')}${opt('__any', `Unassigned (${base.filter(a => !a.barberId).length})`, S.schedBarber === '__any')}</select>
-      <select id="sch-src" data-bind="schedSrc" data-live aria-label="Filter by how they booked">${[['', 'All bookings'], ['online', 'Online'], ['walkin', 'Walk-ins'], ['phone', 'Phone / in person']].map(([k, l]) => opt(k, l, k === S.schedSrc)).join('')}</select></div><p class="fdd-h">Status</p><div class="seg-chips" role="group" aria-label="Filter by status">${statusChips.map(([k, l, n]) => `<button type="button" class="fchip${k === 'late' || k === 'unpaid' || k === 'assign' ? ' warn' : ''}" data-act="schedStatus" data-v="${k}" aria-pressed="${k === S.schedStatus}">${esc(l)}<b>${n}</b></button>`).join('')}
+      <select id="sch-src" data-bind="schedSrc" data-live aria-label="Filter by how they booked">${[['', 'All bookings'], ['online', 'Online'], ['walkin', 'Walk-ins'], ['phone', 'Phone / in person'], ...S.appointments.some(a => a.source === 'setmore') ? [['setmore', 'From Setmore']] : []].map(([k, l]) => opt(k, l, k === S.schedSrc)).join('')}</select></div><p class="fdd-h">Status</p><div class="seg-chips" role="group" aria-label="Filter by status">${statusChips.map(([k, l, n]) => `<button type="button" class="fchip${k === 'late' || k === 'unpaid' || k === 'assign' ? ' warn' : ''}" data-act="schedStatus" data-v="${k}" aria-pressed="${k === S.schedStatus}">${esc(l)}<b>${n}</b></button>`).join('')}
       ${expiredN ? `<label class="row small exp-toggle"><input type="checkbox" id="sch-exp" data-bind="showExpired" data-live ${S.showExpired ? 'checked' : ''}> Show ${expiredN} unpaid hold${expiredN > 1 ? 's' : ''}</label>` : ''}</div>`)}
     </div>
     ${anyFilter ? `<p class="filter-note">Showing <b>${appts.length}</b> of ${base.length} · <button type="button" class="link-btn" data-act="schedClear">Clear filters</button></p>` : ''}

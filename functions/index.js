@@ -18,6 +18,8 @@
 //   joinQueue          walk-in QR poster in the shop -> join today's walk-in queue (no deposit)
 //   syncFacebookPhotos every 3 hours -> newest Facebook page photos into the website gallery
 //   syncFacebookNow    dashboard -> the same, right away
+//   syncSetmore        every 10 min: Setmore staff calendar links -> appointments (source 'setmore')
+//   syncSetmoreNow     dashboard -> the same, right away
 //   staffLogin         owner -> create, change or remove a staff member's dashboard sign-in and access level
 //   submitEvaluation  saves one system evaluation questionnaire (evaluate.html)
 //   twoFaStatus / twoFaSend / twoFaVerify / twoFaForget  owner two-step sign-in (a code by email or text on a new device)
@@ -30,6 +32,7 @@ import { onDocumentWritten, onDocumentCreated } from 'firebase-functions/v2/fire
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import * as logger from 'firebase-functions/logger';
+import { cleanFeedUrl, parseIcs, toAppointment, extDocId, planUpsert } from './src/setmore.js';
 import crypto from 'node:crypto';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -1040,6 +1043,65 @@ export const syncFacebookNow = onCall(async req => {
   return pullFacebookPhotos();
 });
 
+// =============== Setmore bookings → our appointments (one way) ===============
+// private/setmore: { feeds: [{ url, barberId, account }], lastOk, lastError, counts } — links pasted in Shop setup.
+// Every 10 minutes each staff calendar link is read; its bookings become appointments with source 'setmore', which
+// claims those slots (syncSlots) so the website can't double-book them. Only upcoming bookings are kept in step.
+const SM_DAYS_BACK = 1, SM_DAYS_AHEAD = 90;
+async function pullSetmore() {
+  const ref = db.doc('private/setmore'), cfg = (await ref.get()).data() || {};
+  const feeds = (cfg.feeds || []).map(f => ({ ...f, url: cleanFeedUrl(f.url) })).filter(f => f.url && f.barberId);
+  if (!feeds.length) return { ok: false, reason: 'no-feeds' };
+  const info = await loadInfo(), step = policyOf(info).step || 15, services = info.services || [];
+  const today = phNow().date, from = addDaysPH(today, -SM_DAYS_BACK), to = addDaysPH(today, SM_DAYS_AHEAD);
+  const counts = { added: 0, updated: 0, cancelled: 0, feeds: feeds.length, failed: 0 }, errors = [];
+  for (const f of feeds) {
+    let events;
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+      const r = await fetch(f.url, { signal: ctl.signal, redirect: 'follow', headers: { accept: 'text/calendar, text/plain' } }).finally(() => clearTimeout(t));
+      if (!r.ok) throw new Error(`Setmore answered ${r.status}`);
+      if (r.url && !cleanFeedUrl(r.url)) throw new Error('The link sent us to a page outside Setmore');
+      const text = (await r.text()).slice(0, 5e6);
+      events = parseIcs(text);
+      if (!events) throw new Error('That link didn’t return a calendar. Copy the 1-way sync link again.');
+    } catch (e) { counts.failed++; errors.push(`${barberName(info, f.barberId) || f.barberId}: ${e.name === 'AbortError' ? 'Setmore took too long to answer' : e.message}`); continue; }
+    const want = new Map();
+    for (const ev of events) {
+      const a = toAppointment(ev, { barberId: f.barberId, services, step, account: f.account || '' });
+      if (!a || a.date < from || a.date > to) continue;
+      want.set(extDocId(a.extId, f.barberId), a);
+    }
+    // what we already imported from this barber's link in the same window
+    const mine = await db.collection('appointments').where('source', '==', 'setmore').where('barberId', '==', f.barberId).get();
+    const have = new Map(mine.docs.filter(d => { const x = d.data(); return x.date >= from && x.date <= to; }).map(d => [d.id, d.data()]));
+    const now = Date.now(), batch = [];
+    for (const [id, a] of want) {
+      const plan = planUpsert(a, have.get(id)); if (!plan) continue;
+      if (plan.op === 'create') { batch.push([id, { ...plan.data, code: 'SM-' + id.slice(3, 9).toUpperCase(), reminders: {}, reschedules: 0, deposit: { amount: 0, status: 'none' }, guests: [], createdAt: now, importedAt: now }, false]); counts.added++; }
+      else { batch.push([id, { ...plan.data, importedAt: now }, true]); if (plan.data.status === 'cancelled') counts.cancelled++; else counts.updated++; }
+    }
+    // gone from Setmore (cancelled or deleted there) and still upcoming here → cancel, which frees the slots
+    for (const [id, x] of have) if (!want.has(id) && (x.status || 'booked') === 'booked' && (x.startAt || 0) > now) { batch.push([id, { status: 'cancelled', cancelledBy: 'setmore', importedAt: now }, true]); counts.cancelled++; }
+    for (let i = 0; i < batch.length; i += 400) {
+      const wb = db.batch();
+      batch.slice(i, i + 400).forEach(([id, data, merge]) => merge ? wb.set(apptRef(id), data, { merge: true }) : wb.set(apptRef(id), data));
+      await wb.commit();
+    }
+  }
+  await ref.set({ lastRun: Date.now(), ...(counts.failed < feeds.length ? { lastOk: Date.now() } : {}), lastError: errors.join(' · ').slice(0, 600), counts }, { merge: true });
+  return { ok: counts.failed < feeds.length, ...counts, errors };
+}
+const addDaysPH = (date, n) => { const d = new Date(date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const syncSetmore = onSchedule({ schedule: 'every 10 minutes', timeZone: 'Asia/Manila', timeoutSeconds: 300 }, async () => {
+  const r = await pullSetmore().catch(e => { logger.error('Setmore sync', e.message); return null; });
+  if (r && r.ok === false && r.reason !== 'no-feeds') logger.warn('Setmore sync problems', r.errors);
+});
+export const syncSetmoreNow = onCall(async req => {
+  if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Only the shop can do this.');
+  return pullSetmore();
+});
+
 // =============== staff accounts, owner PIN, activity log ===============
 // admins/{uid}: { role: 'owner' | 'desk' | 'staff', staffId, name, email }. A missing role means owner.
 // The owner PIN unlocks owner-only actions on another account until Lock or sign-out (pinLock), with a 12-hour safety cap: elevations/{uid}.until,
@@ -1434,7 +1496,7 @@ async function textStaffMember(info, staffId, message) {
 const ST = info => ({ booking: false, schedule: false, payslip: false, ...((info.policy || {}).staffTexts || {}) });
 export const textStaffBookings = onDocumentWritten({ document: 'appointments/{id}', secrets: NOTIFY_SECRETS }, async event => {
   const b = event.data.before.exists ? event.data.before.data() : null, a = event.data.after.exists ? event.data.after.data() : null;
-  if (!a || a.source === 'walk-in' || !a.barberId || !a.date || a.date < phNow().date) return;
+  if (!a || a.source === 'walk-in' || a.source === 'setmore' || !a.barberId || !a.date || a.date < phNow().date) return; // Setmore already tells its own bookings
   const info = await loadInfo(), sms = ST(info).booking;
   const tell = async (id, title, msg) => { await pushStaff(id, title, msg, 'me'); if (sms) await textStaffMember(info, id, `${title}: ${msg}`); };
   const live = x => x && ['booked', 'waiting'].includes(x.status), when = `${fmtDatePH(a.date)} ${fmt12(a.time)}`, what = `${a.name || 'a client'}${a.serviceIds ? ', ' + servicesById(info, a.serviceIds).map(s => s && s.name).filter(Boolean).join(' + ') : ''}`;

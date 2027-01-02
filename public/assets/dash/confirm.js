@@ -21,6 +21,7 @@ export const CONFIRM = {
   delService: el => ['Delete this service?', 'It disappears from the price list and online booking. Past sales keep their name and price.', 'Delete service', true],
   delPromo: () => ['Delete this promo?', 'It comes off the website right away.', 'Delete', true],
   delHappen: () => ['Delete this event?', 'It comes off the website right away.', 'Delete', true],
+  smDel: () => ['Remove this Setmore link?', 'New Setmore bookings for this barber stop coming in. Bookings already pulled stay on the schedule.', 'Remove link', true],
   delFaq: () => ['Delete this question?', 'It comes off the website’s FAQ.', 'Delete', true],
   delReview: () => ['Delete this review?', 'It comes off the website.', 'Delete', true],
   galDel: () => ['Delete this photo?', 'It comes off the website gallery.', 'Delete photo', true],
