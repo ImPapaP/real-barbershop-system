@@ -8,6 +8,7 @@ import { DAYS, ACCESS, esc, fmtTime, shiftOf } from '../shared.js';
 import { APPT, S } from './state.js';
 import { addDays, apptsOn, av, chip, field, fmtDate, info, leaveOn, nowHM, opt, payRule, plannedMins, roleName, serviceStaff, staffAll, staffName, svcNames, today } from './core.js';
 import { clockOf } from './staffapp.js';
+import './breaks.js';
 import { ROLES } from '../shared.js';
 
 // ---------- Staff → Team ----------
@@ -29,7 +30,7 @@ export function teamPanel() {
   const all = staffAll().filter(b => S.showArchived || b.active !== false).sort((a, b) => (a.chair || 99) - (b.chair || 99) || a.name.localeCompare(b.name));
   const list = all.filter(b => (!role || (b.role || 'barber') === role) && (!q || `${b.name} ${b.title || ''} ${b.phone || ''} ${(b.login && b.login.email) || ''}`.toLowerCase().includes(q)));
   const roles = [...new Set(all.map(b => b.role || 'barber'))];
-  return `<section class="panel"><div class="panel-h"><h2>Team members</h2><span class="muted small">${all.filter(b => b.active !== false).length} active</span></div>
+  return `<section class="panel"><div class="panel-h"><h2>Team members</h2><span class="muted small">${all.filter(b => b.active !== false).length} active</span><button type="button" class="btn btn-sm" data-act="breaksOpen">Set break times</button></div>
     <div class="filters"><input type="search" id="tm-q" data-bind="teamQ" data-live value="${esc(S.teamQ || '')}" placeholder="Search name, title, phone or email" aria-label="Search staff">
       <label class="sr" for="tm-role">Role</label><select id="tm-role" data-bind="teamRole" data-live style="width:auto">${opt('', 'All roles', !role)}${roles.map(r => opt(r, ROLES[r] || r, r === role)).join('')}</select>
       <label class="row small"><input type="checkbox" data-bind="showArchived" data-live ${S.showArchived ? 'checked' : ''}> Show former staff</label></div>
