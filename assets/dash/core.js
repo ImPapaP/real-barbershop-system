@@ -244,8 +244,8 @@ export const netOf = s => (s.total || 0) - (s.tip || 0);
 export let payCache = { ref: null };
 export function payIndex() {
   if (payCache.ref === S.sales && payCache.att === S.attendance && payCache.lv === S.leaves && payCache.tc === S.timeclock) return payCache;
-  const saleDays = new Set(S.sales.map(x => `${x.date}_${x.barberId}`));
-  const commDay = new Map(); S.sales.forEach(x => { const k = `${x.date}_${x.barberId}`; commDay.set(k, (commDay.get(k) || 0) + (Number(x.commission) || 0)); });
+  const saleDays = new Set(S.sales.flatMap(x => [`${x.date}_${x.barberId}`, ...(x.assists || []).map(a => `${x.date}_${a.staffId}`)])); // a helper task counts as a day in too
+  const commDay = new Map(); S.sales.forEach(x => { const k = `${x.date}_${x.barberId}`; commDay.set(k, (commDay.get(k) || 0) + (Number(x.commission) || 0)); (x.assists || []).forEach(a => { const ka = `${x.date}_${a.staffId}`; commDay.set(ka, (commDay.get(ka) || 0) + (Number(a.amount) || 0)); }); });
   const first = S.sales.reduce((m, x) => (!m || x.date < m ? x.date : m), '') || today();
   const marks = new Map(S.attendance.map(a => [a.id, a.present]));
   const clock = new Map(S.timeclock.map(t => [`${t.date}_${t.staffId}`, t]));
@@ -301,7 +301,8 @@ export function daysIn(r) { const out = [], end = r[1] < today() ? r[1] : today(
 export function payFor(b, r) {
   const x = S.sales.filter(v => v.barberId === b.id && inR(v.date, r));
   const t = payType(b), worked = daysIn(r).filter(d => t === 'monthly' ? basePayFor(b, d) > 0 : workedOn(b, d)), days = worked.length;
-  const comm = round2(sum(x, v => v.commission)), tips = sum(x, v => v.tip), base = round2(sum(worked, d => basePayFor(b, d)));
+  const helped = S.sales.filter(v => inR(v.date, r) && (v.assists || []).some(a => a.staffId === b.id)), assist = round2(sum(helped, v => sum((v.assists || []).filter(a => a.staffId === b.id), a => Number(a.amount) || 0)));
+  const comm = round2(sum(x, v => v.commission) + assist), tips = sum(x, v => v.tip), base = round2(sum(worked, d => basePayFor(b, d)));
   const daily = t === 'monthly' ? (days ? round2(base / days) : 0) : Number(b.dailyPay) || 0;
   const topUps = t === 'quota' ? worked.filter(d => basePayFor(b, d) > 0).length : 0;
   const dep = round2(sum(keptFor(b, r), a => (a.deposit.amount || 0) * DEPOSIT_SHARE));
@@ -330,7 +331,7 @@ export function summary(r) {
   const sales = S.sales.filter(s => inR(s.date, r)), exps = S.expenses.filter(e => inR(e.date, r));
   const kept = S.appointments.filter(a => inR(a.date, r) && a.deposit && a.deposit.status === 'kept');
   const keptAmt = sum(kept, a => a.deposit.amount);
-  const net = sum(sales, netOf), comm = sum(sales, s => s.commission), exp = sum(exps, e => e.amount);
+  const net = sum(sales, netOf), comm = sum(sales, s => (s.commission || 0) + sum(s.assists || [], a => Number(a.amount) || 0)), exp = sum(exps, e => e.amount); // + helper tasks
   const depShare = round2(sum(kept.filter(a => a.barberId), a => (a.deposit.amount || 0) * DEPOSIT_SHARE));
   const base = sum(daysIn(r), basePayOn), staffPay = round2(comm + base + depShare - finesIn(r));
   // payment fees: what each method costs at the shop (saved on the sale) + PayMongo's fee on online down payments

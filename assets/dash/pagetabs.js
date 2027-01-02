@@ -66,7 +66,7 @@ export const PAGE_TABS = {
   setup: [
     ['shop', 'Shop & hours', ['Shop details', 'Opening hours', 'Holidays and special days']],
     ['booking', 'Booking & services', ['Online booking rules', 'Services & prices', 'Promo codes', 'Packages']],
-    ['payments', 'Payments & tax', ['Payments & tax']],
+    ['payments', 'Payments & tax', ['Payments & tax', 'Checkout extras']],
     ['access', 'Access & security', ['Who can use this dashboard', 'Owner PIN', 'Time clock', 'Two-step sign-in', 'Dashboard defaults']],
     ['data', 'Import & backup', ['Bookings from Setmore', 'Import from Excel', 'Backups']],
   ],

@@ -13,6 +13,7 @@ import { conflictsPanel, myRequestsPanel, offConflicts } from './teamx.js';
 import { shiftBar, shiftsPanel } from './drawer.js';
 import { moreOverview } from './overview2.js';
 import { todayTickets } from './tickets.js';
+import { assistButtons, productBonusOf } from './extras.js';
 import { billState, billsDue, overBudget, smsLow } from './money2.js';
 import { feesOf, posTotals, splitOf as splitCalc, surchargeOf, vatOf } from './calc.js';
 export { posTotals };
@@ -271,6 +272,8 @@ export function vCheckout() {
         ${cust && liveCoupons(cust).length ? `<div class="hint cp-hint"><b>${esc(cust.name)} has ${liveCoupons(cust).length > 1 ? 'coupons' : 'a coupon'}:</b><div class="row">${liveCoupons(cust).map(cp => `<button type="button" class="btn btn-sm${p.couponId === cp.id ? ' btn-primary' : ''}" data-act="posCoupon" data-id="${esc(cp.id)}">${p.couponId === cp.id ? '✓ ' : 'Use '}${esc(cpLabel(cp))}</button>`).join('')}</div></div>` : ''}
         ${prefsHint(cust)}${pkgUseHint(cust, p)}${loyal}${posBday(p) !== null ? `<p class="hint"><b>Birthday ${bdayWhen(posBday(p))}.</b> ${bdayOk(p) ? `${esc(bdayPromoText())} Tap “Birthday promo” below.` : `The birthday promo is only ${(pol().birthdayDays ?? 0) ? `within ${pol().birthdayDays} days of` : 'on'} the birthday itself.`}</p>` : ''}
         ${field('Barber', `<select id="pos-barber" data-bind="pos.barberId" data-live>${opt('', 'Choose barber', !p.barberId)}${serviceStaff().map(b => opt(b.id, `${b.name} · ${b.rate || 0}%`, b.id === p.barberId)).join('')}</select>`, 'pos-barber')}
+        ${assistButtons(p)}
+        ${(() => { const pb = productBonusOf(p.lines, p.barberId), b = p.barberId ? staffById(p.barberId) : null; return pb && b ? `<p class="hint pb-hint">${esc(b.name)} gets <b>+${money(pb)}</b> for the product${p.lines.filter(l => l.kind === 'product').reduce((t, l) => t + (l.qty || 1), 0) > 1 ? 's' : ''} sold with the service.</p>` : ''; })()}
         <div class="lines">${p.lines.length ? p.lines.map((l, i) => `<div class="line"><span class="nm">${esc(l.name)}</span>${l.kind === 'service' ? '<span class="qty"></span>' : `<span class="qty"><button type="button" data-act="posQty" data-i="${i}" data-d="-1" aria-label="One less">−</button><span>${l.qty}</span><button type="button" data-act="posQty" data-i="${i}" data-d="1" aria-label="One more">+</button></span>`}<span class="num">${money(l.price * l.qty)}</span><button type="button" class="icon-btn" data-act="posDel" data-i="${i}" aria-label="Remove ${esc(l.name)}">✕</button></div>`).join('') : '<p class="muted small" style="padding:10px 0">No items yet. Tap a service or product.</p>'}</div>
         <p class="muted small">For “from” prices, change the amount with the price field after adding.</p>
         ${p.lines.length ? `<div class="fgrid">${p.lines.map((l, i) => l.kind === 'service' ? field(`Price: ${l.name}`, `<input id="pos-price-${i}" data-bind="pos.lines.${i}.price" data-live inputmode="decimal" value="${esc(l.price)}">`, `pos-price-${i}`) : '').join('')}</div>` : ''}

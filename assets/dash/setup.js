@@ -8,6 +8,7 @@ import { drawBanner } from '../banner.js';
 import { qrSvg } from '../qr.js';
 import { ACT, S, STYLES, TAB_VIEWS } from './state.js';
 import { payTaxPanel } from './paytax.js';
+import { extrasPanel } from './extras.js';
 import { importPanel } from './importer.js';
 import { setmorePanel } from './setmore.js';
 import { $, armed, ago, bdayWhen, chip, cur, custStats, field, fmtDate, icon, info, mark, money, newId, normPhone, opt, pageHead, patch, payExample, payRule, payType, pol, put, render, schedule, serviceStaff, services, short, shortDate, staffById, staffName, summary, toast, today } from './core.js';
@@ -106,6 +107,7 @@ export function vSetup() {
   ${promosPanel()}
   ${packagesPanel()}
   ${payTaxPanel()}
+  ${extrasPanel()}
   ${signinsPanel()}
   <div class="grid2e">${pinPanel()}${clockSetupPanel()}</div>
   ${twoStepPanel()}

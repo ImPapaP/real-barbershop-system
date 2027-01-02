@@ -80,7 +80,7 @@ export function exportXlsx() {
   const days = [], end = r[1] < today() ? r[1] : today(); for (let d = r[0]; d <= end; d = addDays(d, 1)) days.push(d); // no future days
   const dRows = days.map(d => {
     const ds = s.sales.filter(x => x.date === d), inc = sum(ds, netOf) + sum(s.kept.filter(a => a.date === d), a => a.deposit.amount);
-    const ex = sum(s.exps.filter(e => e.date === d), e => e.amount), cm = sum(ds, x => x.commission), bp = basePayOn(d);
+    const ex = sum(s.exps.filter(e => e.date === d), e => e.amount), cm = sum(ds, x => (x.commission || 0) + (x.assists || []).reduce((t, a) => t + (Number(a.amount) || 0), 0)), bp = basePayOn(d);
     return [D(d), { v: ds.length, s: 'int' }, M(inc), M(bp), M(cm), M(ex), { v: Math.round((inc - bp - cm - ex) * 100) / 100, s: 'money' }];
   }).filter(x => x[1].v || x[2].v || x[5].v || days.length <= 31) // long periods skip days with nothing recorded
     .map((x, i) => { x[6].f = `C${i + 5}-D${i + 5}-E${i + 5}-F${i + 5}`; return x; });

@@ -1,4 +1,5 @@
 // Dashboard · Button actions (data-act) and change handlers (data-change).
+import { productBonusOf } from './extras.js';
 import { pkgAfterSale } from './clients2.js';
 import { drawerDel } from './payout.js';
 import { guardLock } from './payroll.js';
@@ -224,7 +225,9 @@ Object.assign(ACT, {
       const customerId = await ensureCustomer(p.name, p.phone, email || (appt && appt.email), p.save || p.lines.some(l => l.pkgSell) || !!(appt && appt.birthday), appt && appt.birthday) || (appt && appt.customerId) || '';
       if (email && customerId) { const cc = custById(customerId); if (cc && !cc.email) await patch('customers', customerId, { email }); }
       const b = staffById(p.barberId), rate = Number(b && b.rate) || 0;
-      const { commission, fees: productFees } = commissionFor(b, p.lines, T.disc, svcById); // product fee first, then the split, rounded down
+      const { commission: svcComm, fees: productFees } = commissionFor(b, p.lines, T.disc, svcById); // product fee first, then the split, rounded down
+      const productBonus = productBonusOf(p.lines, p.barberId), commission = svcComm + productBonus; // + ₱ per product sold with a service
+      const assists = (p.assists || []).filter(a => a.staffId && Number(a.amount) > 0).map(a => ({ id: a.id, label: a.label, staffId: a.staffId, amount: Number(a.amount) }));
       const id = newId(), rtoken = newToken();
       // official receipt number, from the counter on the server so two phones never get the same one
       let orNo = '';
@@ -236,7 +239,7 @@ Object.assign(ACT, {
         tip: T.tip, total: X.total, depositCredit: T.deposit, ...(p.couponId && T.disc ? { couponId: p.couponId } : {}), method: p.method, cash: p.method === 'Cash' || sp ? num(p.cash) : 0, ...(sp ? { split: X.parts.map(([m, amt]) => ({ m, amt })) } : {}),
         ...(X.surcharge ? { surcharge: X.surcharge } : {}), ...(X.fees.total ? { fees: X.fees.byMethod, feeTotal: X.fees.total } : {}), ...(X.tax ? { tax: X.tax } : {}), ...(email ? { email } : {}),
         ...(supplyCostOf(p.lines) ? { supplyCost: supplyCostOf(p.lines) } : {}), stockMoved: true, // supplies were taken off at checkout
-        ...(appt && appt.startedAt ? { chairMins: Math.max(1, Math.round((Date.now() - appt.startedAt) / 60000)), plannedMins: appt.mins || 0 } : {}), apptId: p.apptId || '', rate, commission, productFees, rtoken, ...(orNo ? { orNo } : {}), ...(orLater ? { orPending: true } : {}), ...(p.lateFee ? { lateFee: true } : {}), ...(p.servedLate ? { servedLate: true } : {})
+        ...(appt && appt.startedAt ? { chairMins: Math.max(1, Math.round((Date.now() - appt.startedAt) / 60000)), plannedMins: appt.mins || 0 } : {}), apptId: p.apptId || '', rate, commission, productFees, ...(productBonus ? { productBonus } : {}), ...(assists.length ? { assists } : {}), rtoken, ...(orNo ? { orNo } : {}), ...(orLater ? { orPending: true } : {}), ...(p.lateFee ? { lateFee: true } : {}), ...(p.servedLate ? { servedLate: true } : {})
       };
       if (!await put('sales', id, sale)) return;
       await moveStock(sale.lines, 1, `Sale to ${sale.name}`); // products sold + the supplies each service uses

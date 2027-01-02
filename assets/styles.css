@@ -2810,3 +2810,13 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .toast-undo:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
 .ps-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .ps-bar input[type=date]{width:auto;padding:6px 8px}
+/* Checkout: helper-task buttons and product bonus note */
+.assist-row{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px}
+.assist-btn{border:1.5px dashed var(--line-2);background:var(--surface);color:var(--ink);border-radius:10px;padding:7px 12px;font:inherit;font-size:14px;cursor:pointer}
+.assist-btn b{font-weight:800}
+.assist-btn.on{border-style:solid;border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.assist-n{font-weight:800}
+.assist-x{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;width:34px;font-size:18px;cursor:pointer}
+.pb-hint{margin:0}
+.extra-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.extra-row input:first-child{flex:1;min-width:140px}
