@@ -2771,3 +2771,9 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 #bk-guest{margin-bottom:0}
 #bk-guest + #bk-more{margin-top:-4px}
 .guest-opts[open]{border-style:solid;border-color:var(--line-2)}
+/* Shop setup · Bookings from Setmore */
+.sm-list{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.sm-list li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.sm-list li .muted{flex:1;min-width:140px;overflow-wrap:anywhere}
+.hint-box summary{cursor:pointer;font-weight:600;font-size:14px}
+.hint-box ol{margin:8px 0 6px 18px;display:grid;gap:4px}

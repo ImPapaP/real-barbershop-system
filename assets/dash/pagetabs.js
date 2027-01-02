@@ -68,7 +68,7 @@ export const PAGE_TABS = {
     ['booking', 'Booking & services', ['Online booking rules', 'Services & prices', 'Promo codes', 'Packages']],
     ['payments', 'Payments & tax', ['Payments & tax']],
     ['access', 'Access & security', ['Who can use this dashboard', 'Owner PIN', 'Time clock', 'Two-step sign-in', 'Dashboard defaults']],
-    ['data', 'Import & backup', ['Import from Excel', 'Backups']],
+    ['data', 'Import & backup', ['Bookings from Setmore', 'Import from Excel', 'Backups']],
   ],
 };
 
