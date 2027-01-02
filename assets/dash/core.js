@@ -123,7 +123,16 @@ export const mark = () => `<span class="wordmark" style="font-size:20px">${brand
 
 // ---------- feedback & writes ----------
 export let toastT;
-export function toast(msg, kind) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (kind === 'bad' ? ' bad' : ''); t.hidden = false; void t.offsetWidth; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
+// Undo: a removal calls offerUndo(restore) just before its toast; the toast then shows an Undo button for 8 seconds.
+let UNDO = null;
+export function offerUndo(fn) { UNDO = { fn, at: Date.now() }; }
+export function toast(msg, kind) {
+  const t = $('#toast'), u = UNDO && Date.now() - UNDO.at < 4000 && kind !== 'bad' ? UNDO : null; UNDO = null;
+  t.textContent = msg; t.className = 'toast' + (kind === 'bad' ? ' bad' : '') + (u ? ' has-undo' : '');
+  if (u) { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'toast-undo'; btn.textContent = 'Undo';
+    btn.onclick = async () => { btn.disabled = true; try { await u.fn(); toast('Undone'); } catch (e) { console.error(e); toast('Couldn’t undo. Check your connection.', 'bad'); } }; t.appendChild(btn); }
+  t.hidden = false; void t.offsetWidth; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, u ? 8000 : 3200);
+}
 export function errText(e) {
   const c = String(e && e.code || '');
   if (c.includes('permission-denied')) return 'You don’t have permission to change shop records.';
@@ -132,7 +141,15 @@ export function errText(e) {
 }
 export async function put(col, id, data) { noteWrite(); try { await db.collection(col).doc(id).set(data); return true; } catch (e) { console.error(e); toast(errText(e), 'bad'); return false; } }
 export async function patch(col, id, data) { noteWrite(); try { await db.collection(col).doc(id).update(data); return true; } catch (e) { console.error(e); toast(errText(e), 'bad'); return false; } }
-export async function del(col, id) { noteWrite(); try { await db.collection(col).doc(id).delete(); return true; } catch (e) { console.error(e); toast(errText(e), 'bad'); return false; } }
+export async function del(col, id) {
+  noteWrite();
+  try {
+    const ref = db.collection(col).doc(id), snap = await ref.get().catch(() => null), before = snap && snap.exists ? snap.data() : null;
+    await ref.delete();
+    if (before) offerUndo(() => { noteWrite(); return ref.set(before); }); // the caller's toast shows “Undo”
+    return true;
+  } catch (e) { console.error(e); toast(errText(e), 'bad'); return false; }
+}
 // crucial actions: the first call opens the "Are you sure?" dialog (confirm.js); its Yes runs the action again
 export function armed(el) { if (el.dataset.ok === '1') return true; ask(el); return false; }
 
@@ -234,7 +251,7 @@ export function payIndex() {
   const clock = new Map(S.timeclock.map(t => [`${t.date}_${t.staffId}`, t]));
   return (payCache = { ref: S.sales, att: S.attendance, lv: S.leaves, tc: S.timeclock, saleDays, first, marks, commDay, clock });
 }
-export const payStart = b => { const f = payIndex().first; return b.since && b.since > f ? b.since : f; };
+export const payStart = b => { const f0 = payIndex().first, ps = pol().payStart || '', f = ps > f0 ? ps : f0; return b.since && b.since > f ? b.since : f; }; // pol().payStart: Payroll → “Count pay from” (clean start)
 export const scheduledDay = (b, d) => !!shiftOf(b, d, info());
 export const scheduledIn = (b, d) => !!shiftOf(b, d, info()) && b.active !== false && d >= payStart(b); // their weekly shift, or a one-day change
 // Leave (Staff → Leave): a paid leave day counts as a day in (daily pay / daily minimum, no commission); an unpaid one doesn't
