@@ -119,6 +119,7 @@ export function staffModal(b) {
       <p class="hint pp-explain" id="pay-explain">${esc(payRule(c))}. ${esc(payExample(c))}</p>
       <p class="muted small" style="margin:0">Half of a forfeited down payment (late cancel, or over 20 minutes late) also goes to the barber of that booking.</p>
     </fieldset>
+    <label class="row small svc-only"><input type="checkbox" id="m-snoonl" name="noOnline" ${c.noOnline ? 'checked' : ''}> Walk-ins only: turn off online bookings with ${esc(c.name || 'this person')} (hidden from the booking page; the desk can still book them)</label>
     <label class="row small svc-only"><input type="checkbox" id="m-snodep" name="noDeposit" ${c.noDeposit ? 'checked' : ''}> No down payment for online bookings with ${esc(c.name || 'this person')} (clients pay everything at the shop)</label>
     <fieldset class="field svc-only"><legend>Product fee</legend>
       <label class="row small"><input type="checkbox" name="pf" ${c.productFee ? 'checked' : ''}> On services that use salon products, the shop takes a fixed amount first, then the rest is split</label>

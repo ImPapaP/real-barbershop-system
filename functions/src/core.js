@@ -90,7 +90,7 @@ export function comboError(info, services) {
 export function eligibleBarbers(info, services, date, barberId, time, mins) {
   const pol = policyOf(info);
   return (info.barbers || [])
-    .filter(b => b.active !== false && shiftOf(b, date, info) && !(b.off || []).includes(date)) // off = leave days
+    .filter(b => b.active !== false && !b.noOnline && shiftOf(b, date, info) && !(b.off || []).includes(date)) // off = leave days; noOnline = walk-ins only
     .filter(b => !time || inShift(b, date, time, mins, info, pol))
     .filter(b => canServe(b, services))
     .filter(b => !barberId || b.id === barberId)
@@ -271,7 +271,7 @@ export function rebookLink(site, visit, info) {
   const svcIds = (visit.serviceIds || (visit.lines || []).filter(l => l.kind === 'service').map(l => l.ref)).filter(id => (info.services || []).some(s => s.id === id && s.active !== false));
   const p = new URLSearchParams();
   if (svcIds.length) p.set('svc', [...new Set(svcIds)].join(','));
-  if (visit.barberId && (info.barbers || []).some(b => b.id === visit.barberId && b.active !== false)) p.set('barber', visit.barberId);
+  if (visit.barberId && (info.barbers || []).some(b => b.id === visit.barberId && b.active !== false && !b.noOnline)) p.set('barber', visit.barberId);
   const q = p.toString().replace(/%2C/g, ',');
   return `${String(site).replace(/\/+$/, '')}/${q ? '?' + q : ''}#book`;
 }
@@ -376,7 +376,7 @@ export function accountView({ phone, customers = [], appts = [], sales = [], inf
   const upcoming = appts.filter(a => ['booked', 'pending_payment', 'waiting', 'inchair'].includes(a.status) && a.date >= today)
     .sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time)).slice(0, 10)
     .map(a => ({ id: a.id, token: a.token || '', date: a.date, time: a.time, status: a.status, source: a.source || '', services: (a.serviceIds || []).map(svcName), barberName: a.anyBarber ? '' : bName(a.barberId), queueNo: a.queueNo || 0, paid: !!(a.deposit && a.deposit.status === 'paid'), people: 1 + (a.guests || []).length }));
-  const againOf = s => ({ svc: (s.lines || []).filter(l => l.kind === 'service').map(l => l.ref).filter(id => (info.services || []).some(x => x.id === id && x.active !== false)), barber: (info.barbers || []).some(b => b.id === s.barberId && b.active !== false) ? s.barberId : '' });
+  const againOf = s => ({ svc: (s.lines || []).filter(l => l.kind === 'service').map(l => l.ref).filter(id => (info.services || []).some(x => x.id === id && x.active !== false)), barber: (info.barbers || []).some(b => b.id === s.barberId && b.active !== false && !b.noOnline) ? s.barberId : '' });
   const paid = sales.filter(s => cIds.has(s.customerId) || (s.phone && s.phone.replace(/\D/g, '').replace(/^63/, '0') === phone))
     .sort((x, y) => (y.date + (y.time || '')).localeCompare(x.date + (x.time || '')));
   const visits = paid.slice(0, 30).map(s => ({ date: s.date, time: s.time || '', services: (s.lines || []).map(l => l.name + (l.qty > 1 ? ' ×' + l.qty : '')), barberName: bName(s.barberId), total: Number(s.total) || 0,
@@ -385,10 +385,10 @@ export function accountView({ phone, customers = [], appts = [], sales = [], inf
   return {
     name: c.name || (appts[0] && appts[0].name) || '', phone, birthday: c.birthday || '',
     upcoming, visits, visitCount: paid.length, since: paid.length ? paid[paid.length - 1].date : '', email: c.email || '',
-    favBarber: (() => { const n = {}; paid.slice(0, 12).forEach(x => { if (x.barberId) n[x.barberId] = (n[x.barberId] || 0) + 1; }); const top = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; return top && top[1] >= 2 && (info.barbers || []).some(b => b.id === top[0] && b.active !== false) ? { id: top[0], name: bName(top[0]), visits: top[1] } : null; })(),
+    favBarber: (() => { const n = {}; paid.slice(0, 12).forEach(x => { if (x.barberId) n[x.barberId] = (n[x.barberId] || 0) + 1; }); const top = Object.entries(n).sort((x, y) => y[1] - x[1])[0]; return top && top[1] >= 2 && (info.barbers || []).some(b => b.id === top[0] && b.active !== false && !b.noOnline) ? { id: top[0], name: bName(top[0]), visits: top[1] } : null; })(),
     coupons: customers.flatMap(x => x.coupons || []).filter(cp => couponLive(cp, today)).map(cp => ({ id: cp.id, label: couponLabel(cp, info.services || [], (info.shop || {}).currency || '₱'), note: cp.note || '', expires: cp.expires || '' })),
     loyalty: loyaltyFor(info, paid.length),
-    again: last ? { svc: (last.lines || []).filter(l => l.kind === 'service').map(l => l.ref).filter(id => (info.services || []).some(s => s.id === id && s.active !== false)), barber: (info.barbers || []).some(b => b.id === last.barberId) ? last.barberId : '' } : null
+    again: last ? { svc: (last.lines || []).filter(l => l.kind === 'service').map(l => l.ref).filter(id => (info.services || []).some(s => s.id === id && s.active !== false)), barber: (info.barbers || []).some(b => b.id === last.barberId && !b.noOnline) ? last.barberId : '' } : null
   };
 }
 

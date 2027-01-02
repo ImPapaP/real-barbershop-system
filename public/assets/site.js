@@ -326,7 +326,7 @@ function teamGrid() {
         <button type="button" class="m-photo m-open" data-act="profile" data-id="${esc(b.id)}" aria-label="See ${esc(b.name)}’s profile">${b.photo ? `<img src="${esc(b.photo)}" alt="${esc(b.name)}" loading="lazy">` : `<span class="m-mono" aria-hidden="true"><img src="assets/logo-192.png" alt=""><b>${esc(initials(b.name))}</b></span>`}${b.chair ? `<small>Chair ${esc(b.chair)}</small>` : ''}</button>
         <div class="m-body"><h3>${esc(b.name)}</h3><p class="muted small">${esc(b.title || '')}${b.specialty ? ' · ' + esc(b.specialty) : ''}</p>${b.ratingCount ? `<p class="m-rate">${ic('star', 'star')}<b>${Number(b.rating).toFixed(1)}</b><span>${b.ratingCount} rating${b.ratingCount === 1 ? '' : 's'}</span></p>` : ''}
         <div class="days">${dayPills(b)}</div>
-        <div class="row m-acts">${bookable(b) ? `<button class="btn btn-sm" data-act="bookWith" data-id="${esc(b.id)}">Book with ${esc(b.name)} ${ic('arrow')}</button>` : `<span class="muted small">${b.role === 'nails' ? 'Nail services coming soon' : 'Booking coming soon'}</span>`}<button class="link-btn" data-act="profile" data-id="${esc(b.id)}">Profile</button></div></div>
+        <div class="row m-acts">${bookable(b) ? `<button class="btn btn-sm" data-act="bookWith" data-id="${esc(b.id)}">Book with ${esc(b.name)} ${ic('arrow')}</button>` : `<span class="muted small">${b.noOnline ? 'Walk-ins only' : b.role === 'nails' ? 'Nail services coming soon' : 'Booking coming soon'}</span>`}<button class="link-btn" data-act="profile" data-id="${esc(b.id)}">Profile</button></div></div>
       </article>`).join('');
 }
 function renderTeam() { const g = $('#team-grid'); if (!g) return; g.innerHTML = teamGrid(); if (!reduced()) { g.classList.remove('swap'); void g.offsetWidth; g.classList.add('swap'); } revealOnScroll(); watchFx(); document.querySelectorAll('.team-tabs [role=tab]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.v === S.teamTab))); }
@@ -354,7 +354,7 @@ function happenCard(h) {
     <div class="happen-cta">${cta}</div></div></article>`;
 }
 // Has at least one service on the menu this person can do (Luz has none until nail services are added)
-const bookable = b => svcs().some(s => canServe(b, [s]));
+const bookable = b => !b.noOnline && svcs().some(s => canServe(b, [s]));
 const faqList = () => (Array.isArray(info().faq) && info().faq.length ? info().faq : defaultFaq(info()));
 // ---------- style gallery ----------
 function galTags() {
@@ -555,7 +555,7 @@ const guestWho = o => { const id = o.barberId || ((availableTimes(info(), { serv
 function addOnPicker() {
   const groups = addOnGroups(); if (!groups.length) return '';
   const g = S.bk.guest, grp = g.self ? g.group : groups.some(x => x[0] === S.addOnG) ? S.addOnG : groups[0][0], list = svcs().filter(s => (s.group || 'him') === grp && s.kind !== 'extra');
-  const who = (info().barbers || []).filter(x => isServiceStaff(x) && x.active !== false && list.some(s => canServe(x, [s]))).map(x => x.name);
+  const who = (info().barbers || []).filter(x => isServiceStaff(x) && x.active !== false && !x.noOnline && list.some(s => canServe(x, [s]))).map(x => x.name);
   if (!g.self && !S.addOnOpen) return `<button type="button" class="link-btn addon-open" data-act="addOnOpen">${ic('plus')} Add ${addOnLabel(grp)} to this visit <small>(optional, no extra down payment)</small></button>`;
   return `<div class="addon"><div class="addon-h"><b>${ic('plus')} Add ${addOnLabel(grp)} to this visit?</b><small>${who.length === 1 ? `With ${esc(who[0])}, ` : ''}at the same time or right after. No extra down payment.</small></div>
     ${groups.length > 1 ? `<div class="tabs sm" role="tablist">${groups.map(([k, l]) => `<button role="tab" type="button" aria-selected="${grp === k}" data-act="addOnGroup" data-v="${k}">${l}</button>`).join('')}</div>` : ''}
@@ -612,7 +612,7 @@ function guestTimes() {
 }
 function guestWhen() {
   const b = S.bk, g = b.guest, gs = guestSvcs(), date = g.date || b.date;
-  const bars = (info().barbers || []).filter(x => isServiceStaff(x) && x.active !== false && canServe(x, gs));
+  const bars = (info().barbers || []).filter(x => isServiceStaff(x) && x.active !== false && !x.noOnline && canServe(x, gs));
   const dates = bookableDates(info());
   const times = guestTimes(), who = staffWord(gs[0] && gs[0].group);
   return `<div class="guest-when">
@@ -722,7 +722,7 @@ function bookOffline() {
 function booker() {
   if (!policyOf(info()).onlineBooking) return bookOffline();
   const I = info(), b = S.bk, pol = policyOf(I), picked = chosen(), st = stepState();
-  const bars = (I.barbers || []).filter(x => picked.length ? canServe(x, picked) : (x.groups || ['him']).includes(b.group));
+  const bars = (I.barbers || []).filter(x => !x.noOnline && (picked.length ? canServe(x, picked) : (x.groups || ['him']).includes(b.group)));
   const dates = bookableDates(I).map(d => ({ ...d, off: !d.closed && b.barber && !worksOn(barber(b.barber), d.date, I) }));
   const times = b.date && picked.length ? availableTimes(I, { services: picked, date: b.date, barberId: b.barber }, S.slots) : [];
   const total = sum(picked, s => s.price), from = picked.some(s => s.priceFrom), mins = sum(picked, s => s.mins);
