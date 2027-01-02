@@ -2803,3 +2803,10 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .shift-extra input[type=time]{width:auto;min-width:0;padding:4px 6px;font-size:13px}
 .shift-extra .muted{margin-left:4px}
 .shift-row:has(input[name^="in-"]:not(:checked)) .shift-extra{display:none}
+
+/* Undo button inside the dashboard toast */
+.toast.has-undo{display:flex;align-items:center;gap:14px;pointer-events:auto}
+.toast-undo{all:unset;cursor:pointer;font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:2px 4px}
+.toast-undo:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px}
+.ps-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ps-bar input[type=date]{width:auto;padding:6px 8px}

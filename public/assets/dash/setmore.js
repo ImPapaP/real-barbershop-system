@@ -5,7 +5,7 @@
 import { esc } from '../shared.js';
 import { call, db, demo } from '../fb.js';
 import { ACT, FORM, S } from './state.js';
-import { ago, armed, chip, info, put, render, schedule, toast } from './core.js';
+import { ago, armed, chip, info, offerUndo, put, render, schedule, toast } from './core.js';
 
 
 const okUrl = u => { const s = String(u || '').trim().replace(/^webcal:\/\//i, 'https://'); try { const x = new URL(s); return x.protocol === 'https:' && (x.hostname === 'setmore.com' || x.hostname.endsWith('.setmore.com')) ? x.toString() : ''; } catch { return ''; } };
@@ -45,7 +45,7 @@ Object.assign(ACT, {
   async smDel(el) {
     if (!armed(el)) return;
     const cfg = S.smCfg || {}, feeds = [...(cfg.feeds || [])]; feeds.splice(+el.dataset.i, 1);
-    if (await put('private', 'setmore', { ...cfg, feeds })) { S.smCfg = undefined; toast('Link removed. Bookings already pulled stay; new ones won’t come in.'); render(); }
+    if (await put('private', 'setmore', { ...cfg, feeds })) { offerUndo(async () => { await put('private', 'setmore', cfg); S.smCfg = undefined; render(); }); S.smCfg = undefined; toast('Link removed. Bookings already pulled stay; new ones won’t come in.'); render(); }
   },
   async smSync(el) {
     el.disabled = true; el.innerHTML = '<span class="spinner"></span> Syncing…';

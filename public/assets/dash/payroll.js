@@ -2,8 +2,8 @@
 import { tooOld } from './staff2.js';
 import { methodLabel } from './payout.js';
 import { MONTHS, esc, pad, sum } from '../shared.js';
-import { S } from './state.js';
-import { addDays, pol, payIndex, payStart, inR, $, activeStaff, av, chip, cur, daysIn, field, fmtDate, icon, info, kpi, leaveOn, money, opt, pageHead, payFor, payRule, payType, roleName, round2, services, shortDate, staffAll, staffName, toast, today } from './core.js';
+import { ACT, S } from './state.js';
+import { addDays, pol, payIndex, payStart, inR, $, activeStaff, av, chip, cur, daysIn, field, fmtDate, icon, info, kpi, leaveOn, money, opt, pageHead, payFor, payRule, payType, roleName, round2, services, shortDate, staffAll, staffName, toast, today, render } from './core.js';
 import { saveBlob } from './money.js';
 import { mFoot, openModal } from './modals.js';
 import { myRole } from './access.js';
@@ -111,6 +111,7 @@ export function vPayroll() {
   const govN = slips.filter(([, s]) => s.gov).length, govT = round2(sum(slips, ([, s]) => govEE(s))), govEr = round2(sum(slips, ([, s]) => (s.gov && s.gov.er) || 0)), locked = !!lockOf(c);
   const opts = Array.from({ length: 12 }, (_, i) => cutoffShift(cutoffOf(today()), -i));
   return `${pageHead(cutoffLabel(c), 'Payroll', `<div class="row"><button class="btn" data-act="cutPrev" aria-label="Earlier cutoff">‹</button><select id="pr-cut" data-change="cutPick" aria-label="Cutoff" style="width:auto">${opts.map(o => opt(o, cutoffLabel(o), o === c)).join('')}${opts.includes(c) ? '' : opt(c, cutoffLabel(c), true)}</select><button class="btn" data-act="cutNext" aria-label="Later cutoff" ${c >= cutoffOf(today()) ? 'disabled' : ''}>›</button></div>`)}
+  ${payStartBar()}
   ${ended ? '' : `<div class="banner">${icon('cal')} This cutoff isn’t over yet (ends ${fmtDate(r[1])}). The numbers keep changing until then.</div>`}
   ${lockOf(c) ? `<div class="banner lock-banner">${icon('lock')}<span><b>Locked</b> ${fmtDate(new Date(lockOf(c).at).toISOString().slice(0, 10))}${lockOf(c).by ? ' by ' + esc(lockOf(c).by) : ''}. Payslips, sales, time records, leave and expenses from ${esc(cutoffLabel(c))} can’t be changed.</span><button class="btn btn-sm" data-act="payUnlock">Unlock</button></div>`
     : ended && paidN === slips.length && slips.length ? `<div class="banner"><span><b>Everyone’s paid.</b> Lock this payroll so nobody changes the sales, time records or payslips behind it by mistake.</span><button class="btn btn-sm btn-primary" data-act="payLock">Lock payroll</button></div>` : ''}
@@ -272,3 +273,22 @@ export function printNode(el, title) {
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>${css}<style>body{background:#fff;padding:24px}.payslip{margin:0 auto;box-shadow:none}@page{size:A5;margin:10mm}</style></head><body>${el.outerHTML}<script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
   w.document.close();
 }
+
+// Clean start: days, daily minimums and holiday pay count only from this date (policy.payStart). Sales and
+// time records before it stay in reports; they just don't count towards pay.
+function payStartBar() {
+  const ps = pol().payStart || '', edit = S.psEdit;
+  if (edit) return `<div class="banner ps-bar"><span>${icon('cal')} <b>Count pay from</b></span><input type="date" id="ps-date" value="${esc(ps || addDays(today(), 1))}" aria-label="Count pay from"><button class="btn btn-sm btn-primary" data-act="psSave">Save</button>${ps ? '<button class="btn btn-sm" data-act="psClear">Remove date</button>' : ''}<button class="btn btn-sm btn-ghost" data-act="psCancel">Cancel</button><span class="muted small">Days in, daily minimum top-ups and holiday pay only count from this date. Earlier sales stay in reports.</span></div>`;
+  return ps ? `<div class="banner ps-bar"><span>${icon('cal')} Pay counts from <b>${fmtDate(ps)}</b>.</span><button class="btn btn-sm" data-act="psEdit">Change</button></div>`
+    : `<div class="banner ps-bar"><span>${icon('cal')} Starting fresh? Set the day pay starts counting from, so test days don’t count.</span><button class="btn btn-sm" data-act="psEdit">Set start date</button></div>`;
+}
+async function savePayStart(v) {
+  const { saveInfo } = await import('./forms.js');
+  if (await saveInfo({ policy: { ...pol(), payStart: v } })) { S.psEdit = false; toast(v ? `Pay now counts from ${fmtDate(v)}` : 'Start date removed'); }
+}
+Object.assign(ACT, {
+  psEdit() { S.psEdit = true; render(); },
+  psCancel() { S.psEdit = false; render(); },
+  psSave() { const v = ($('#ps-date') || {}).value || ''; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return toast('Pick a date.', 'bad'); savePayStart(v); },
+  psClear() { savePayStart(''); },
+});

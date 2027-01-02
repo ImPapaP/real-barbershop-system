@@ -7,7 +7,7 @@ import { warnConflicts } from './teamx.js';
 import { DAYS_LONG, STARTER, joinName, tidyName, cleanCode, defaultFaq, fmtTime, isServiceStaff, lateFine, lateRateOf, phoneKey, publicBarber, startMs, sum, toMin } from '../shared.js';
 import { FORM, S } from './state.js';
 import { call } from '../fb.js';
-import { $, addDays, bdayFrom, delta, ensureCustomer, fmtDate, info, mark, matchCustomer, money, newId, nowHM, num, patch, payRule, payType, pol, put, render, round2, services, short, staffById, staffName, svcMins, toast, today } from './core.js';
+import { offerUndo, $, addDays, bdayFrom, delta, ensureCustomer, fmtDate, info, mark, matchCustomer, money, newId, nowHM, num, patch, payRule, payType, pol, put, render, round2, services, short, staffById, staffName, svcMins, toast, today } from './core.js';
 import { MODAL, closeModal, modalErr } from './modals.js';
 import { isBoss, logAct, meName } from './access.js';
 import { closeDayModal, dayData } from './staffapp.js';
@@ -155,7 +155,9 @@ Object.assign(FORM, {
     if (ok) {
       const was = old ? payRule(old) : '', now = payRule({ ...old, ...data });
       logAct('staff', !old ? `Added ${name} (${now})` : was !== now ? `Changed ${name}'s pay: ${was} → ${now}` : (old.lateFine ?? '') !== (data.lateFine ?? '') ? `Changed ${name}'s late deduction to ${money(lateRateOf(data))} per 15 min` : `Edited ${name}`);
-      closeModal(); toast(id ? `${name} updated` : `${name} added`); setTimeout(syncPublicBarbers, 400);
+      const gone = old && old.active !== false && !fd.has('active');
+      if (old) { const prev = { ...old }; delete prev.id; offerUndo(async () => { await patch('staff', id, prev); setTimeout(syncPublicBarbers, 400); }); } // Undo puts every field back as it was
+      closeModal(); toast(!id ? `${name} added` : gone ? `${name} is no longer listed as working here` : `${name} updated`); setTimeout(syncPublicBarbers, 400);
     }
   },
   async payout(f) {
