@@ -3,6 +3,7 @@
 // owner type the PIN on the spot, or sends it to the owner (saleEdits/{id}, status 'requested'), who approves it later.
 // The fixed sale keeps its time and receipt number; commission, fees, VAT, the cash drawer and stock follow the change,
 // and sale.edits keeps who changed what and who approved it.
+import { productBonusOf } from './extras.js';
 import { commissionFor, esc } from '../shared.js';
 import { ACT, FORM, METHODS, S } from './state.js';
 import { activeServices, field, fmtDate, money, newId, num, opt, patch, payLabel, put, round2, serviceStaff, staffById, staffName, svcById, toast, ago, chip } from './core.js';
@@ -46,11 +47,11 @@ export function fixedSale(s, form) {
   const p = { lines, discount: form.discount, tip: form.tip, deposit: s.depositCredit || 0, method: form.method === 'keep' ? 'Split' : form.method, vatExempt: !!(s.tax && s.tax.exempt) };
   const T = posTotals(p);
   if (form.method === 'keep') { const cashPart = Math.min(T.collect, Number(((s.split || []).find(x => x.m === 'Cash') || {}).amt) || 0); p.splitCash = String(cashPart); p.split2 = ((s.split || []).find(x => x.m !== 'Cash') || {}).m || 'GCash'; if (!(cashPart > 0) || cashPart >= T.collect) { p.method = cashPart >= T.collect ? 'Cash' : p.split2; } }
-  const X = extrasOf(p, T), { commission, fees: productFees } = commissionFor(b, lines, T.disc, svcById);
+  const X = extrasOf(p, T), { commission: svcComm, fees: productFees } = commissionFor(b, lines, T.disc, svcById), productBonus = productBonusOf(lines, b && b.id), commission = svcComm + productBonus;
   return {
     name: String(form.name || '').trim() || 'Walk-in', barberId: form.barberId || '', lines, svcTotal: T.svc, prodTotal: T.prod, discount: T.disc, discountNote: T.disc ? (s.discountNote || 'Discount') : '', tip: T.tip, total: X.total,
     method: p.method, split: p.method === 'Split' ? X.parts.map(([m, amt]) => ({ m, amt })) : [], cash: p.method === 'Cash' ? X.collect : p.method === 'Split' ? X.parts[0][1] : 0,
-    surcharge: X.surcharge || 0, fees: X.fees.byMethod, feeTotal: X.fees.total || 0, ...(X.tax ? { tax: X.tax } : {}), rate: Number(b && b.rate) || 0, commission, productFees, supplyCost: supplyCostOf(lines),
+    surcharge: X.surcharge || 0, fees: X.fees.byMethod, feeTotal: X.fees.total || 0, ...(X.tax ? { tax: X.tax } : {}), rate: Number(b && b.rate) || 0, commission, productFees, productBonus, supplyCost: supplyCostOf(lines),
   };
 }
 function readForm(f) { const fd = new FormData(f); return { name: fd.get('name'), barberId: String(fd.get('barberId') || ''), discount: String(fd.get('discount') || ''), tip: String(fd.get('tip') || ''), method: String(fd.get('method') || 'Cash'), why: String(fd.get('why') || '').trim(), lines: S.se.lines.map(l => ({ ...l })) }; }
