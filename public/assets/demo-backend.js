@@ -492,6 +492,18 @@ const FUNCS = {
     if (now - cur.in < 2 * 60e3) fail('failed-precondition', `${b.name} timed in at ${cur.inHM}. Time out when leaving.`);
     const rec = { ...cur, out: now, outHM: time, viaOut: 'kiosk' }; store.set(k, rec); actLog(u, 'clock', `${b.name} timed out at ${time} at the kiosk`); changed(); return { action: 'out', name: b.name, rec };
   },
+  deskPunch(d, u) { // mirror of functions deskPunch: front desk times someone in/out without their PIN
+    const me = adminDoc(u); if (!me || roleOf(me) === 'staff') fail('permission-denied', 'Only the front desk or owner can time in other staff.');
+    const staffId = String(d.staffId || ''), b = store.get('staff/' + staffId); if (!b) fail('not-found', 'Pick the staff member first.');
+    const now = Date.now(), pol = policyOf(info()), { date, time } = phNow(now), k = `timeclock/${date}_${staffId}`, cur = store.get(k), by = me.name || 'the front desk';
+    if (!cur) {
+      const onShift = !!shiftOf(b, date, info()), start = shiftStartOf(b, pol, date), rate = lateRateOf(b), L = onShift ? lateFine(time, start, rate) : { mins: 0, fine: 0 }, rec = { date, staffId, in: now, inHM: time, start, lateMin: L.mins, fine: L.fine, rate, via: 'desk', ...(onShift ? {} : { dayOff: true }) };
+      store.set(k, rec); actLog(u, 'clock', `${b.name} timed in at ${time} by ${by}${L.mins ? ` (${L.mins} min late, −₱${L.fine})` : ''}`); changed(); return { action: 'in', name: b.name, rec };
+    }
+    if (cur.out) fail('failed-precondition', `${b.name} already timed out at ${cur.outHM}. Ask the owner if this is wrong.`);
+    if (now - cur.in < 2 * 60e3) fail('failed-precondition', `${b.name} timed in at ${cur.inHM}. Time out when leaving.`);
+    const rec = { ...cur, out: now, outHM: time, viaOut: 'desk' }; store.set(k, rec); actLog(u, 'clock', `${b.name} timed out at ${time} by ${by}`); changed(); return { action: 'out', name: b.name, rec };
+  },
   setClockPin(d, u) {
     const me = adminDoc(u); if (!me) fail('permission-denied', 'Sign in first.');
     const staffId = String(d.staffId || me.staffId || ''), pin = String(d.pin || ''); if (!staffId) fail('invalid-argument', 'This sign-in isn’t linked to a staff member.');

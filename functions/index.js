@@ -1257,7 +1257,7 @@ async function punch(actor, staffId, d, kiosk) {
   const ref = db.doc(`timeclock/${date}_${staffId}`), cur = (await ref.get()).data();
   const shop = info.shop || {}, here = !kiosk && Number.isFinite(+d.lat) && Number.isFinite(+d.lng) ? { lat: +d.lat, lng: +d.lng } : null;
   const dist = here && Number.isFinite(+shop.lat) && Number.isFinite(+shop.lng) && shop.lat !== '' ? distM(here, { lat: +shop.lat, lng: +shop.lng }) : null;
-  const away = dist != null && dist > 300, via = kiosk ? { via: 'kiosk' } : {}, who = kiosk ? ' at the kiosk' : '';
+  const away = dist != null && dist > 300, via = kiosk ? { via: kiosk === 'desk' ? 'desk' : 'kiosk' } : {}, who = kiosk === 'desk' ? ` by ${actor && actor.name ? actor.name : 'the front desk'}` : kiosk ? ' at the kiosk' : '';
   if (d.peek) return { name: b.name, state: !cur ? 'out' : cur.out ? 'done' : 'in', rec: cur || null, start: shiftStartOf(b, pol, date) };
   if (!cur) {
     // on a day off (no shift that day) nobody is late
@@ -1269,7 +1269,7 @@ async function punch(actor, staffId, d, kiosk) {
   }
   if (cur.out) throw new HttpsError('failed-precondition', `${kiosk ? b.name + ' already' : 'You already'} timed out at ${cur.outHM}. Ask the owner if this is wrong.`);
   if (now - cur.in < 2 * 60e3) throw new HttpsError('failed-precondition', `${kiosk ? b.name : 'You'} timed in at ${cur.inHM}. ${kiosk ? 'Time out' : 'Scan again'} when ${kiosk ? 'leaving' : 'you leave'}.`);
-  const upd = { out: now, outHM: time, ...(kiosk ? { viaOut: 'kiosk' } : {}), ...(dist != null ? { outDist: dist } : {}), ...(away ? { awayOut: true } : {}) };
+  const upd = { out: now, outHM: time, ...(kiosk ? { viaOut: kiosk === 'desk' ? 'desk' : 'kiosk' } : {}), ...(dist != null ? { outDist: dist } : {}), ...(away ? { awayOut: true } : {}) };
   await ref.update(upd);
   await logActivity(actor, 'clock', `${b.name} timed out at ${time}${who}${away ? ` · ${dist} m from the shop` : ''}`);
   return { action: 'out', name: b.name, rec: { ...cur, ...upd } };
@@ -1288,6 +1288,14 @@ export const kioskPunch = onCall(async req => {
   }
   if (p.fails) await pref.update({ fails: 0 });
   return punch(actor, staffId, d, true);
+});
+// The front desk (or owner) times someone in or out without their PIN — e.g. a barber without a phone.
+// Logged in the activity log with who did it, and marked via: 'desk' on the time record.
+export const deskPunch = onCall(async req => {
+  if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Only the front desk or owner can time in other staff.');
+  const actor = await adminOf(req), d = req.data || {}, staffId = String(d.staffId || '');
+  if (!staffId || staffId.includes('/')) throw new HttpsError('invalid-argument', 'Pick the staff member first.');
+  return punch(actor, staffId, { peek: !!d.peek }, 'desk');
 });
 // Per-person access: extra pages and abilities on top of the role, saved on their admins/ record (the security rules read it)
 export const setAccess = onCall(async req => {
