@@ -3,14 +3,17 @@
 // matching appointments here (source 'setmore'), so those times are blocked for online booking and show on the dashboard.
 // Pure functions only: fetching and Firestore writes live in index.js.
 
-// Only Setmore's own servers, over https (the links are pasted by the shop, so never fetch anything else).
+// Only Setmore's servers or a Google Calendar iCal address, over https (the links are pasted by the shop, so never fetch anything else).
 export function cleanFeedUrl(raw) {
   let s = String(raw || '').trim().replace(/^webcal:\/\//i, 'https://');
   if (!s) return '';
   let u; try { u = new URL(s); } catch { return ''; }
   if (u.protocol !== 'https:' || u.username || u.password || u.port) return '';
   const h = u.hostname.toLowerCase();
-  if (h !== 'setmore.com' && !h.endsWith('.setmore.com')) return '';
+  // Setmore's own feed, or the private iCal address of a Google Calendar that Setmore fills ("Connect with Google")
+  const setmore = h === 'setmore.com' || h.endsWith('.setmore.com');
+  const google = h === 'calendar.google.com' && /^\/calendar\/ical\/[^/]+\/(private-[^/]+|public)\/basic\.ics$/.test(u.pathname);
+  if (!setmore && !google) return '';
   return u.toString();
 }
 
@@ -70,7 +73,7 @@ export function toAppointment(ev, { barberId, services = [], step = 15, account 
   const picked = found.filter((s, i) => !found.slice(0, i).some(t => norm(t.name).includes(norm(s.name))));
   let name = title;
   for (const s of picked) name = name.replace(new RegExp(s.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), ' ');
-  name = name.replace(/\b(appointment|booking)\b/gi, ' ').replace(/^[\s\-–—:|,·/]+|[\s\-–—:|,·/]+$/g, '').replace(/\s*[\-–—|·/]\s*[\-–—|·/]\s*/g, ' - ').replace(/\s{2,}/g, ' ').trim();
+  name = name.replace(/\b(appointment|booking)\b/gi, ' ').replace(/\s+(for|with)\s*$/i, ' ').replace(/^\s*(for|with)\s+/i, ' ').replace(/^[\s\-–—:|,·/]+|[\s\-–—:|,·/]+$/g, '').replace(/\s*[\-–—|·/]\s*[\-–—|·/]\s*/g, ' - ').replace(/\s{2,}/g, ' ').trim();
   const phoneM = PHONE_RX.exec(desc) || PHONE_RX.exec(title), emailM = EMAIL_RX.exec(desc);
   if (!mins) mins = picked.reduce((t, s) => t + (Number(s.mins) || 0), 0) || 30;
   mins = Math.max(step, Math.ceil(mins / step) * step);

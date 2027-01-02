@@ -380,7 +380,7 @@ export function matchCustomer(name, phone) {
 }
 export async function ensureCustomer(name, phone, email, save, birthday) {
   const found = matchCustomer(name, phone), bd = cleanBday(birthday);
-  if (found) { if (bd && found.birthday !== bd) await patch('customers', found.id, { birthday: bd }); return found.id; }
+  if (found) { const up = { ...(bd && found.birthday !== bd ? { birthday: bd } : {}), ...(email && !found.email ? { email } : {}) }; if (Object.keys(up).length) await patch('customers', found.id, up); return found.id; }
   if (!save || !String(name || '').trim() || name.trim().toLowerCase() === 'walk-in') return '';
   const id = newId();
   return await put('customers', id, { name: name.trim(), phone: String(phone || '').trim(), phoneKey: phoneKey(phone), email: email || '', notes: '', ...(bd ? { birthday: bd } : {}), createdAt: Date.now() }) ? id : '';

@@ -18,6 +18,9 @@ test('only https Setmore links are accepted', () => {
   assert.equal(cleanFeedUrl('https://setmore.com.evil.com/x'), '');
   assert.equal(cleanFeedUrl('https://go.setmore.com:8443/x'), '');
   assert.equal(cleanFeedUrl('not a link'), '');
+  assert.equal(cleanFeedUrl('https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/private-0123abcd/basic.ics'), 'https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/private-0123abcd/basic.ics');
+  assert.equal(cleanFeedUrl('https://calendar.google.com/calendar/u/0/r'), '');
+  assert.equal(cleanFeedUrl('https://evil.google.com/calendar/ical/x/private-1/basic.ics'), '');
 });
 test('a page that is not a calendar is not read as "no bookings"', () => {
   assert.equal(parseIcs('<html>Sign in</html>'), null);
@@ -42,6 +45,13 @@ test('events become appointments with services, client, phone and length', () =>
   assert.equal(toAppointment(ev[2], { barberId: 'x', services }), null); // all-day
   const c = toAppointment(ev[3], { barberId: 'x', services });
   assert.equal(c.name, 'Pedro with a very long name'); assert.deepEqual(c.serviceIds, ['cut']);
+});
+test('Setmore titles like "Jericho David for Deluxe Haircut"', () => {
+  const sv = [{ id: 'dlx', name: 'Deluxe Haircut', mins: 60 }];
+  const a = toAppointment({ UID: 'x', DTSTART: { v: '20270104T020000Z' }, DTEND: { v: '20270104T030000Z' }, SUMMARY: 'Jericho David for Deluxe Haircut' }, { barberId: 'l', services: sv });
+  assert.equal(a.name, 'Jericho David'); assert.deepEqual(a.serviceIds, ['dlx']); assert.equal(a.time, '10:00'); assert.equal(a.mins, 60);
+  const b = toAppointment({ UID: 'y', DTSTART: { v: '20270104T020000Z' }, SUMMARY: 'Kryss john paul for Deluxe Haircut' }, { barberId: 'l', services: sv });
+  assert.equal(b.name, 'Kryss john paul');
 });
 test('same event → same id; different barber → different id', () => {
   assert.equal(extDocId('abc', 'lyndon'), extDocId('abc', 'lyndon'));
