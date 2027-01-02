@@ -140,6 +140,7 @@ export function bookableDates(info, ms = Date.now()) {
   return out;
 }
 export function timeChips(times, selected, actName = 'pickTime') {
+  times = times.filter(x => x.barbers.length); // taken times aren't shown at all
   if (!times.length) return '<p class="empty">No times left on this day. Try another date.</p>';
   const groups = [['Morning', t => toMin(t) < 720], ['Afternoon', t => toMin(t) >= 720 && toMin(t) < 1020], ['Evening', t => toMin(t) >= 1020]];
   return groups.map(([label, f]) => {
