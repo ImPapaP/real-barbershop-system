@@ -18,7 +18,7 @@
 //   joinQueue          walk-in QR poster in the shop -> join today's walk-in queue (no deposit)
 //   syncFacebookPhotos every 3 hours -> newest Facebook page photos into the website gallery
 //   syncFacebookNow    dashboard -> the same, right away
-//   syncSetmore        every 10 min: Setmore staff calendar links -> appointments (source 'setmore')
+//   syncSetmore        every minute: Setmore staff calendar links -> appointments (source 'setmore')
 //   syncSetmoreNow     dashboard -> the same, right away
 //   staffLogin         owner -> create, change or remove a staff member's dashboard sign-in and access level
 //   submitEvaluation  saves one system evaluation questionnaire (evaluate.html)
@@ -958,24 +958,31 @@ export const syncFacebookNow = onCall(async req => {
 
 // =============== Setmore bookings → our appointments (one way) ===============
 // private/setmore: { feeds: [{ url, barberId, account }], lastOk, lastError, counts } — links pasted in Shop setup.
-// Every 10 minutes each staff calendar link is read; its bookings become appointments with source 'setmore', which
+// Every minute each staff calendar link is read; its bookings become appointments with source 'setmore', which
 // claims those slots (syncSlots) so the website can't double-book them. Only upcoming bookings are kept in step.
-const SM_DAYS_BACK = 1, SM_DAYS_AHEAD = 90;
-async function pullSetmore() {
+const SM_DAYS_BACK = 1, SM_DAYS_AHEAD = 183; // every booking already in Setmore from yesterday to ~6 months ahead
+async function pullSetmore(force = false) {
   const ref = db.doc('private/setmore'), cfg = (await ref.get()).data() || {};
   const feeds = (cfg.feeds || []).map(f => ({ ...f, url: cleanFeedUrl(f.url) })).filter(f => f.url && f.barberId);
   if (!feeds.length) return { ok: false, reason: 'no-feeds' };
   const info = await loadInfo(), step = policyOf(info).step || 15, services = info.services || [];
   const today = phNow().date, from = addDaysPH(today, -SM_DAYS_BACK), to = addDaysPH(today, SM_DAYS_AHEAD);
   const counts = { added: 0, updated: 0, cancelled: 0, feeds: feeds.length, failed: 0 }, errors = [];
-  for (const f of feeds) {
-    let events;
+  // read all links at once (each at most 15 s), then apply them one by one
+  const texts = await Promise.all(feeds.map(async f => {
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
       const r = await fetch(f.url, { signal: ctl.signal, redirect: 'follow', headers: { accept: 'text/calendar, text/plain' } }).finally(() => clearTimeout(t));
-      if (!r.ok) throw new Error(`Setmore answered ${r.status}`);
-      if (r.url && !cleanFeedUrl(r.url)) throw new Error('The link sent us to a page outside Setmore');
-      const text = (await r.text()).slice(0, 5e6);
+      if (!r.ok) return { err: `Setmore answered ${r.status}` };
+      if (r.url && !cleanFeedUrl(r.url)) return { err: 'The link sent us to a page outside Setmore' };
+      return { text: (await r.text()).slice(0, 5e6) };
+    } catch (e) { return { err: e.name === 'AbortError' ? 'Setmore took too long to answer' : e.message }; }
+  }));
+  for (const [fi, f] of feeds.entries()) {
+    let events;
+    try {
+      if (texts[fi].err) throw new Error(texts[fi].err);
+      const text = texts[fi].text;
       events = parseIcs(text);
       if (!events) throw new Error('That link didn’t return a calendar. Copy the 1-way sync link again.');
     } catch (e) { counts.failed++; errors.push(`${barberName(info, f.barberId) || f.barberId}: ${e.name === 'AbortError' ? 'Setmore took too long to answer' : e.message}`); continue; }
@@ -1002,17 +1009,21 @@ async function pullSetmore() {
       await wb.commit();
     }
   }
-  await ref.set({ lastRun: Date.now(), ...(counts.failed < feeds.length ? { lastOk: Date.now() } : {}), lastError: errors.join(' · ').slice(0, 600), counts }, { merge: true });
+  const lastError = errors.join(' · ').slice(0, 600), changed = counts.added + counts.updated + counts.cancelled;
+  // status for the dashboard; when nothing changed, note it at most every 10 minutes (the job runs every minute)
+  if (force || changed || lastError !== (cfg.lastError || '') || Date.now() - (cfg.lastRun || 0) > 10 * 60e3)
+    await ref.set({ lastRun: Date.now(), ...(counts.failed < feeds.length ? { lastOk: Date.now() } : {}), lastError, counts, ...(changed ? { lastChange: Date.now() } : {}) }, { merge: true });
   return { ok: counts.failed < feeds.length, ...counts, errors };
 }
 const addDaysPH = (date, n) => { const d = new Date(date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-export const syncSetmore = onSchedule({ schedule: 'every 10 minutes', timeZone: 'Asia/Manila', timeoutSeconds: 300 }, async () => {
+// Every minute (the shortest schedule Firebase allows). With no links saved it only reads one small document.
+export const syncSetmore = onSchedule({ schedule: 'every 1 minutes', timeZone: 'Asia/Manila', timeoutSeconds: 55, memory: '256MiB' }, async () => {
   const r = await pullSetmore().catch(e => { logger.error('Setmore sync', e.message); return null; });
   if (r && r.ok === false && r.reason !== 'no-feeds') logger.warn('Setmore sync problems', r.errors);
 });
 export const syncSetmoreNow = onCall(async req => {
   if (!(await isFront(req))) throw new HttpsError('permission-denied', 'Only the shop can do this.');
-  return pullSetmore();
+  return pullSetmore(true);
 });
 
 // =============== staff accounts, owner PIN, activity log ===============

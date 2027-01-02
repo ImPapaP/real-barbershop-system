@@ -309,6 +309,6 @@ Barbers earn their **daily amount or their commission, whichever is higher**, fo
 
 ## Bookings from Setmore (during the switch)
 - Shop setup → Import & backup → **Bookings from Setmore**: paste each barber's Setmore 1-way sync (calendar) link, from either Setmore account, and pick the barber.
-- Every 10 minutes (or **Sync now**) the server reads the links and adds the next 90 days of Setmore bookings as appointments marked "From Setmore". Those times can't be booked on the website.
+- Every minute (or **Sync now**) the server reads the links and adds Setmore bookings from yesterday up to 6 months ahead (existing ones included on the first sync) as appointments marked "From Setmore". Those times can't be booked on the website.
 - Changes and cancellations made in Setmore show up at the next sync. Bookings already checked in or finished here are never changed by the sync.
 - One way only: website bookings don't go to Setmore. Links are stored privately (owner only).
