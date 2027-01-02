@@ -12,6 +12,7 @@ import { onOrder, orderPrompts } from './stockorders.js';
 import { conflictsPanel, myRequestsPanel, offConflicts } from './teamx.js';
 import { shiftBar, shiftsPanel } from './drawer.js';
 import { moreOverview } from './overview2.js';
+import { todayTickets } from './tickets.js';
 import { billState, billsDue, overBudget, smsLow } from './money2.js';
 import { feesOf, posTotals, splitOf as splitCalc, surchargeOf, vatOf } from './calc.js';
 export { posTotals };
@@ -57,6 +58,7 @@ export function vOverview() {
     ${kpi('Average ticket', money(s.avg), `<span class="d">Tips today ${money(s.tips)}</span>`)}
     ${kpi('In the shop now', `${waiting + inchair}`, `<span class="d">${inchair} in chair · ${waiting} waiting</span>`)}
   </section>
+  ${todayTickets({ where: 'overview' })}
   <div class="grid2">
     <section class="panel"><div class="panel-h"><h2>Sales, last 14 days</h2><a class="btn btn-sm btn-ghost" href="#money">Full report</a></div>${barChart(bk, [{ name: 'Sales', values: vals, cls: 's1' }])}</section>
     ${(() => { const risky = S.appointments.filter(a => a.date >= today() && a.date <= addDays(today(), 2) && !a.confirmed && riskOf(a)).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
@@ -239,6 +241,7 @@ export function vCheckout() {
   const groups = [...new Set(activeServices().map(s => s.cat || 'Services'))];
   return `${pageHead(appt ? `For ${appt.name || 'walk-in'} · ${appt.source === 'walk-in' ? 'walk-in #' + (appt.queueNo || '') : fmtTime(appt.time)}` : 'Ring up a sale', 'Checkout', p.lines.length || p.name ? `<button class="btn" data-act="posHold" title="Park this ticket and serve someone else">⏸ Hold</button><button class="btn" data-act="posClear">Clear ticket</button>` : '')}
   ${shiftBar()}
+  ${todayTickets()}
   ${heldPanel()}
   <div class="pos">
     <section class="panel">
