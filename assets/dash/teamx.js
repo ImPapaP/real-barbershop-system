@@ -133,10 +133,10 @@ export function vKiosk() {
   const who = staffById(K.who);
   return `<div class="kiosk">
     <header class="kiosk-h"><div><p class="eyebrow">${esc(info().shop.name)}</p><h1>Time clock</h1><p class="kiosk-now">${fmtDate(t, true)} · <span id="kiosk-clock">${fmtTime(new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 16))}</span></p></div>
-      <div class="row kiosk-tools"><div class="seg" role="group" aria-label="How staff time in"><button type="button" class="${K.mode === 'qr' ? 'on' : ''}" data-act="kioskMode" data-m="qr" aria-pressed="${K.mode === 'qr'}">Scan QR</button><button type="button" class="${K.mode !== 'qr' ? 'on' : ''}" data-act="kioskMode" data-m="pin" aria-pressed="${K.mode !== 'qr'}">PIN pad</button></div>
+      <div class="row kiosk-tools"><div class="seg" role="group" aria-label="How staff time in"><button type="button" class="${K.mode === 'qr' ? 'on' : ''}" data-act="kioskMode" data-m="qr" aria-pressed="${K.mode === 'qr'}">Scan QR</button><button type="button" class="${K.mode === 'pin' || !K.mode ? 'on' : ''}" data-act="kioskMode" data-m="pin" aria-pressed="${K.mode === 'pin' || !K.mode}">PIN pad</button><button type="button" class="${K.mode === 'desk' ? 'on' : ''}" data-act="kioskMode" data-m="desk" aria-pressed="${K.mode === 'desk'}">Front desk</button></div>
       <a class="btn btn-ghost" href="#${myRole() === 'desk' ? 'schedule' : 'overview'}">Exit kiosk</a></div></header>
     ${K.msg ? `<div class="kiosk-msg ${K.msg.ok ? 'ok' : 'bad'}" role="status"><b>${esc(K.msg.title)}</b><span>${esc(K.msg.sub || '')}</span></div>` : ''}
-    ${K.mode === 'qr' ? kioskQrView(staff, stateOf, t) : who ? `<div class="kiosk-pad" role="dialog" aria-label="PIN for ${esc(who.name)}">
+    ${K.mode === 'qr' ? kioskQrView(staff, stateOf, t) : K.mode === 'desk' ? kioskDeskView(staff, stateOf, t, who) : who ? `<div class="kiosk-pad" role="dialog" aria-label="PIN for ${esc(who.name)}">
         <div class="row" style="justify-content:center">${av(who)}<b class="kiosk-name">${esc(who.name)}</b></div>
         <p class="muted">${stateOf(who) === 'in' ? 'Type your PIN to time out' : 'Type your PIN to time in'}</p>
         <div class="pin-dots" aria-live="polite" aria-label="${K.pin.length} of 4 digits">${[0, 1, 2, 3].map(i => `<i class="${i < K.pin.length ? 'on' : ''}"></i>`).join('')}</div>
@@ -147,6 +147,18 @@ export function vKiosk() {
   </div>`;
 }
 // Scan mode: this phone shows a QR that changes every 30 seconds; staff scan it with their own phone (clock.html?s=…)
+// Front desk mode: the receptionist times someone in or out without their PIN (two taps: pick, then confirm).
+// Not remembered on this device, so a tablet left on the kiosk goes back to PIN pad / Scan QR next time.
+function kioskDeskView(staff, stateOf, t, who) {
+  const K = S.kiosk, line = b => { const s = stateOf(b), r = S.timeclock.find(x => x.staffId === b.id && x.date === t); return s === 'in' ? `In since ${fmtTime(r.inHM)}` : s === 'done' ? `Out at ${fmtTime(r.outHM)}` : shiftOf(b, t, info()) ? `Starts ${fmtTime(shiftOf(b, t, info()).start)}` : 'Day off'; };
+  if (who) { const s = stateOf(who);
+    return `<div class="kiosk-pad" role="dialog" aria-label="Time ${s === 'in' ? 'out' : 'in'} ${esc(who.name)}"><div class="row" style="justify-content:center">${av(who)}<b class="kiosk-name">${esc(who.name)}</b></div>
+      <p class="muted">${esc(line(who))}</p>
+      ${s === 'done' ? '<p>Already timed out today. The owner can change it in Staff → Time records.</p>' : `<button type="button" class="btn btn-primary btn-lg" data-act="deskPunch" ${K.busy ? 'disabled' : ''}>${K.busy ? '<span class="spinner"></span> Saving…' : s === 'in' ? `Time out ${esc(who.name.split(' ')[0])} now` : `Time in ${esc(who.name.split(' ')[0])} now`}</button>`}
+      <button type="button" class="btn btn-ghost" data-act="kioskCancel">Back</button></div>`; }
+  return `<p class="kiosk-help">Front desk: tap a name to time them in or out now, no PIN needed. It’s saved with your name.</p>
+    <div class="kiosk-grid">${staff.map(b => { const s = stateOf(b); return `<button type="button" class="kiosk-btn k-${s}" data-act="kioskWho" data-id="${esc(b.id)}">${av(b)}<b>${esc(b.name)}</b><small>${esc(line(b))}</small></button>`; }).join('')}</div>`;
+}
 function kioskQrView(staff, stateOf, t) {
   const K = S.kiosk, url = K.code ? new URL(`../clock.html?s=${encodeURIComponent(K.code)}`, location.href).href : '';
   return `<div class="kiosk-qr">
@@ -208,7 +220,17 @@ Object.assign(ACT, {
       toast(r.paidFrom === 'own' ? `Approved. Pay ${r.byName || 'them'} back ${money(r.amount, 1)} from the drawer.` : 'Approved and added to expenses');
     } else if (await patch('expenseRequests', r.id, { status: 'declined', decidedBy: meName(), decidedAt: Date.now() })) { logAct('money', `Declined ${r.byName || staffName(r.staffId)}'s ${money(r.amount, 1)} expense request`); toast('Declined'); }
   },
-  kioskMode(el) { const m = el.dataset.m === 'qr' ? 'qr' : 'pin'; S.kiosk = { ...(S.kiosk || {}), mode: m, who: '', pin: '', msg: null, qrErr: '' }; try { localStorage.setItem('rb-kiosk-mode', m); } catch (_) {} render(); if (m === 'qr') kioskQr(); },
+  kioskMode(el) { const m = ['qr', 'desk'].includes(el.dataset.m) ? el.dataset.m : 'pin'; S.kiosk = { ...(S.kiosk || {}), mode: m, who: '', pin: '', msg: null, qrErr: '' }; if (m !== 'desk') { try { localStorage.setItem('rb-kiosk-mode', m); } catch (_) {} } render(); if (m === 'qr') kioskQr(); },
+  async deskPunch() {
+    const K = S.kiosk, who = staffById(K.who); if (!who || K.busy) return;
+    K.busy = true; render();
+    try {
+      const r = await call('deskPunch', { staffId: who.id });
+      const late = r.action === 'in' && r.rec && r.rec.lateMin ? ` · ${r.rec.lateMin} min late` : '';
+      Object.assign(K, { who: '', busy: false });
+      kioskMsg({ ok: true, title: `${who.name} timed ${r.action === 'in' ? 'in' : 'out'}`, sub: `at ${fmtTime((r.rec || {})[r.action === 'in' ? 'inHM' : 'outHM'] || '')}${late}` });
+    } catch (e) { K.busy = false; kioskMsg({ ok: false, title: e.message || 'Couldn’t save. Try again.', sub: who.name }, 5000); }
+  },
   kioskWho(el) { S.kiosk = { ...(S.kiosk || {}), who: el.dataset.id, pin: '', msg: null, busy: false }; render(); },
   kioskCancel() { Object.assign(S.kiosk, { who: '', pin: '' }); render(); },
   kioskKey(el) {
