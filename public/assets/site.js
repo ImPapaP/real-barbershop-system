@@ -791,11 +791,11 @@ function booker() {
       ${gpk ? `<div class="sumrow"><span>${b.guest.self ? 'Also' : 'Second person'}</span><b>${b.guest.self ? guestSvcs().map(x => esc(x.name)).join('<br>') : esc(b.guest.name.trim() || 'Guest') + (b.guest.own ? `<br>${guestSvcs().map(x => esc(x.name)).join('<br>')}` : '')}<br>${gpk.date && gpk.date !== b.date ? `${fmtDate(gpk.date)}, ` : ''}${fmtTime(gpk.time)}${guestWho(gpk)}</b></div>` : ''}
       ${bill(picked, gpk, people, due)}
       ${due ? payChoice() : ''}
-      <p class="muted small">${!due ? 'No down payment needed with this barber. You pay at the shop after your cut.' : S.pay === 'gcash' ? 'Your slot is held for 30 minutes while you send the payment and upload the screenshot.' : `Your slot is held for ${pol.holdMinutes} minutes while you pay.`}</p>
+      <p class="muted small">${!due ? 'No down payment needed with this barber. You pay at the shop after your cut.' : 'Your slot is held for 30 minutes while you pay and upload the screenshot.'}</p>
       ${S.err ? `<p class="err shake" role="alert">${esc(S.err)}</p>` : ''}
       ${st.when && !st.details ? `<p class="muted small" id="pay-missing">${S.tried ? `Still needed: ${esc(Object.keys(detailErrors()).map(k => ({ first: 'your first name', last: 'your last name', phone: 'mobile number', email: 'email', consent: 'agreeing to the terms', gname: 'second person’s name', gphone: 'second person’s number', gsvc: 'their services', gmode: 'when they come' }[k])).join(', '))}.` : 'Fill in your details to continue.'}</p>` : ''}
-      <button type="button" class="btn btn-accent btn-lg pay-btn" data-act="pay" ${st.when && !S.busy ? '' : 'disabled'} ${st.details ? '' : 'aria-describedby="pay-missing"'}>${S.busy ? '<span class="spinner"></span> Securing your slot…' : !due ? `Confirm booking ${ic('arrow')}` : S.pay === 'gcash' ? `Book and pay ${m(due)} by GCash ${ic('arrow')}` : `Pay ${m(due)} deposit${due > pol.deposit ? 's' : ''} ${ic('arrow')}`}</button>
-      <p class="paynote">${ic('check')} ${!due ? 'Confirmed right away. We send your booking link by email.' : S.pay === 'gcash' ? `Next: send ${m(due)} to our GCash and upload the screenshot. We confirm it as soon as we see it.` : 'Secure payment by PayMongo: GCash, Maya, card or QR Ph'}</p>
+      <button type="button" class="btn btn-accent btn-lg pay-btn" data-act="pay" ${st.when && !S.busy && (!due || gcashOnly()) ? '' : 'disabled'} ${st.details ? '' : 'aria-describedby="pay-missing"'}>${S.busy ? '<span class="spinner"></span> Securing your slot…' : !due ? `Confirm booking ${ic('arrow')}` : `Book and pay ${m(due)} by InstaPay ${ic('arrow')}`}</button>
+      <p class="paynote">${ic('check')} ${!due ? 'Confirmed right away. We send your booking link by email.' : `Next: scan our InstaPay QR and pay ${m(due)}, then upload the screenshot. We confirm it as soon as we see it.`}</p>
     </div>
   </aside></div>`;
 }
@@ -837,14 +837,12 @@ function promoBox() {
   return `<div class="promo-box"><div class="promo-in"><input id="promo-code" data-bind="promo.code" value="${esc(P.code)}" placeholder="Promo code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Promo code"><button type="button" class="btn btn-sm" data-act="promoApply" ${P.busy ? 'disabled' : ''}>${P.busy ? '<span class="spinner"></span>' : 'Apply'}</button></div>
     ${P.err ? `<p class="field-err">${esc(P.err)}</p>` : ''}<p class="muted small">Comes off your bill at the shop. The down payment stays the same.</p></div>`;
 }
-const gcashOnly = () => policyOf(info()).onlinePay === false && !!info().shop.gcashNumber && policyOf(info()).manualGcash !== false;
+const gcashOnly = () => !!(info().shop.gcashNumber || info().shop.gcashQr); // PayMongo removed (Jan 2027): InstaPay QR / GCash is the only way
 function payChoice() {
-  const sh = info().shop; if (!sh.gcashNumber || policyOf(info()).manualGcash === false) return '';
-  // online payments switched off (before PayMongo approves the shop): GCash screenshot is the only way
-  if (gcashOnly()) { S.pay = 'gcash'; return `<p class="bill-h" style="margin-top:4px">How to pay the down payment</p><p class="muted small" style="margin:0 0 8px">After you book, send it by GCash (or InstaPay from any bank or e-wallet) to <b>${esc(sh.gcashNumber)}</b>, then upload the screenshot. The shop confirms it and texts you.</p>`; }
-  const o = (v, t, d) => `<button type="button" class="pm" role="radio" data-act="payM" data-v="${v}" aria-checked="${S.pay === v}" aria-pressed="${S.pay === v}"><span class="tick" aria-hidden="true">${ic('check')}</span><b>${t}</b><small>${d}</small></button>`;
-  if (S.pay !== 'gcash') return `<button type="button" class="link-btn pay-alt" data-act="payM" data-v="gcash">Or send by GCash and upload the screenshot</button>`;
-  return `<p class="bill-h" style="margin-top:4px">How do you want to pay?</p><div class="paym" role="radiogroup" aria-label="How to pay the down payment">${o('online', 'Pay online', 'GCash, Maya or card. Confirmed right away.')}${o('gcash', 'Send by GCash', 'Send to our number, then upload the screenshot. The shop confirms it.')}</div>`;
+  const sh = info().shop;
+  if (!gcashOnly()) return `<p class="field-err" style="margin:4px 0 0">Down payments can’t be paid online yet. Please call ${esc(sh.phone || 'the shop')} to book this barber, or pick a barber who doesn’t need one.</p>`;
+  S.pay = 'gcash';
+  return `<p class="bill-h" style="margin-top:4px">How to pay the down payment</p><p class="muted small" style="margin:0 0 8px">After you book, scan our <b>InstaPay QR</b> with GCash, Maya or any bank app${sh.gcashNumber ? ` (or send to <b>${esc(sh.gcashNumber)}</b>)` : ''}, then upload the screenshot. The shop confirms it and texts you.</p>`;
 }
 function welcomeBack() {
   const me = S.me; if (!me || chosen().length) return '';
@@ -1227,7 +1225,7 @@ const ACT = {
     S.busy = true; S.err = ''; renderBooker();
     try {
       const r = await call('createBooking', { serviceIds: Object.keys(b.svc).filter(k => b.svc[k]), barberId: b.barber, date: b.date, time: b.time, options: chosenOpts(), emailNotify: S.bk.emailNotify !== false, name: joinName(b.first, b.last), first: tidyName(b.first), last: tidyName(b.last), phone: b.phone, email: b.email, birthday: bdayOf(b), notes: b.notes, consent: b.consent,
-        payMethod: gcashOnly() ? 'gcash' : payChoice() ? S.pay : 'online', promo: S.promo.applied ? S.promo.applied.code : '',
+        payMethod: 'gcash', promo: S.promo.applied ? S.promo.applied.code : '',
         ...(prodNote() ? { notes: [b.notes, `Set aside for me: ${prodNote()}`].filter(Boolean).join(' · ') } : {}),
         ...(gp ? { guest: { name: b.guest.self ? b.name.trim() : b.guest.name.trim(), ...(!b.guest.self && (b.guest.phone || '').trim() ? { phone: b.guest.phone.trim() } : {}), ...(b.guest.self ? { sameClient: true } : {}), time: gp.time, barberId: gp.barberId, ...(gp.mode === 'pick' && gp.date !== b.date ? { date: gp.date } : {}), ...(b.guest.own ? { serviceIds: guestSvcs().map(x => x.id) } : {}) } } : {}) });
       await sendRef(b, r);

@@ -1,5 +1,8 @@
 # What the system does
 
+> **January 2027: PayMongo removed.** Down payments are paid only by the shop's InstaPay QR / GCash number with a screenshot upload that the shop approves. Skip every PayMongo step and secret below; `paymongoWebhook` no longer exists.
+
+
 Every feature, page by page: the website, online booking, the dashboard, payroll, reports and more.
 
 ## How a booking works

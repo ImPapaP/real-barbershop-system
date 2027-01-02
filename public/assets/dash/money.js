@@ -66,7 +66,7 @@ export function exportXlsx() {
     [{ v: 'Net profit', s: 'label' }, { v: s.profit, s: 'total' }], ['Equipment & improvements (CapEx, not in profit)', M(-s.capex)], [],
     ['Clients served', { v: s.count, s: 'int' }], ['Average ticket', M(s.avg)], ['Tips collected for barbers', M(s.tips)], ['Paid online as deposits', M(s.deposits + s.keptAmt)], []];
   const byMethod = METHODS.map(m => [m, sum(s.sales, x => paidIn(x, m))]);
-  byMethod.push(['Online deposits (PayMongo)', s.deposits + s.keptAmt]);
+  byMethod.push(['Down payments (InstaPay / GCash)', s.deposits + s.keptAmt]);
   sum1.push([{ v: 'Payments received', s: 'section' }, { v: '', s: 'section' }], ...byMethod.filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, M(v)]), []);
   const byCat = EXP_CATS.map(c => [c, sum(s.exps.filter(x => x.cat === c), x => x.amount)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
   sum1.push([{ v: 'Expenses by category', s: 'section' }, { v: '', s: 'section' }], ...(byCat.length ? byCat.map(([k, v]) => [k, M(v)]) : [['No expenses']]), []);
@@ -123,7 +123,7 @@ export function vMoney() {
   const inc = bk.map(b => sum(s.sales.filter(x => b.match(x.date)), netOf) + sum(s.kept.filter(x => b.match(x.date)), x => x.deposit.amount));
   const out = bk.map(b => sum(s.exps.filter(x => b.match(x.date)), e => e.amount));
   const byMethod = METHODS.map(m => ({ label: m, value: sum(s.sales, x => paidIn(x, m)) }));
-  byMethod.push({ label: 'Online deposits', value: s.deposits + s.keptAmt, tip: 'Paid through PayMongo' });
+  byMethod.push({ label: 'Down payments', value: s.deposits + s.keptAmt, tip: 'Paid by InstaPay / GCash screenshot' });
   const methods = byMethod.filter(x => x.value).sort((a, b) => b.value - a.value);
   const byCat = EXP_CATS.map(c => ({ label: c, value: sum(s.exps.filter(x => x.cat === c), x => x.amount) })).filter(x => x.value).sort((a, b) => b.value - a.value);
   const svcMap = {}; for (const x of s.sales) for (const l of (x.lines || [])) if (l.kind === 'service') { svcMap[l.name] = svcMap[l.name] || { n: 0, v: 0 }; svcMap[l.name].n += l.qty; svcMap[l.name].v += l.qty * l.price; }
@@ -160,7 +160,7 @@ export function vMoney() {
     ${s.capex ? `<div class="muted"><span>Equipment &amp; improvements (CapEx, not in profit)</span><span>${money(-s.capex, 1)}</span></div>` : ''}
     <div class="muted"><span>Of income, paid online as deposits</span><span>${money(s.deposits + s.keptAmt, 1)}</span></div>
     <div class="muted"><span>Tips collected for barbers</span><span>${money(s.tips, 1)}</span></div></div>
-    <p class="muted small" style="margin-top:10px">Payment fees are counted automatically: the fee of each payment method at the shop (Shop setup → Payments &amp; tax) and PayMongo’s fee on online down payments. CapEx is money spent on things that last years (chairs, renovation); it’s kept out of the month’s profit.</p></section>
+    <p class="muted small" style="margin-top:10px">Payment fees are counted automatically: the fee of each payment method at the shop (Shop setup → Payments &amp; tax). CapEx is money spent on things that last years (chairs, renovation); it’s kept out of the month’s profit.</p></section>
   ${taxPanel(s)}
   <section class="panel"><div class="panel-h"><h2>Expenses</h2><div class="row">${filterDD('exp', (S.expCat ? 1 : 0) + (S.expMethod ? 1 : 0), `<div class="fdd-grid">${field('Category', `<select id="ex-cat" data-bind="expCat" data-live>${opt('', `All (${allExps.length})`, !S.expCat)}${expCats.map(c => opt(c, c, c === S.expCat)).join('')}</select>`, 'ex-cat')}${field('Paid by', `<select id="ex-m" data-bind="expMethod" data-live>${opt('', 'Any', !S.expMethod)}${METHODS.map(m => opt(m, m, m === S.expMethod)).join('')}</select>`, 'ex-m')}</div>`)}<button class="btn btn-sm" data-act="newExpense">+ Expense</button></div></div>
     ${exps.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Paid by</th><th class="r">Amount</th><th></th></tr></thead><tbody>

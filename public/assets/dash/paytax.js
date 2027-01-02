@@ -25,10 +25,6 @@ export function payTaxPanel() {
           <td><label class="sr" for="pf-c${i}">Who pays the ${esc(m)} fee</label><select id="pf-c${i}" name="client_${esc(m)}"><option value="">The shop</option><option value="1" ${r.client ? 'selected' : ''}>The client (added to the bill)</option></select></td></tr>`; }).join('')}
         </tbody></table></div>
       </fieldset>
-      <details class="field"><summary>Online down payments (PayMongo)</summary>
-        <p class="muted small">PayMongo takes its fee before paying out. These are its published rates, plus 12% VAT on the fee; they’re counted automatically for every down payment paid online. GCash screenshots sent straight to the shop’s number have no fee.</p>
-        <ul class="muted small">${Object.entries(ON).map(([k, l]) => `<li>${esc(l)}: ${online[k].pct}%${online[k].fixed ? ` + ${money(online[k].fixed, 1)}` : ''}</li>`).join('')}</ul>
-      </details>
       <fieldset class="field"><legend>Tax</legend>
         <label class="check"><input type="radio" name="taxType" value="nonvat" ${tax === 'nonvat' ? 'checked' : ''}> <span><b>Not VAT-registered</b> (non-VAT). Reports estimate the 3% percentage tax.</span></label>
         <label class="check"><input type="radio" name="taxType" value="vat" ${tax === 'vat' ? 'checked' : ''}> <span><b>VAT-registered.</b> Prices include 12% VAT. Receipts show VATable sales, VAT-exempt sales and the VAT; senior and PWD sales are VAT-exempt.</span></label>
@@ -56,7 +52,7 @@ export function taxPanel(s) {
   const vat = (info().shop || {}).taxType === 'vat', gross = round2(s.net + s.keptAmt);
   return `<section class="panel"><div class="panel-h"><h2>Fees &amp; tax</h2><a class="btn btn-sm btn-ghost" href="#setup">Settings</a></div><div class="totals" style="max-width:540px;font-size:14px">
     <div><span>Payment fees at the shop</span><span>${money(s.shopFees, 1)}</span></div>
-    <div><span>PayMongo fees on online down payments</span><span>${money(s.onlineFees, 1)}</span></div>
+    ${s.onlineFees ? `<div><span>Online payment fees (older bookings)</span><span>${money(s.onlineFees, 1)}</span></div>` : ''}
     <div><b>Payment fees</b><b>${money(s.fees, 1)}</b></div>
     ${vat ? `<div style="border-top:1px solid var(--line-2);padding-top:8px"><span>VATable sales</span><span>${money(s.vatable, 1)}</span></div><div><span>VAT-exempt sales (seniors, PWDs)</span><span>${money(s.vatExempt, 1)}</span></div><div><b>Output VAT (12%)</b><b>${money(s.vat, 1)}</b></div>`
       : `<div style="border-top:1px solid var(--line-2);padding-top:8px"><span>Gross sales (tips aside)</span><span>${money(gross, 1)}</span></div><div><b>Percentage tax, 3% (estimate)</b><b>${money(round2(gross * 0.03), 1)}</b></div>`}

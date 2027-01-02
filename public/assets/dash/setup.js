@@ -94,10 +94,9 @@ export function vSetup() {
         ${field('“Time for a trim” text after (days, 0 = off)', `<input id="po-rebook" name="rebookDays" type="number" min="0" max="120" value="${esc(p.rebookDays ?? 28)}">`, 'po-rebook')}
       </div>
       <label class="consent"><input type="checkbox" id="po-online" name="onlineBooking" ${p.onlineBooking ? 'checked' : ''}><span><b>Take online bookings with a deposit.</b> While it’s off, the website asks customers to call or message the shop instead.</span></label>
-      <label class="consent"><input type="checkbox" id="po-paymongo" name="onlinePay" ${p.onlinePay !== false ? 'checked' : ''}><span><b>Take online payments with PayMongo.</b> Leave this off until PayMongo approves the shop and its keys are on the server. While it's off, clients pay the down payment by GCash screenshot only.</span></label>
-      <label class="consent"><input type="checkbox" id="po-gcash" name="manualGcash" ${p.manualGcash !== false ? 'checked' : ''}><span><b>Also let customers pay by GCash screenshot.</b> They send the down payment to your GCash number above and upload the screenshot. The booking is confirmed when you approve it on the Schedule.</span></label>
+      <p class="hint" style="margin:0">Down payments are paid to your <b>InstaPay QR / GCash number</b> (Shop info → InstaPay QR / GCash). The client uploads the screenshot and you approve it in Overview. Bookings that need a down payment can’t be made online until the QR or number is set.</p>
       <label class="consent"><input type="checkbox" id="po-rcpt" name="receiptTexts" ${p.receiptTexts !== false ? 'checked' : ''}><span><b>Text clients a short receipt after checkout.</b> The full receipt is emailed when we have their email, and it shows on their booking page. Each text costs about ₱0.50.</span></label>
-      <p class="muted small">PayMongo needs at least ₱100 per payment. The website shows these rules to customers before they pay.</p>
+      <p class="muted small">The website shows these rules to customers before they pay.</p>
       <div class="modal-f"><button class="btn btn-primary" type="submit">Save rules</button></div>
     </form></section>
   <section class="panel"><div class="panel-h"><h2>Services & prices</h2><button class="btn btn-sm btn-primary" data-act="newService">+ Service</button></div>

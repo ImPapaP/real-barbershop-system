@@ -120,7 +120,7 @@ export async function payoutFile(c, slips) {
   const rows = [['Recipient name', 'Send to', 'Bank', 'Account or mobile number', 'Amount', 'Reference', 'Staff']];
   want.filter(([b]) => !missing.includes(b.name)).forEach(([b, s]) => { const p = priv[b.id].payout; rows.push([p.name || b.name, p.type, p.type === 'Bank' ? p.bank : p.type, p.number, s.net.toFixed(2), `Pay ${c}`, b.name]); });
   if (rows.length > 1) { saveBlob(new Blob([rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }), `payout-file-${c}.csv`); logAct('money', `Downloaded the payout file for ${c}: ${rows.length - 1} people, ${money(sum(rows.slice(1), r => +r[4]))}`); }
-  toast(missing.length ? `Downloaded for ${rows.length - 1}. Missing account details: ${missing.join(', ')} (Staff → Edit).` : `Payout file downloaded for ${rows.length - 1} people. Check it against PayMongo’s template before uploading.`, missing.length ? 'warn' : 'ok');
+  toast(missing.length ? `Downloaded for ${rows.length - 1}. Missing account details: ${missing.join(', ')} (Staff → Edit).` : `Payout file downloaded for ${rows.length - 1} people. Check it against your bank’s template before uploading.`, missing.length ? 'warn' : 'ok');
 }
 
 Object.assign(ACT, {

@@ -2,7 +2,7 @@
 //
 // Booking lifecycle:
 //   createBooking      website -> holds the slot(s) for 15 min, creates a PayMongo checkout
-//   paymongoWebhook    PayMongo -> deposit paid: confirm booking, email + text the customer
+
 //   expireHolds        every 5 min: unpaid holds expire and the slots open again
 //   sendReminders      every 30 min: day-before email + text, 2-hour text
 //   getBooking / rescheduleBooking / cancelBooking   the customer's booking link
@@ -46,21 +46,18 @@ import {
   maskEmail, maskPhone, cleanEvaluation, googleReviewsView, promoCheck, cleanCode, validProofImage, cleanBday, receiptView, receiptSms, receiptEmail, queueItems, accountView, depositFor, cleanOptions, withOption, hasDeposit, lateLimit, refundOnCancel,
   lateFine, lateRateOf, shiftStartOf, shiftOf, roleOf, ACCESS, PERMS, cleanPerms, loyaltyFor, hoursFor
 } from './src/core.js';
-import { createCheckout, expireCheckout, sendSms, sendEmail } from './src/providers.js';
+import { sendSms, sendEmail } from './src/providers.js';
 
 initializeApp();
 const db = getFirestore();
 setGlobalOptions({ region: 'asia-southeast1', maxInstances: 10 });
 
 // ---------- configuration (see README: "Connect payments, SMS and email") ----------
-const PAYMONGO_SECRET_KEY = defineSecret('PAYMONGO_SECRET_KEY');
-const PAYMONGO_WEBHOOK_SECRET = defineSecret('PAYMONGO_WEBHOOK_SECRET');
 const SEMAPHORE_API_KEY = defineSecret('SEMAPHORE_API_KEY');
 const GMAIL_APP_PASSWORD = defineSecret('GMAIL_APP_PASSWORD');
 const SITE_URL = defineString('SITE_URL', { description: 'Your website address, e.g. https://realbarbers.web.app' });
 const SHOP_EMAIL = defineString('SHOP_EMAIL', { description: 'Gmail address that sends emails and receives booking alerts' });
 const SMS_SENDER_NAME = defineString('SMS_SENDER_NAME', { default: '', description: 'Approved Semaphore sender name (leave blank to use your default)' });
-const PAYMENT_METHODS = defineString('PAYMENT_METHODS', { default: 'gcash,paymaya,card,qrph', description: 'Comma-separated PayMongo payment methods enabled on your account' });
 const NOTIFY_SECRETS = [SEMAPHORE_API_KEY, GMAIL_APP_PASSWORD];
 const GOOGLE_MAPS_API_KEY = defineSecret('GOOGLE_MAPS_API_KEY'); // Places API (New) only, for live Google reviews
 // App Check for the website's server calls: 'off' (default) or 'enforce'. Set APP_CHECK=enforce in functions/.env only
@@ -177,7 +174,7 @@ async function bookingFromToken(data) {
 }
 
 // =============== website: create a booking ===============
-export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async req => {
+export const createBooking = onCall(async req => {
   await limit(req, 'book', 15, 60);
   const info = await loadInfo();
   const now = Date.now();
@@ -199,9 +196,9 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
   const guestPhone = vg && !sameClient ? normalizePhone(req.data.guest.phone) : '';
   if (vg && !sameClient && req.data.guest.phone && !guestPhone) throw new HttpsError('invalid-argument', 'Second person: check their mobile number, like 0917 123 4567, or leave it blank.');
   if (guestPhone && guestPhone === v.phone) throw new HttpsError('invalid-argument', 'Second person: that’s your number. Enter theirs, or leave it blank.');
-  // Pay online (PayMongo checkout) or send to the shop's GCash and upload a screenshot for the shop to check.
-  const manual = req.data && req.data.payMethod === 'gcash' && !!(info.shop && info.shop.gcashNumber) && pol.manualGcash !== false;
-  const onlineOff = pol.onlinePay === false; // switched off in Shop setup until PayMongo approves the shop
+  // Down payments: the client pays the shop's InstaPay QR / GCash number and uploads a screenshot for the shop to check.
+  // (Online card/e-wallet checkout through PayMongo was removed in Jan 2027.)
+  const manual = !!(info.shop && (info.shop.gcashNumber || info.shop.gcashQr));
   // Promo code: checked here again (the website check is only a preview). Comes off the bill at the shop.
   let promo = null;
   const code = cleanCode(req.data && req.data.promo);
@@ -234,7 +231,7 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
   const depMain = depositFor(info, req.data.barberId || '', servicesById(info, v.serviceIds));
   const depGuest = !vg ? 0 : sameClient ? (depMain ? 0 : depositFor(info, (g && g.barberId) || '', servicesById(info, vg.serviceIds))) : depositFor(info, (g && g.barberId) || '', servicesById(info, vg.serviceIds));
   const due = depMain + depGuest, free = due === 0;
-  if (!free && !manual && onlineOff) throw new HttpsError('failed-precondition', 'Online payment isn’t available yet. Please pay the down payment by GCash.');
+  if (!free && !manual) throw new HttpsError('failed-precondition', 'Down payments can’t be taken online yet. Please call the shop to book this barber.');
   const id = db.collection('appointments').doc().id, gid = vg ? db.collection('appointments').doc().id : '';
   const token = newToken(), bcode = bookingCode();
   const holdUntil = now + (manual ? Math.max(pol.holdMinutes, 30) : pol.holdMinutes) * 60e3; // GCash transfers get 30 minutes
@@ -281,92 +278,9 @@ export const createBooking = onCall({ secrets: [PAYMONGO_SECRET_KEY] }, async re
     await notify('confirmed', id, a, info, { shop: 'shop_new' }).catch(e => logger.error('Confirm message failed', e.message));
     return { id, token, checkoutUrl: `booking.html?id=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}&booked=1` };
   }
-  if (manual) return { id, token, checkoutUrl: `booking.html?id=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}` };
-
-  try {
-    const shop = (info.shop && info.shop.name) || 'Barbershop';
-    const link = bookingLink(id, token);
-    const cs = await createCheckout(PAYMONGO_SECRET_KEY.value(), {
-      amount: due,
-      itemName: people > 1 ? `Booking deposits for 2 people · ${bcode}` : `Booking deposit · ${bcode}`,
-      description: `${shop}: ${servicesById(info, v.serviceIds).map(s => s.name).join(', ')} with ${anyMain ? 'any available barber' : barberName(info, barberId)}, ${v.date} ${v.time}`,
-      reference: id,
-      methods: PAYMENT_METHODS.value().split(',').map(s => s.trim()).filter(Boolean),
-      successUrl: `${link}&paid=1`,
-      cancelUrl: `${link}&cancelled=1`,
-      billing: { name: v.name, email: v.email, phone: v.phone }
-    });
-    await apptRef(id).update({ 'deposit.checkoutId': cs.id, checkoutUrl: cs.url });
-    return { id, token, checkoutUrl: cs.url };
-  } catch (e) {
-    logger.error('Checkout creation failed', e.message);
-    await apptRef(id).update({ status: 'expired', expiredReason: 'payment_setup_failed' });
-    throw new HttpsError('unavailable', 'Online payment isn’t available right now. Please call the shop to book.');
-  }
+  return { id, token, checkoutUrl: `booking.html?id=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}` };
 });
 
-// =============== PayMongo: deposit paid ===============
-export const paymongoWebhook = onRequest({ secrets: [PAYMONGO_WEBHOOK_SECRET, ...NOTIFY_SECRETS] }, async (req, res) => {
-  if (req.method !== 'POST') { res.status(405).send('POST only'); return; }
-  const raw = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(req.body || {});
-  const sig = verifyPaymongoSignature(req.get('Paymongo-Signature'), raw, PAYMONGO_WEBHOOK_SECRET.value());
-  if (!sig.ok) { logger.warn('Rejected webhook with bad signature'); res.status(401).send('Invalid signature'); return; }
-  let evt;
-  try { evt = JSON.parse(raw); } catch { res.status(400).send('Bad JSON'); return; }
-  const type = evt && evt.data && evt.data.attributes && evt.data.attributes.type;
-  if (type !== 'checkout_session.payment.paid') { res.status(200).send('Ignored'); return; }
-
-  const cs = evt.data.attributes.data || {};
-  const attrs = cs.attributes || {};
-  const id = attrs.reference_number || (attrs.metadata && attrs.metadata.bookingId);
-  const pay = (attrs.payments || [])[0] || {};
-  const payAttrs = pay.attributes || {};
-  const method = attrs.payment_method_used || (payAttrs.source && payAttrs.source.type) || 'online';
-  const amount = payAttrs.amount ? payAttrs.amount / 100 : null;
-  if (!id || String(id).includes('/')) { res.status(200).send('No booking reference'); return; }
-
-  const outcome = await db.runTransaction(async tx => {
-    const [s, infoSnap] = await tx.getAll(apptRef(id), db.doc('public/info'));
-    if (!s.exists) return { kind: 'missing' };
-    const a = s.data(), info = infoSnap.data();
-    if (a.deposit && a.deposit.status === 'paid') return { kind: 'duplicate' };
-    const slots = desiredSlots({ ...a, status: 'booked' }, info);
-    const snaps = slots.length ? await tx.getAll(...slots.map(x => slotRef(x.id))) : [];
-    const now = Date.now();
-    const taken = snaps.some(x => x.exists && isActiveSlot(x.data(), now) && x.data().bookingId !== id);
-    // A second person booked in the same checkout is confirmed (or flagged) together with this booking.
-    const gsnaps = (a.guests || []).length ? await tx.getAll(...a.guests.map(apptRef)) : [];
-    const guests = [];
-    for (const gs of gsnaps) {
-      if (!gs.exists) continue;
-      const ga = gs.data(), gslots = desiredSlots({ ...ga, status: 'booked' }, info);
-      const gss = gslots.length ? await tx.getAll(...gslots.map(x => slotRef(x.id))) : [];
-      guests.push({ id: gs.id, a: ga, slots: gslots, taken: gss.some(x => x.exists && isActiveSlot(x.data(), now) && x.data().bookingId !== gs.id) });
-    }
-    // each booking keeps its own amount (a junior barber's booking in the same payment has none)
-    const perPerson = guests.length ? (a.deposit && a.deposit.amount) : (amount ?? (a.deposit && a.deposit.amount));
-    const deposit = { ...(a.deposit || {}), status: a.deposit && a.deposit.status === 'none' ? 'none' : 'paid', method, amount: perPerson, paidAt: now, checkoutId: cs.id || '', paymentId: pay.id || '', livemode: !!sig.livemode };
-    for (const gx of guests) {
-      const gnone = gx.a.deposit && gx.a.deposit.status === 'none';
-      const gdep = { ...(gx.a.deposit || {}), status: gnone ? 'none' : 'paid', method, amount: gnone ? 0 : (gx.a.deposit && gx.a.deposit.amount) || perPerson, paidAt: now, checkoutId: cs.id || '', paidWith: id };
-      if (gx.taken || ['cancelled', 'noshow', 'done'].includes(gx.a.status)) { tx.update(apptRef(gx.id), { deposit: gdep, status: 'needs_attention' }); continue; }
-      gx.slots.forEach(x => tx.set(slotRef(x.id), { barberId: gx.a.barberId, date: gx.a.date, time: x.time, state: 'booked', holdUntil: 0, bookingId: gx.id }));
-      tx.update(apptRef(gx.id), { deposit: gdep, status: 'booked', blocks: gx.slots.map(x => x.id) });
-    }
-    if (taken || ['cancelled', 'noshow', 'done'].includes(a.status)) {
-      tx.update(apptRef(id), { deposit, status: 'needs_attention' });
-      return { kind: 'slot_lost', a: { ...a, deposit }, info };
-    }
-    slots.forEach(x => tx.set(slotRef(x.id), { barberId: a.barberId, date: a.date, time: x.time, state: 'booked', holdUntil: 0, bookingId: id }));
-    tx.update(apptRef(id), { deposit, status: 'booked', blocks: slots.map(x => x.id) });
-    return { kind: 'confirmed', a: { ...a, deposit }, info };
-  });
-
-  if (outcome.kind === 'confirmed') await notify('confirmed', id, outcome.a, outcome.info, { shop: 'shop_new' });
-  if (outcome.kind === 'slot_lost') await notify('slot_lost', id, outcome.a, outcome.info, { shop: 'shop_attention' });
-  logger.info('Webhook handled', { id, outcome: outcome.kind });
-  res.status(200).send('OK');
-});
 
 // =============== customer booking link ===============
 function publicView(id, a, info) {
@@ -762,7 +676,7 @@ export const cancelBooking = onCall({ secrets: NOTIFY_SECRETS }, async req => {
 });
 
 // =============== background jobs ===============
-export const expireHolds = onSchedule({ schedule: 'every 5 minutes', timeZone: 'Asia/Manila', secrets: [PAYMONGO_SECRET_KEY] }, async () => {
+export const expireHolds = onSchedule({ schedule: 'every 5 minutes', timeZone: 'Asia/Manila' }, async () => {
   const now = Date.now();
   const q = await db.collection('appointments').where('status', '==', 'pending_payment').where('holdUntil', '<', now).limit(200).get();
   for (const d of q.docs) {
@@ -772,7 +686,6 @@ export const expireHolds = onSchedule({ schedule: 'every 5 minutes', timeZone: '
       tx.update(d.ref, { status: 'expired', expiredReason: 'not_paid' });
       return true;
     });
-    if (expired) await expireCheckout(PAYMONGO_SECRET_KEY.value(), d.data().deposit && d.data().deposit.checkoutId);
   }
   if (q.size) logger.info(`Expired ${q.size} unpaid holds`);
 });

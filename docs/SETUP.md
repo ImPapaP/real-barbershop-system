@@ -1,5 +1,8 @@
 # Setting up REAL Barbers
 
+> **January 2027: PayMongo removed.** Down payments are paid only by the shop's InstaPay QR / GCash number with a screenshot upload that the shop approves. Skip every PayMongo step and secret below; `paymongoWebhook` no longer exists.
+
+
 How to connect Firebase, PayMongo, Semaphore and Gmail, open the dashboard for the first time, and turn on alerts. For testing everything before launch, see [GO-LIVE.md](GO-LIVE.md).
 
 ## Setup
