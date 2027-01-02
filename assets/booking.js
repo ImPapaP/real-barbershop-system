@@ -166,7 +166,7 @@ function body() {
   switch (b.status) {
     case 'pending_payment': {
       if (b.payMethod === 'gcash') return gcashPay(b);
-      if (S.justPaid && S.polls < 20) return `<div class="status-hero">${chipHTML('info', '◷', 'Confirming payment')}<h1>Almost done</h1><p class="muted"><span class="spinner"></span> We’re confirming your payment with PayMongo. This usually takes a few seconds.</p></div>${details(b)}`;
+      if (S.justPaid && S.polls < 20) return `<div class="status-hero">${chipHTML('info', '◷', 'Confirming payment')}<h1>Almost done</h1><p class="muted"><span class="spinner"></span> We’re checking your payment. This usually takes a few seconds.</p></div>${details(b)}`;
       const left = Math.max(0, Math.ceil((b.holdUntil - Date.now()) / 60000));
       const ppl = 1 + (b.guests || []).length;
       return `<div class="status-hero">${chipHTML('warn', '●', 'Waiting for deposit')}<h1>${S.paymentCancelled ? 'Payment not finished' : 'Finish your booking'}</h1>
