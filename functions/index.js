@@ -972,7 +972,8 @@ async function pullSetmore(force = false) {
   const texts = await Promise.all(feeds.map(async f => {
     try {
       const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
-      const r = await fetch(f.url, { signal: ctl.signal, redirect: 'follow', headers: { accept: 'text/calendar, text/plain' } }).finally(() => clearTimeout(t));
+      const r = await fetch(f.url, { signal: ctl.signal, redirect: 'follow', headers: { accept: 'text/calendar, text/plain, */*', 'user-agent': 'Mozilla/5.0 (compatible; RealBarbersCalendarSync/1.0)' } }).finally(() => clearTimeout(t));
+      if (r.status === 401 || r.status === 403) return { err: 'Setmore wants a sign-in for this link, so it’s not the calendar link. Copy the 1-way sync (calendar) link again' };
       if (!r.ok) return { err: `Setmore answered ${r.status}` };
       if (r.url && !cleanFeedUrl(r.url)) return { err: 'The link sent us to a page outside Setmore' };
       return { text: (await r.text()).slice(0, 5e6) };

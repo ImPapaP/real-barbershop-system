@@ -63,7 +63,17 @@ export function shiftOf(b, date, info = {}) {
 }
 export const isJunior = b => (b.role || 'barber') === 'barber' && (b.tiers || []).length > 0 && !(b.tiers || []).includes('deluxe');
 export function lastStartFor(b, shift, mins, pol) { const end = toMin(shift.end); return isJunior(b) ? Math.min(end - mins, end - (pol.juniorStopMins ?? 120)) : end - mins; }
-export function inShift(b, date, time, mins, info, pol) { const s = shiftOf(b, date, info); if (!s) return false; const m = toMin(time); return m >= toMin(s.start) && m <= lastStartFor(b, s, mins, pol); }
+// Weekly extras (Staff → Edit → Weekly schedule): breaks = { 1: ['13:00', '14:00'] } (no online bookings overlap it),
+// lastBook = { 1: '17:30' } (latest online start that weekday). Not applied on one-day changes (b.dates).
+export function inShift(b, date, time, mins, info, pol) {
+  const s = shiftOf(b, date, info); if (!s) return false;
+  const m = toMin(time); if (m < toMin(s.start) || m > lastStartFor(b, s, mins, pol)) return false;
+  if (b.dates && Object.prototype.hasOwnProperty.call(b.dates, date)) return true;
+  const d = dowOf(date), br = (b.breaks || {})[d], lb = (b.lastBook || {})[d];
+  if (lb && m > toMin(lb)) return false;
+  if (br && br[0] && br[1] && m < toMin(br[1]) && m + mins > toMin(br[0])) return false;
+  return true;
+}
 export const servicesById = (info, ids) => (ids || []).map(id => (info.services || []).find(s => s.id === id));
 
 // Normalise a Philippine mobile number to 09XXXXXXXXX, or return '' if it isn't one.
