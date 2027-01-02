@@ -97,7 +97,17 @@ export const daysFromShifts = shifts => Object.keys(shifts || {}).filter(k => sh
 // everyone else until the service would end with their shift.
 export const isJunior = b => (b.role || 'barber') === 'barber' && (b.tiers || []).length > 0 && !(b.tiers || []).includes('deluxe');
 export function lastStartFor(b, shift, mins, pol) { const end = toMin(shift.end); return isJunior(b) ? Math.min(end - mins, end - (pol.juniorStopMins ?? 120)) : end - mins; }
-export function inShift(b, date, time, mins, info, pol) { const s = shiftOf(b, date, info); if (!s) return false; const m = toMin(time); return m >= toMin(s.start) && m <= lastStartFor(b, s, mins, pol); }
+// Weekly extras (Staff → Edit → Weekly schedule): breaks = { 1: ['13:00', '14:00'] } (no online bookings overlap it),
+// lastBook = { 1: '17:30' } (latest online start that weekday). Not applied on one-day changes (b.dates).
+export function inShift(b, date, time, mins, info, pol) {
+  const s = shiftOf(b, date, info); if (!s) return false;
+  const m = toMin(time); if (m < toMin(s.start) || m > lastStartFor(b, s, mins, pol)) return false;
+  if (b.dates && Object.prototype.hasOwnProperty.call(b.dates, date)) return true;
+  const d = dowOf(date), br = (b.breaks || {})[d], lb = (b.lastBook || {})[d];
+  if (lb && m > toMin(lb)) return false;
+  if (br && br[0] && br[1] && m < toMin(br[1]) && m + mins > toMin(br[0])) return false;
+  return true;
+}
 export function eligibleBarbers(info, services, date, barberId) {
   return (info.barbers || []).filter(b => b.active !== false && !b.noOnline && shiftOf(b, date, info) && !(b.off || []).includes(date)) // off = leave days; noOnline = walk-ins only
     .filter(b => canServe(b, services))
@@ -263,7 +273,7 @@ export const STARTER_STAFF = [
   { id: 'alex', name: 'Alex', role: 'reception', title: 'Owner & receptionist', specialty: '', groups: [], payType: 'monthly', monthlyPay: 20000, rate: 0, dailyPay: 0, lateFine: 15 },
   { id: 'airyl', name: 'Airyl', role: 'stylist', title: 'Receptionist · braids', specialty: 'Braids', groups: ['braids'], rate: 70, dailyPay: 700, noDeposit: true, lateFine: 15, chair: 13 },
 ].map(b => { const shifts = shiftsOf(b.id); return { ...b, phone: '', shifts, days: daysFromShifts(shifts), active: true }; });
-export const publicBarber = b => ({ id: b.id, name: b.name, noDeposit: !!b.noDeposit, noOnline: !!b.noOnline, off: b.off || [], shifts: b.shifts || null, dates: b.dates || null, role: b.role || 'barber', title: b.title || '', specialty: b.specialty || '', groups: b.groups || ['him'], tiers: b.tiers || [], days: b.days || [], chair: b.chair || '', photo: b.photo || '', bio: b.bio || '', rating: b.rating || 0, ratingCount: b.ratingCount || 0 });
+export const publicBarber = b => ({ id: b.id, name: b.name, noDeposit: !!b.noDeposit, noOnline: !!b.noOnline, breaks: b.breaks || {}, lastBook: b.lastBook || {}, off: b.off || [], shifts: b.shifts || null, dates: b.dates || null, role: b.role || 'barber', title: b.title || '', specialty: b.specialty || '', groups: b.groups || ['him'], tiers: b.tiers || [], days: b.days || [], chair: b.chair || '', photo: b.photo || '', bio: b.bio || '', rating: b.rating || 0, ratingCount: b.ratingCount || 0 });
 
 // Shrinks a photo in the browser before upload: longest side `max` px, JPEG. Returns a Blob.
 export async function resizeImage(file, max = 1600, quality = 0.82) {

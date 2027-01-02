@@ -2798,3 +2798,8 @@ body:has(#mbar[hidden]) .fabs{bottom:max(18px,env(safe-area-inset-bottom,0px))}
 .tix-amt small{font-weight:600;font-size:11px;color:var(--muted)}
 .tix-src{position:absolute;right:10px;bottom:-9px;font-size:10px;font-weight:700;background:var(--surface-2);border:1px solid var(--line);border-radius:99px;padding:1px 7px}
 .tix-hint{margin:2px 0 0}
+/* Staff → Edit → Weekly schedule: break + last booking under each day */
+.shift-extra{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 8px 28px;border-bottom:1px solid var(--line)}
+.shift-extra input[type=time]{width:auto;min-width:0;padding:4px 6px;font-size:13px}
+.shift-extra .muted{margin-left:4px}
+.shift-row:has(input[name^="in-"]:not(:checked)) .shift-extra{display:none}
