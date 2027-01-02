@@ -321,6 +321,7 @@ export function cpAddNew() {
   if (!input.value.trim()) { cpClose(); input.placeholder = 'New client’s full name'; input.dataset.adding = '1'; input.focus(); CP.input = input; return; }
   if (f) { // a new person: clear anything filled from a client picked earlier
     if (ph && ph.value && S.customers.some(c => c.phone && normPhone(c.phone) === normPhone(ph.value))) ph.value = '';
+    const em = f.querySelector('[name=email]'); if (em && em.value && S.customers.some(c => c.email && c.email.toLowerCase() === em.value.trim().toLowerCase())) em.value = '';
   }
   cpClose(); if (ph) ph.focus();
 }
@@ -332,6 +333,7 @@ export function cpPick(i) {
   if (input.id === 'pos-name') { S.pos.name = c.name; S.pos.phone = c.phone || ''; cpClose(); render(); return; }
   if (form) {
     const ph = form.querySelector('[name=phone]'); if (ph && c.phone) ph.value = c.phone;
+    const em = form.querySelector('[name=email]'); if (em && c.email) em.value = c.email;
     const bd = cleanBday(c.birthday), bm = form.querySelector('[name=bm]'), bdd = form.querySelector('[name=bd]');
     if (bd && bm && bdd) { bm.value = String(+bd.slice(0, 2)); bdd.value = String(+bd.slice(3)); }
   }

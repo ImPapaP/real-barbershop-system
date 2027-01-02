@@ -71,6 +71,7 @@ export function apptModal(a, mode) {
   openModal(a ? 'Edit visit' : walk ? 'Add walk-in' : 'New booking', `<form class="stack" data-form="appt" data-id="${esc(c.id || '')}" data-mode="${mode}">
     ${c.status === 'needs_attention' ? '<p class="hint"><b>This client paid but lost the slot.</b> Pick a new time, set the status to Booked and save. Or send the down payment back by GCash and mark it refunded below.</p>' : ''}
     <div class="fgrid">${field('Client name', `<input id="m-name" name="name" data-cust role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cust-pop" value="${esc(c.name || '')}" autocomplete="off" required placeholder="${walk ? 'Saved as a client' : ''}">`, 'm-name')}${field('Phone', `<input id="m-phone" name="phone" inputmode="tel" value="${esc(c.phone || '')}" placeholder="Optional">`, 'm-phone')}</div>
+    ${field('Email (optional)', `<input id="m-email" name="email" type="email" inputmode="email" autocomplete="off" value="${esc(c.email || (a ? (custOf(c) || {}).email || '' : ''))}" placeholder="For the receipt and booking emails">`, 'm-email')}
     ${bdayField(c.birthday || (a ? (custOf(c) || {}).birthday : ''))}
     <fieldset class="field"><legend>Services</legend>${svcChecks(c.serviceIds)}</fieldset>
     <div class="fgrid${walk ? '' : ' three'}">${field('Barber', barberSelect('barberId', c.barberId, 'Any barber'), 'm-barberId')}
@@ -205,7 +206,7 @@ export function clientModal(c) {
   const x = c || {};
   openModal(c ? 'Edit client' : 'Add client', `<form class="stack" data-form="client" data-id="${esc(x.id || '')}">
     <div class="fgrid">${field('First name', `<input id="m-cfirst" name="first" autocapitalize="words" autocomplete="off" value="${esc(x.first ?? splitName(x.name).first)}" required>`, 'm-cfirst')}${field('Last name', `<input id="m-clast" name="last" autocapitalize="words" autocomplete="off" value="${esc(x.last ?? splitName(x.name).last)}" required>`, 'm-clast')}</div>
-    <div class="fgrid">${field('Phone', `<input id="m-cphone" name="phone" inputmode="tel" value="${esc(x.phone || '')}">`, 'm-cphone')}</div>
+    <div class="fgrid">${field('Phone', `<input id="m-cphone" name="phone" inputmode="tel" value="${esc(x.phone || '')}">`, 'm-cphone')}${field('Email (optional)', `<input id="m-cemail" name="email" type="email" inputmode="email" autocomplete="off" value="${esc(x.email || '')}" placeholder="For receipts and reminders">`, 'm-cemail')}</div>
     ${bdayField(x.birthday)}
     ${field('Notes', `<textarea id="m-cnotes" name="notes" rows="3" placeholder="Usual cut, guard number, preferences">${esc(x.notes || '')}</textarea>`, 'm-cnotes')}
     <label class="row small"><input type="checkbox" name="noReminders" ${x.noReminders ? 'checked' : ''}> Don’t send this client “time for a trim” texts</label>

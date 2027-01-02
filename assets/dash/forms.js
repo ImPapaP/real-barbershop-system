@@ -80,14 +80,16 @@ Object.assign(FORM, {
   },
   async appt(f) {
     const fd = new FormData(f), mode = f.dataset.mode, id = f.dataset.id || newId();
-    const name = String(fd.get('name') || '').trim(), phone = String(fd.get('phone') || '').trim(), svc = fd.getAll('svc');
+    const name = String(fd.get('name') || '').trim(), phone = String(fd.get('phone') || '').trim(), svc = fd.getAll('svc'), email = String(fd.get('email') || '').trim().toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return modalErr(f, 'Check the email address, like juan@gmail.com, or leave it empty.');
     if (!name || name.toLowerCase() === 'walk-in') return modalErr(f, mode === 'walkin' ? 'Enter the walk-in’s name. They’re saved as a client so their visits count.' : 'Enter the client’s name.');
     const birthday = bdayFrom(fd);
     if ((fd.get('bm') ? 1 : 0) + (fd.get('bd') ? 1 : 0) === 1) return modalErr(f, 'Pick both the birthday month and day, or leave both empty.');
     if (!svc.length) return modalErr(f, 'Pick at least one service.');
-    const custId = mode === 'edit' ? ((S.appointments.find(x => x.id === id) || {}).customerId || (matchCustomer(name, phone) || {}).id || '') : await ensureCustomer(name, phone, '', true, birthday);
+    const custId = mode === 'edit' ? ((S.appointments.find(x => x.id === id) || {}).customerId || (matchCustomer(name, phone) || {}).id || '') : await ensureCustomer(name, phone, email, true, birthday);
     if (mode === 'edit' && custId && birthday) await patch('customers', custId, { birthday });
-    const base = { name, phone, phoneKey: phoneKey(phone), ...(birthday ? { birthday } : {}), serviceIds: svc, mins: svcMins(svc), barberId: String(fd.get('barberId') || ''), notes: String(fd.get('notes') || '').trim(), customerId: custId || '' };
+    if (email && custId) { const cu = S.customers.find(x => x.id === custId); if (cu && !cu.email) await patch('customers', custId, { email }); } // save it on the client too
+    const base = { name, phone, phoneKey: phoneKey(phone), email, ...(birthday ? { birthday } : {}), serviceIds: svc, mins: svcMins(svc), barberId: String(fd.get('barberId') || ''), notes: String(fd.get('notes') || '').trim(), customerId: custId || '' };
     if (fd.has('date')) { const t = String(fd.get('time')); if (t && toMin(t) % pol().step !== 0) return modalErr(f, `Use a time on the ${pol().step}-minute mark, like 2:00 or 2:30.`); }
     let ok;
     if (mode === 'walkin') {
@@ -175,7 +177,9 @@ Object.assign(FORM, {
     if (byPhone) return modalErr(f, `${byPhone.name} already has this number. Open their record instead (Clients → search the number), or check the number.`);
     const norm = v => String(v || '').toLowerCase().replace(/[^a-z]/g, ''), byName = others.find(c => norm(c.name) === norm(name));
     if (byName && f.dataset.sameOk !== name) { f.dataset.sameOk = name; return modalErr(f, `There’s already a client named ${byName.name}${byName.phone ? ` (${byName.phone})` : ''}. If this is a different person, tap Save again. If it’s the same person, open their record instead.`); }
-    const data = { name, first, last, phone: String(fd.get('phone') || '').trim(), phoneKey: pk, notes: String(fd.get('notes') || '').trim(), noReminders: fd.has('noReminders'), birthday: bdayFrom(fd), ...readPrefs(fd) };
+    const email = String(fd.get('email') || '').trim().toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return modalErr(f, 'Check the email address, like juan@gmail.com, or leave it empty.');
+    const data = { name, first, last, phone: String(fd.get('phone') || '').trim(), phoneKey: pk, email, notes: String(fd.get('notes') || '').trim(), noReminders: fd.has('noReminders'), birthday: bdayFrom(fd), ...readPrefs(fd) };
     if ((fd.get('bm') ? 1 : 0) + (fd.get('bd') ? 1 : 0) === 1) return modalErr(f, 'Pick both the birthday month and day, or leave both empty.');
     const ok = f.dataset.id ? await patch('customers', f.dataset.id, data) : await put('customers', newId(), { ...data, createdAt: Date.now() });
     if (ok) { closeModal(); toast(f.dataset.id ? 'Client updated' : `${name} added`); }
